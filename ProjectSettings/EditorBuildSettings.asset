@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/SampleScene.unity
+    guid: 13f6f87036926f94ab0417ca1b31725c
+  - enabled: 0
+    path: Assets/Scenes/BasicScene.unity
+    guid: bc761d9a86b33554f85fd11bb1f87ba3
+  - enabled: 0
+    path: Assets/Scenes/MultiplayTest.unity
+    guid: 7a9716e454cd5ed4ca2f8ac1cb388b2c
+  - enabled: 1
+    path: Assets/Scenes/0. InitialScene.unity
+    guid: d13cfa42da89f8f45b569aa9d03dba2c
+  - enabled: 1
+    path: Assets/Scenes/1. PCStartMenu.unity
+    guid: 8de9327315bc138488fe3e8b61a0f106
+  - enabled: 1
+    path: Assets/Scenes/1. VRStartMenu.unity
+    guid: 7373428559c618a4fa190e07dccb7095
+  - enabled: 1
+    path: Assets/Scenes/2. Lobby.unity
+    guid: 0e07071f558c4484b953e8531aba262f
+  m_configObjects:
+    Unity.XR.Oculus.Settings: {fileID: 11400000, guid: f5f9c67dc9e02a0488996b0d30c04827,
+      type: 2}
+    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2d21a32667d5b0e46b262da9b8fff3ea,
+      type: 3}
+    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 33491290b38a6094fbf61d3c24a308a5,
+      type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: e3aee76b9372917449aef639e2f74814,
+      type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 87b413c5a910b15498a98200731b1754,
+      type: 2}
+  m_UseUCBPForAssetBundles: 0
