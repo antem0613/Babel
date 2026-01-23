@@ -1,1 +1,2 @@
 Assets/Vefects/* filter=lfs diff=lfs merge=lfs -text
+Assets/SU3DJPFont/* filter=lfs diff=lfs merge=lfs -text
