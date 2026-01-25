@@ -10,6 +10,7 @@ using Unity.Services.Lobbies;
 using Unity.Services.Multiplayer;
 using Unity.XR.CoreUtils.Bindings.Variables;
 using UnityEngine;
+using Cysharp.Threading.Tasks;
 
 public enum SessionType
 {
@@ -76,11 +77,6 @@ public class GameSession : MonoBehaviour
             SetupLocalTransport();
     }
 
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
 
     void SetupLocalTransport()
     {
@@ -112,7 +108,7 @@ public class GameSession : MonoBehaviour
     /// <param name="sessionInfo">Lobby to join.</param>
     /// <param name="roomCode">Lobby Code to join with.</param>
     /// <returns>Returns the Lobby.</returns>
-    public async Task<ISession> JoinLobby(ISessionInfo sessionInfo = null, string roomCode = null, string password=null)
+    public async UniTask<ISession> JoinLobby(ISessionInfo sessionInfo = null, string roomCode = null, string password=null)
     {
         try
         {
@@ -177,13 +173,13 @@ public class GameSession : MonoBehaviour
     /// This function will try to create a lobby and host a networked session.
     /// </summary>
     /// <returns></returns>
-    public async Task<ISession> CreateSession(string roomName = null, bool isPrivate = false, string password = null)
+    public async UniTask<ISession> CreateSession(string roomName = null, bool isPrivate = false, string password = null)
     {
         string sessionName = roomName;
         string sessionPassword = password;
 
         if (string.IsNullOrEmpty(sessionName))
-            sessionName = $"{PlayerConstData.Instance.playerName}'s Room";
+            sessionName = $"{LocalPlayerData.Instance.playerName}'s Room";
 
         try
         {
@@ -241,12 +237,12 @@ public class GameSession : MonoBehaviour
                 {
                     { k_BuildIdKeyIdentifier, new SessionProperty(Application.version) },
                     { k_EditorKeyIdentifier, new SessionProperty(hideEditorFromLobby.ToString()) },
-                    { "HostRole", new SessionProperty(PlayerConstData.Instance.role.ToString()) }
+                    { "HostRole", new SessionProperty(LocalPlayerData.Instance.role.ToString()) }
                 },
                 IsPrivate = sessionType == SessionType.LocalOnly ? true : isPrivate,
                 PlayerProperties = new Dictionary<string, PlayerProperty>
                 {
-                    { "PlayerName", new PlayerProperty(PlayerConstData.Instance.playerName) }
+                    { "PlayerName", new PlayerProperty(LocalPlayerData.Instance.playerName) }
                 }
             };
         }
@@ -261,12 +257,12 @@ public class GameSession : MonoBehaviour
                 {
                     { k_BuildIdKeyIdentifier, new SessionProperty(Application.version) },
                     { k_EditorKeyIdentifier, new SessionProperty(hideEditorFromLobby.ToString()) },
-                    {"HostRole", new SessionProperty(PlayerConstData.Instance.role.ToString())   }
+                    {"HostRole", new SessionProperty(LocalPlayerData.Instance.role.ToString())   }
                 },
                 IsPrivate = sessionType == SessionType.LocalOnly ? true : isPrivate,
                 PlayerProperties = new Dictionary<string, PlayerProperty>
                 {
-                    { "PlayerName", new PlayerProperty(PlayerConstData.Instance.playerName) }
+                    { "PlayerName", new PlayerProperty(LocalPlayerData.Instance.playerName) }
                 }
             };
         }
@@ -310,7 +306,7 @@ public class GameSession : MonoBehaviour
         NetworkGameManager.ConnectedRoomName.Value = m_CurrentSession.Name;
     }
 
-    public async Task LeaveSession()
+    public async UniTask LeaveSession()
     {
         if (m_CurrentSession != null)
         {
@@ -395,7 +391,7 @@ public class GameSession : MonoBehaviour
 
     public static bool CanJoinLobby(ISessionInfo session)
     {
-        return (NetworkGameManager.Instance.sessionManager.currentSession == null) || (NetworkGameManager.Instance.sessionManager.currentSession != null && session.Id != NetworkGameManager.Instance.sessionManager.currentSession.Id) && session.Properties["HostRole"].Value != PlayerConstData.Instance.role.ToString() && !session.IsLocked;
+        return (NetworkGameManager.Instance.sessionManager.currentSession == null) || (NetworkGameManager.Instance.sessionManager.currentSession != null && session.Id != NetworkGameManager.Instance.sessionManager.currentSession.Id) && session.Properties["HostRole"].Value != LocalPlayerData.Instance.role.ToString() && !session.IsLocked;
     }
 }
 

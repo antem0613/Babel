@@ -3,6 +3,7 @@ using Unity.Services.Authentication;
 using Unity.Services.Core;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.UI;
+using Cysharp.Threading.Tasks;
 
 #if HAS_MPPM
 using UnityEngine.XR.Interaction.Toolkit.UI;
@@ -57,7 +58,7 @@ public class MultiplayAuthentification : MonoBehaviour
     /// Simple Authentication function. This uses bare bones authentication and anonymous sign in.
     /// </summary>
     /// <returns></returns>
-    public virtual async Task<bool> Authenticate()
+    public virtual async UniTask<bool> Authenticate()
     {
         try
         {

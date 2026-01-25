@@ -8,7 +8,7 @@ using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 
 
-public class VRLobbyList : MonoBehaviour
+public class LobbyList : MonoBehaviour
 {
     /// <summary>
     ///  The timeout for direct join in seconds. This is the time we wait for a direct join to complete before giving up.
@@ -62,6 +62,8 @@ public class VRLobbyList : MonoBehaviour
 
     [SerializeField]
     TMP_Text m_ConnectionFailedText;
+    [SerializeField]
+    TMP_Text m_ConnectionRoomNameText;
 
     [Header("Room Creation")]
     [SerializeField]
@@ -89,7 +91,7 @@ public class VRLobbyList : MonoBehaviour
         NetworkGameManager.Instance.OnConnectionFailedAction += FailedToConnect;
         NetworkGameManager.Instance.OnConnectionUpdated += ConnectedUpdated;
 
-        m_RoomNameText.text = $"{PlayerConstData.Instance.playerName}'s Room";
+        m_RoomNameText.text = $"{LocalPlayerData.Instance.playerName}'s Room";
 
         foreach (Transform t in m_LobbyListParent)
         {
@@ -120,10 +122,11 @@ public class VRLobbyList : MonoBehaviour
         NetworkGameManager.Connected.Subscribe(OnConnected);
         if (string.IsNullOrEmpty(m_RoomNameText.text) || m_RoomNameText.text == "<Room Name>")
         {
-            m_RoomNameText.text = $"{PlayerConstData.Instance.playerName}'s Room";
+            m_RoomNameText.text = $"{LocalPlayerData.Instance.playerName}'s Room";
         }
         NetworkGameManager.Instance.CreateNewLobby(m_RoomNameText.text, !string.IsNullOrEmpty(m_RoomPasswordInput.text), m_RoomPasswordInput.text);
         m_ConnectionSuccessText.text = $"Joining {m_RoomNameText.text}";
+        m_ConnectionRoomNameText.text = m_RoomNameText.text;
     }
 
     public void CancelConnection()
@@ -157,6 +160,7 @@ public class VRLobbyList : MonoBehaviour
         NetworkGameManager.Connected.Subscribe(OnConnected);
         NetworkGameManager.Instance.JoinLobbyByCode(roomCode.ToUpper(), password);
         m_ConnectionSuccessText.text = $"Joining Room: {roomCode.ToUpper()}";
+        m_ConnectionRoomNameText.text = $"Room: {roomCode.ToUpper()}";
     }
 
     public void JoinLobby(ISessionInfo Session)
@@ -165,6 +169,7 @@ public class VRLobbyList : MonoBehaviour
         NetworkGameManager.Connected.Subscribe(OnConnected);
         NetworkGameManager.Instance.JoinLobbySpecific(Session);
         m_ConnectionSuccessText.text = $"Joining {Session.Name}";
+        m_ConnectionRoomNameText.text = Session.Name;
     }
 
     public void SetVoiceChatAudidibleDistance(int audibleDistance)
@@ -221,7 +226,6 @@ public class VRLobbyList : MonoBehaviour
         {
             ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionSuccessPanel);
             NetworkGameManager.Connected.Unsubscribe(OnConnected);
-            NetworkManager.Singleton.SceneManager.LoadScene(lobbySceneName, UnityEngine.SceneManagement.LoadSceneMode.Single);
         }
     }
 
@@ -303,14 +307,14 @@ public class VRLobbyList : MonoBehaviour
 
                 if (GameSession.CheckForIncompatibilityFilter(session))
                 {
-                    VRLobbySlot newLobbyUI = Instantiate(m_LobbyListPrefab, m_LobbyListParent).GetComponent<VRLobbySlot>();
+                    LobbySlot newLobbyUI = Instantiate(m_LobbyListPrefab, m_LobbyListParent).GetComponent<LobbySlot>();
                     newLobbyUI.CreateNonJoinableLobbyUI(session, this, "Version Conflict");
                     continue;
                 }
 
                 if (GameSession.CanJoinLobby(session))
                 {
-                    VRLobbySlot newLobbyUI = Instantiate(m_LobbyListPrefab, m_LobbyListParent).GetComponent<VRLobbySlot>();
+                    LobbySlot newLobbyUI = Instantiate(m_LobbyListPrefab, m_LobbyListParent).GetComponent<LobbySlot>();
                     newLobbyUI.CreateSessionUI(session, this);
                 }
             }

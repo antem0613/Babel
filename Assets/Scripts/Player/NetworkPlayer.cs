@@ -1,39 +1,18 @@
 using System;
-using System.Globalization;
 using Unity.Collections;
 using Unity.Netcode;
 using Unity.Services.Vivox;
 using Unity.XR.CoreUtils;
 using Unity.XR.CoreUtils.Bindings.Variables;
 using UnityEngine;
+using XRMultiplayer;
 
-public class VRNetworkPlayer : NetworkBehaviour
+public class NetworkPlayer : NetworkBehaviour
 {
     /// <summary>
     /// Speed at which voice amplitude changes.
     /// </summary>
     const float k_VoiceAmplitudeSpeed = 15.0f;
-
-    /// <summary>
-    /// Singleton Reference for the Local Player.
-    /// </summary>
-    public static VRNetworkPlayer LocalPlayer;
-
-    [Header("Avatar Transform References"), Tooltip("Assign to local avatar transform.")]
-    /// <summary>
-    /// Non-Local player transforms.
-    /// </summary>
-    public Transform head;
-
-    /// <summary>
-    /// Non-Local player transforms.
-    /// </summary>
-    public Transform leftHand;
-
-    /// <summary>
-    /// Non-Local player transforms.
-    /// </summary>
-    public Transform rightHand;
 
     /// <summary>
     /// Action called when the Local Player is finished spawning in.
@@ -48,7 +27,12 @@ public class VRNetworkPlayer : NetworkBehaviour
     /// <summary>
     /// Action called when the player color is updated.
     /// </summary>
-    public Action<VRNetworkPlayer> onDisconnected;
+    public Action<NetworkPlayer> onDisconnected;
+
+    /// <summary>
+    /// Action called when the player name is updated.
+    /// </summary>
+    public Action<string> onNameUpdated;
 
     /// <summary>
     /// Bindable Variable used for other clients to mute this user locally.
@@ -67,37 +51,29 @@ public class VRNetworkPlayer : NetworkBehaviour
     public string playerVoiceId { get => m_PlayerVoiceId.Value.ToString(); }
     readonly NetworkVariable<FixedString128Bytes> m_PlayerVoiceId = new("", NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
+    /// <summary>
+    /// Player Name string that reads from the internal NetworkVariable for the Player Name.
+    /// </summary>
+    public string playerName { get => m_PlayerName.Value.ToString(); }
+    readonly NetworkVariable<FixedString128Bytes> m_PlayerName = new("", NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+    public PlayerRole playerRole
+    {
+        get => (PlayerRole)m_PlayerRole.Value;
+        set
+        {
+            if (IsOwner)
+            {
+                m_PlayerRole.Value = (int)value;
+            }
+        }
+    }
+    protected readonly NetworkVariable<int> m_PlayerRole = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
     public NetworkVariable<int> platformType => m_PlatformType;
-    readonly NetworkVariable<int> m_PlatformType = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    protected readonly NetworkVariable<int> m_PlatformType = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
     [HideInInspector] public readonly NetworkVariable<bool> selfMuted = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
-
-
-    /// <summary>
-    /// Player Name Tag.
-    /// </summary>
-    [Header("Player Name Tag"), SerializeField, Tooltip("Player Name Tag.")] protected bool m_UpdateObjectName = true;
-
-
-    // /// <summary>
-    // /// Head Renderers to change rendering mode for local players.
-    // /// </summary>
-    // [SerializeField, Tooltip("Head Renderers to change rendering mode for local players.")] protected Renderer[] m_HeadRends;
-
-    /// <summary>
-    /// Hand Objects to be disabled for the local player.
-    /// </summary>
-    [Header("Networked Hands"), SerializeField, Tooltip("Hand Objects to be disabled for the local player.")] protected GameObject[] m_handsObjects;
-
-    /// <summary>
-    /// Internal references to the Local Player Transforms.
-    /// </summary>
-    protected Transform m_LeftHandOrigin, m_RightHandOrigin, m_HeadOrigin;
-
-    /// <summary>
-    /// Reference to the local player XR Origin
-    /// </summary>
-    protected XROrigin m_XROrigin;
 
     /// <summary>
     /// If the player has been connected to the the game.
@@ -129,18 +105,24 @@ public class VRNetworkPlayer : NetworkBehaviour
     /// </summary>
     protected float m_VoicePositionCheckTimer;
 
-    /// <summary>
-    /// Previous position of the head.
-    /// </summary>
-    protected Vector3 m_PrevHeadPos;
-
     protected void Awake()
     {
         m_VoiceChat = FindFirstObjectByType<VCManager>();
         m_VoicePositionCheckTimer = m_VoicePositionUpdateTime;
     }
 
-    ///<inheritdoc/>
+    protected virtual void OnEnable()
+    {
+        m_PlayerName.OnValueChanged += UpdatePlayerName;
+    }
+
+    protected virtual void OnDisable()
+    {
+        m_PlayerName.OnValueChanged -= UpdatePlayerName;
+    }
+
+
+
     protected virtual void Update()
     {
         m_VoiceAmplitudeCurrent = Mathf.Lerp(m_VoiceAmplitudeCurrent, m_VoiceAmplitudeDestination, Time.deltaTime * k_VoiceAmplitudeSpeed);
@@ -150,24 +132,15 @@ public class VRNetworkPlayer : NetworkBehaviour
     protected virtual void LateUpdate()
     {
         if (!IsOwner) return;
-
-        if (m_HeadOrigin != null)
-            head.SetPositionAndRotation(m_HeadOrigin.position, m_HeadOrigin.rotation);
-
-        if (m_LeftHandOrigin != null)
-            leftHand.SetPositionAndRotation(m_LeftHandOrigin.position, m_LeftHandOrigin.rotation);
-
-        if (m_RightHandOrigin != null)
-            rightHand.SetPositionAndRotation(m_RightHandOrigin.position, m_RightHandOrigin.rotation);
     }
 
-    ///<inheritdoc/>
     public override void OnDestroy()
     {
         base.OnDestroy();
 
         if (IsOwner)
         {
+            NetworkGameManager.LocalPlayerName.Unsubscribe(UpdateLocalPlayerName);
             m_VoiceChat.selfMuted.Unsubscribe(SelfMutedChanged);
         }
         else if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsConnectedClient)
@@ -177,51 +150,10 @@ public class VRNetworkPlayer : NetworkBehaviour
         }
     }
 
-    ///<inheritdoc/>
-    public override void OnNetworkSpawn()
-    {
-        base.OnNetworkSpawn();
-        if (IsLocalPlayer)
-        {
-            // Set Local Player.
-            LocalPlayer = this;
-            NetworkGameManager.Instance.OnLocalClientStarted(NetworkObject.OwnerClientId);
-
-            // Setup Platform Type
-            m_PlatformType.Value = (int)VRDeviceUnderstanding.CurrentPlatform;
-            Debug.Log($"XRINetworkPlayer: Platform type set to {m_PlatformType.Value}");
-
-            // Get Origin and set head.
-            m_XROrigin = FindFirstObjectByType<XROrigin>();
-            if (m_XROrigin != null)
-            {
-                m_HeadOrigin = m_XROrigin.Camera.transform;
-            }
-            else
-            {
-                UtilTools.Log("No XR Rig Available", 1);
-            }
-
-            SetupLocalPlayer();
-        }
-        CompleteSetup();
-    }
-
     public override void OnNetworkDespawn()
     {
         base.OnNetworkDespawn();
         onDisconnected?.Invoke(this);
-    }
-
-    /// <summary>
-    /// Called from <see cref="XRHandPoseReplicator"/> when swapping between hand tracking and controllers.
-    /// </summary>
-    /// <param name="left">Transform for Left Hand.</param>
-    /// <param name="right">Transform for Right Hand.</param>
-    public void SetHandOrigins(Transform left, Transform right)
-    {
-        m_LeftHandOrigin = left;
-        m_RightHandOrigin = right;
     }
 
     /// <summary>
@@ -232,16 +164,14 @@ public class VRNetworkPlayer : NetworkBehaviour
     /// <remarks>Only called on the Local Player.</remarks>
     protected virtual void SetupLocalPlayer()
     {
-        foreach (var hand in m_handsObjects)
-        {
-            hand.SetActive(false);
-        }
-
         m_VoiceChat.selfMuted.Subscribe(SelfMutedChanged);
         m_VoiceChat.ToggleSelfMute(true, true);
-
+        m_PlayerName.Value = new FixedString128Bytes(NetworkGameManager.LocalPlayerName.Value);
+        m_PlayerRole.Value = (int)LocalPlayerData.Instance.role;
+        NetworkGameManager.LocalPlayerName.Subscribe(UpdateLocalPlayerName);
         onSpawnedLocal?.Invoke();
     }
+
 
     /// <summary>
     /// Called from the local player only
@@ -255,16 +185,40 @@ public class VRNetworkPlayer : NetworkBehaviour
     /// <summary>
     /// Called when the player object is finished being setup.
     /// </summary>
-    void CompleteSetup()
+    protected void CompleteSetup()
     {
         // Add player to XRINetworkManager.
         NetworkGameManager.Instance.PlayerJoined(NetworkObject.OwnerClientId);
-
+        UpdatePlayerName(new FixedString128Bytes(""), m_PlayerName.Value);
         onSpawnedAll?.Invoke();
+    }
+
+    /// <summary>
+    /// Callback anytime the local player sets <see cref="m_PlayerName"/>.
+    /// </summary><remarks>Invokes the callback <see cref="onNameUpdated"/>.</remarks>
+    void UpdatePlayerName(FixedString128Bytes oldName, FixedString128Bytes currentName)
+    {
+        onNameUpdated?.Invoke(currentName.ToString());
+
+        if (!m_InitialConnected & !string.IsNullOrEmpty(currentName.ToString()))
+        {
+            m_InitialConnected = true;
+        }
+    }
+
+    /// <summary>
+    /// Callback for the bindable variable <see cref="NetworkGameManager.LocalPlayerName"/>.
+    /// </summary>
+    /// <param name="name">New Name for player.</param>
+    /// <remarks>Only called on Local Player.</remarks>
+    protected virtual void UpdateLocalPlayerName(string name)
+    {
+        m_PlayerName.Value = new FixedString128Bytes(NetworkGameManager.LocalPlayerName.Value);
     }
 
     void UpdatePlayerVoiceEnergy(float current)
     {
+        Debug.Log($"NetworkPlayer: Updating Voice Energy for {playerName} to {current}");
         m_VoiceAmplitudeDestination = Mathf.Clamp01(current);
     }
 
@@ -277,6 +231,7 @@ public class VRNetworkPlayer : NetworkBehaviour
         m_VivoxParticipant = m_VoiceChat.GetVivoxParticipantById(playerVoiceId);
         if (m_VivoxParticipant != null)
         {
+            Debug.Log($"NetworkPlayer: Found Participant with id: {playerVoiceId}");
             m_VivoxParticipant.ParticipantAudioEnergyChanged += ParticipantAudioEnergyChanged;
         }
         else

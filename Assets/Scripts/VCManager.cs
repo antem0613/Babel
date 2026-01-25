@@ -3,9 +3,16 @@ using System.Text;
 using Unity.Netcode;
 using Unity.Services.Vivox;
 using Unity.XR.CoreUtils.Bindings.Variables;
+using UnityEngine.XR.Management;
 using UnityEngine;
 using UnityEngine.Android;
 using System.Collections;
+using System.Threading.Tasks;
+using Cysharp.Threading.Tasks;
+using System;
+
+
+
 
 #if UNITY_EDITOR
 using UnityEditor;
@@ -184,7 +191,7 @@ public class VCManager : MonoBehaviour
         }
     }
 
-    void ConnectionStateUpdated(NetworkGameManager.ConnectionState connectionState)
+    async void ConnectionStateUpdated(NetworkGameManager.ConnectionState connectionState)
     {
         if (!m_IsInitialized && connectionState == NetworkGameManager.ConnectionState.Authenticated)
         {
@@ -194,7 +201,7 @@ public class VCManager : MonoBehaviour
             EnableVoiceChat();
             if (!Permission.HasUserAuthorizedPermission(Permission.Microphone))
             {
-                StartCoroutine(ShowPermissionsAfterDelay());
+                await ShowPermissionsAfterDelay();
             }
             else
             {
@@ -203,14 +210,14 @@ public class VCManager : MonoBehaviour
         }
     }
 
-    IEnumerator ShowPermissionsAfterDelay(float delay = 1.0f)
+    async UniTask ShowPermissionsAfterDelay(float delay = 1.0f)
     {
         UtilTools.Log($"{k_DebugPrepend}Requesting Microphone Permissions");
-        if (PlayerConstData.Instance.role == PlayerRole.VR)
+        if (XRGeneralSettings.Instance.AssignedSettings.activeLoader != null)
         {
             VRPlayerNotification.Instance.ShowText("Requesting Microphone Permissions", 3.0f);
         }
-        yield return new WaitForSeconds(delay);
+        await UniTask.Delay(TimeSpan.FromSeconds(delay));
         PermissionCallbacks permissionCallbacks = new();
         permissionCallbacks.PermissionDenied += PermissionDeniedCallback;
         permissionCallbacks.PermissionGranted += PermissionGrantedCallback;
@@ -227,7 +234,7 @@ public class VCManager : MonoBehaviour
 
     void PermissionDeniedCallback(string permissionName)
     {
-        if (permissionName == Permission.Microphone && PlayerConstData.Instance.role == PlayerRole.VR)
+        if (permissionName == Permission.Microphone && XRGeneralSettings.Instance.AssignedSettings.activeLoader != null)
         {
             VRPlayerNotification.Instance.ShowText("Microphone Permissions Denied", 3.0f);
         }
@@ -238,7 +245,7 @@ public class VCManager : MonoBehaviour
         UtilTools.Log($"{k_DebugPrepend}Microphone Permissions Granted");
         s_HasMicrophonePermission.Value = true;
 
-        if (PlayerConstData.Instance.role == PlayerRole.VR)
+        if (XRGeneralSettings.Instance.AssignedSettings.activeLoader != null)
         {
             VRPlayerNotification.Instance.ShowText("Microphone Permissions Granted", 3.0f);
         }
@@ -426,12 +433,12 @@ public class VCManager : MonoBehaviour
                 VivoxService.Instance.UnmuteInputDevice();
             }
         }
-        else if(PlayerConstData.Instance.role == PlayerRole.VR)
+        else if(XRGeneralSettings.Instance.AssignedSettings.activeLoader != null)
         {
             VROfflineAvatar.muted = m_SelfMuted.Value;
         }
 
-        if (!Permission.HasUserAuthorizedPermission(Permission.Microphone) && PlayerConstData.Instance.role == PlayerRole.VR)
+        if (!Permission.HasUserAuthorizedPermission(Permission.Microphone) && XRGeneralSettings.Instance.AssignedSettings.activeLoader != null)
         {
             VRPlayerNotification.Instance.ShowText(k_MicrophonePersmissionDialogue, 3.0f);
         }
@@ -467,8 +474,15 @@ public class VCManager : MonoBehaviour
             m_ConnectedToRoom = true;
             m_LocalParticpant = participant;
             m_SelfMuted.Value = false;
-            if(PlayerConstData.Instance.role == PlayerRole.VR)
+            if (XRGeneralSettings.Instance.Manager.activeLoader != null)
+            {
                 VRNetworkPlayer.LocalPlayer.SetVoiceId(m_LocalParticpant.PlayerId);
+            }
+            else
+            {
+                PCNetworkPlayer.LocalPlayer.SetVoiceId(m_LocalParticpant.PlayerId);
+            }
+            
             UtilTools.Log($"{k_DebugPrepend}Joined Voice Channel: {m_CurrentLobbyId}");
             m_ConnectionStatus.Value = "Joined Voice Channel";
         }

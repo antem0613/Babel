@@ -3,7 +3,7 @@ using Unity.Services.Multiplayer;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class VRLobbySlot : MonoBehaviour
+public class LobbySlot : MonoBehaviour
 {
     [SerializeField] TMP_Text m_RoomNameText;
     [SerializeField] Button m_JoinButton;
@@ -11,12 +11,12 @@ public class VRLobbySlot : MonoBehaviour
     [SerializeField] TMP_Text m_StatusText;
     [SerializeField] GameObject m_JoinImage;
 
-    VRLobbyList m_LobbyListUI;
+    LobbyList m_LobbyListUI;
     ISessionInfo m_Session;
 
     bool m_NonJoinable = false;
 
-    public void CreateSessionUI(ISessionInfo session, VRLobbyList lobbyListUI)
+    public void CreateSessionUI(ISessionInfo session, LobbyList lobbyListUI)
     {
         m_NonJoinable = false;
         m_Session = session;
@@ -28,7 +28,7 @@ public class VRLobbySlot : MonoBehaviour
         m_JoinImage.SetActive(false);
     }
 
-    public void CreateNonJoinableLobbyUI(ISessionInfo session, VRLobbyList lobbyListUI, string statusText)
+    public void CreateNonJoinableLobbyUI(ISessionInfo session, LobbyList lobbyListUI, string statusText)
     {
         m_NonJoinable = true;
         m_JoinButton.interactable = false;

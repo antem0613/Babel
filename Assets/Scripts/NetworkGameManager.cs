@@ -9,6 +9,8 @@ using Unity.Services.Multiplayer;
 using Unity.Netcode.Transports.UTP;
 using System.Net.Sockets;
 using System.Net;
+using UnityEngine.XR.Management;
+using Cysharp.Threading.Tasks;
 
 #if UNITY_EDITOR && HAS_MPPM
 using Unity.Multiplayer.Playmode;
@@ -39,6 +41,12 @@ public class NetworkGameManager : MonoBehaviour
         Connected
     }
 
+    public enum PlayerRole
+    {
+        VR,
+        PC
+    }
+
     /// <summary>
     /// Singleton Reference for access to this manager.
     /// </summary>
@@ -50,6 +58,8 @@ public class NetworkGameManager : MonoBehaviour
     /// </summary>
     public static ulong LocalId;
 
+    public static BindableVariable<string> LocalPlayerRole;
+
     /// <summary>
     /// Authentication Id that gets passed once Authenticated.
     /// </summary>
@@ -59,6 +69,11 @@ public class NetworkGameManager : MonoBehaviour
     /// Internal Room Code set by Lobby.
     /// </summary>
     public static string ConnectedRoomCode;
+
+    /// <summary>
+    /// Bindable Variable that gets updated when the local player changes name.
+    /// </summary>
+    public static BindableVariable<string> LocalPlayerName = new("Player");
 
     static ulong HostID;
 
@@ -298,7 +313,7 @@ public class NetworkGameManager : MonoBehaviour
         m_Connected.Value = true;
         LocalId = localPlayerId;
         m_ConnectionState.Value = ConnectionState.Connected;
-        if(PlayerConstData.Instance.role == PlayerRole.VR)
+        if(XRGeneralSettings.Instance.Manager.activeLoader != null)
             VRPlayerNotification.Instance.ShowText($"<b>Status:</b> Connected");
         UtilTools.Log($"{k_DebugPrepend}Local Player Started with ID: {localPlayerId}", 0);
     }
@@ -313,7 +328,7 @@ public class NetworkGameManager : MonoBehaviour
     {
         m_Connected.Value = false;
         m_CurrentPlayerIDs.Clear();
-        if(PlayerConstData.Instance.role == PlayerRole.VR)
+        if(XRGeneralSettings.Instance.Manager.activeLoader != null)
             VRPlayerNotification.Instance.ShowText($"<b>Status:</b> Disconnected");
         // Check if authenticated on disconnect.
         if (IsAuthenticated())
@@ -339,13 +354,13 @@ public class NetworkGameManager : MonoBehaviour
     /// <returns>
     /// Returns true based on whether or not a player with that Id exists.
     /// </returns>
-    public virtual bool TryGetPlayerByID(ulong id, out VRNetworkPlayer player)
+    public virtual bool TryGetPlayerByID(ulong id, out NetworkPlayer player)
     {
         // Find all existing players in scene. This is a workaround until NGO exposes client side player list (2.x I believe - JG).
-        VRNetworkPlayer[] allPlayers = FindObjectsByType<VRNetworkPlayer>(FindObjectsSortMode.None);
+        NetworkPlayer[] allPlayers = FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None);
 
         //Loops through existing players and returns true if player with id is found.
-        foreach (VRNetworkPlayer p in allPlayers)
+        foreach (NetworkPlayer p in allPlayers)
         {
             if (p.NetworkObject.OwnerClientId == id)
             {
@@ -374,6 +389,8 @@ public class NetworkGameManager : MonoBehaviour
     /// <remarks>Called from <see cref="XRINetworkPlayer.CompleteSetup"/>.</remarks>
     public virtual void PlayerJoined(ulong playerID)
     {
+        Debug.Log($"{k_DebugPrepend}Player Joined with ID: {playerID}");
+        Debug.Log($"Is In Current Player IDs: {m_CurrentPlayerIDs.Contains(playerID)}");
         // If playerID is not already registered, then add.
         if (!m_CurrentPlayerIDs.Contains(playerID))
         {
@@ -383,10 +400,6 @@ public class NetworkGameManager : MonoBehaviour
                 HostID = playerID;
             }
             OnPlayerStateChanged?.Invoke(playerID, true);
-        }
-        else
-        {
-            UtilTools.Log($"{k_DebugPrepend}Trying to Add a player ID [{playerID}] that already exists", 1);
         }
     }
 
@@ -436,7 +449,7 @@ public class NetworkGameManager : MonoBehaviour
         UtilTools.Log($"{k_DebugPrepend}Joining Lobby by room code: {code}.");
         if (await AbleToConnect())
         {
-            PlayerConstData.Instance.SetPlayerPrefab();
+            LocalPlayerData.Instance.SetPlayerPrefab();
             ConnectToSession(await m_SessionManager.JoinLobby(roomCode: code, password:password));
         }
     }
@@ -450,7 +463,7 @@ public class NetworkGameManager : MonoBehaviour
         UtilTools.Log($"{k_DebugPrepend}Joining specific Lobby: {session.Name}.");
         if (await AbleToConnect())
         {
-            PlayerConstData.Instance.SetPlayerPrefab();
+            LocalPlayerData.Instance.SetPlayerPrefab();
             ConnectToSession(await m_SessionManager.JoinLobby(sessionInfo: session));
         }
     }
@@ -466,7 +479,7 @@ public class NetworkGameManager : MonoBehaviour
         UtilTools.Log($"{k_DebugPrepend}Creating New Lobby: {roomName}.");
         if (await AbleToConnect())
         {
-            PlayerConstData.Instance.SetPlayerPrefab();
+            LocalPlayerData.Instance.SetPlayerPrefab();
             ConnectToSession(await m_SessionManager.CreateSession(roomName, isPrivate, password));
         }
     }
@@ -476,7 +489,7 @@ public class NetworkGameManager : MonoBehaviour
     /// If already connected it will disconnect in attempt to "Hot Join" a new lobby.
     /// </summary>
     /// <returns>Whether or not we are able to connect.</returns>
-    protected virtual async Task<bool> AbleToConnect()
+    protected virtual async UniTask<bool> AbleToConnect()
     {
         // If in the process of trying to connect, send failure message and return false.
         if (m_ConnectionState.Value == ConnectionState.Connecting)
@@ -495,7 +508,7 @@ public class NetworkGameManager : MonoBehaviour
 
             // Small wait while everything finishes disconnecting.
             // This isn't technically needed, but makes the flow feel better.
-            await Task.Delay(100);
+            await UniTask.Delay(100);
         }
 
         m_ConnectionState.Value = ConnectionState.Connecting;
@@ -518,6 +531,13 @@ public class NetworkGameManager : MonoBehaviour
         {
             ConnectedRoomCode = session.Code;
             ConnectedRoomName.Value = session.Name;
+            foreach (var player in session.Players)
+            {
+                if (ulong.TryParse(player.Id, out var playerId))
+                {
+                    PlayerJoined(playerId);
+                }
+            }
         }
     }
 
@@ -563,7 +583,7 @@ public class NetworkGameManager : MonoBehaviour
     /// Awaitable Disconnect call, used for Hot Joining.
     /// </summary>
     /// <returns></returns>
-    public virtual async Task DisconnectAsync()
+    public virtual async UniTask DisconnectAsync()
     {
         await m_SessionManager.LeaveSession();
         m_Connected.Value = false;
