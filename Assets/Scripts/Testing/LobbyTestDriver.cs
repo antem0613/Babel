@@ -14,11 +14,13 @@ namespace Babel.Testing
     /// <item><c>-babelLobbyTest host</c>: 部屋を作る → 相手を待つ → 開始 → GameScene → 待機画面へ戻る</item>
     /// <item><c>-babelLobbyTest join</c>: 一覧から "BabelTest-" の部屋を探して入り、相手の進行を確かめる</item>
     /// <item><c>-babelLobbyTest joincode:XXXX</c>: コードで入り、同じロールなら断られることを確かめる</item>
+    /// <item><c>-babelLobbyTest leave:host|join|lanhost|lanjoin:IP</c>: 待機画面とゲーム中にログアウトし、戻り先を確かめる</item>
+    /// <item><c>-babelLobbyTest stay:host|join|lanhost|lanjoin:IP</c>: 相手がログアウトしたときの残った側を確かめる</item>
     /// </list>
     /// 同じ PC で 2 つ動かすときは認証を分けるため <c>-PlayerArg:2</c> を付ける。エディタからは TestHooks.LobbyTest で始める。
     /// 結果は "[LobbyTest] PASS/FAIL" とログに出る。
     /// </summary>
-    public class LobbyTestDriver : MonoBehaviour
+    public partial class LobbyTestDriver : MonoBehaviour
     {
         const string k_RoomPrefix = "BabelTest-";
 
@@ -92,6 +94,10 @@ namespace Babel.Testing
             else if (m_Mode == "lanhost") yield return LanHost();
             else if (m_Mode.StartsWith("lanjoin")) yield return LanJoin(m_Mode.Contains(":") ? m_Mode.Substring(m_Mode.IndexOf(':') + 1) : "127.0.0.1");
             else if (m_Mode.StartsWith("joincode:")) yield return JoinByCodeExpectRejected(m_Mode.Substring("joincode:".Length));
+            else if (m_Mode.StartsWith("leavegame:")) yield return Leaver(m_Mode.Substring("leavegame:".Length), gameOnly: true);
+            else if (m_Mode.StartsWith("staygame:")) yield return Stayer(m_Mode.Substring("staygame:".Length), gameOnly: true);
+            else if (m_Mode.StartsWith("leave:")) yield return Leaver(m_Mode.Substring("leave:".Length));
+            else if (m_Mode.StartsWith("stay:")) yield return Stayer(m_Mode.Substring("stay:".Length));
             else Check(false, $"不明なモード {m_Mode}");
 
             Finish();
@@ -102,6 +108,7 @@ namespace Babel.Testing
             Summary = $"[LobbyTest] DONE pass={m_Pass} fail={m_Fail}" + (m_Fail > 0 ? $" last failure: {m_LastFailure}" : "");
             Debug.Log(Summary);
             IsRunning = false;
+            Application.logMessageReceived -= OnLog;
             if (m_QuitWhenDone) StartCoroutine(QuitSoon());
         }
 
