@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f274637f2ff94040b28a7702c06a270, type: 3}
+  m_Name: BabelVisualSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.BabelVisualSettings
+  transparent: {fileID: 2100000, guid: fd7caaa634906ee4db9c3acfbc7b5a27, type: 2}
+  opaque: {fileID: 2100000, guid: 46fc38e53255d6e4499be1234fe78bd8, type: 2}
+  font: {fileID: 11400000, guid: ea2e161aed484864886ae060b3828dab, type: 2}
+  ghostValid: {r: 1, g: 1, b: 1, a: 0.45}
+  ghostInvalid: {r: 1, g: 0.2, b: 0.2, a: 0.45}
+  destroyTarget: {r: 1, g: 0.15, b: 0.1, a: 0.35}
+  capsuleEmpty: {r: 1, g: 1, b: 1, a: 0.08}
+  capsuleAlpha: 0.25

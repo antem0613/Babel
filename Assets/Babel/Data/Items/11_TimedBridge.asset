@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 575ef2dc92ef5da44b96d7a75e948b02, type: 3}
+  m_Name: 11_TimedBridge
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
+  id: 11
+  displayName: "\u3058\u304B\u3093\u306E\u306F\u3057"
+  capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
+  weight: 1
+  prefab: {fileID: 6506075679160075129, guid: 58f29ebc4a6cde54db40ee9d72055c43, type: 3}
+  miniature: {fileID: 0}
+  difficulty: 3
+  requiresVR: 0
+  boundsCenter: {x: 0, y: 0.75, z: 0}
+  boundsSize: {x: 2, y: 1.5, z: 5}
