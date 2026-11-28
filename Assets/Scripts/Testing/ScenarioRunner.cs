@@ -15,7 +15,7 @@ namespace Babel.Testing
     /// 実行: F10 で今のシーン向けのシナリオをすべて実行 / ブリッジの "hook Run &lt;名前|all&gt;"。
     /// シナリオを足すときは <see cref="Scenarios"/> に追加する。
     /// </summary>
-    public class ScenarioRunner : MonoBehaviour
+    public partial class ScenarioRunner : MonoBehaviour
     {
         public static ScenarioRunner Instance { get; private set; }
 
@@ -85,6 +85,7 @@ namespace Babel.Testing
             ["net-pc"] = r => r.NetPC(),
             ["net-vr"] = r => r.NetVR(),
             ["rising-floor"] = r => r.RisingFloorScenario(),
+            ["vr-color-buttons"] = r => r.VRColorButtonsScenario(),
         };
 
         public static IEnumerable<string> Names => Scenarios.Keys;

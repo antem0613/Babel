@@ -927,13 +927,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRColorButtons
   m_Bindings:
-  - color: 0
-    path: <XRController>{RightHand}/{PrimaryButton}
-  - color: 1
-    path: <XRController>{RightHand}/{SecondaryButton}
-  - color: 2
-    path: <XRController>{LeftHand}/{PrimaryButton}
   - color: 3
+    path: <XRController>{RightHand}/{PrimaryButton}
+  - color: 0
+    path: <XRController>{RightHand}/{SecondaryButton}
+  - color: 1
+    path: <XRController>{LeftHand}/{PrimaryButton}
+  - color: 2
     path: <XRController>{LeftHand}/{SecondaryButton}
 --- !u!114 &562148136
 MonoBehaviour:

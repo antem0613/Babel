@@ -5,10 +5,14 @@ namespace Babel.Gameplay
 {
     /// <summary>
     /// コントローラーの 4 つのフェイスボタンを色ボタンとして送る。
-    /// 赤 = 右 A / 青 = 右 B / 黄 = 左 X / 緑 = 左 Y（Quest 配置）。
+    /// 緑 = 右 A / 赤 = 右 B / 青 = 左 X / 黄 = 左 Y（Quest 配置）。
+    /// 結果画面では色ではなくボタンで判定し、A = もう一度、B = 待機画面へ。
     /// </summary>
     public class VRColorButtons : MonoBehaviour
     {
+        const string k_ButtonA = "<XRController>{RightHand}/{PrimaryButton}";
+        const string k_ButtonB = "<XRController>{RightHand}/{SecondaryButton}";
+
         [System.Serializable]
         public struct Binding
         {
@@ -19,13 +23,14 @@ namespace Babel.Gameplay
         [SerializeField]
         Binding[] m_Bindings =
         {
-            new Binding { color = ColorId.Red, path = "<XRController>{RightHand}/{PrimaryButton}" },
-            new Binding { color = ColorId.Blue, path = "<XRController>{RightHand}/{SecondaryButton}" },
-            new Binding { color = ColorId.Yellow, path = "<XRController>{LeftHand}/{PrimaryButton}" },
-            new Binding { color = ColorId.Green, path = "<XRController>{LeftHand}/{SecondaryButton}" },
+            new Binding { color = ColorId.Green, path = k_ButtonA },
+            new Binding { color = ColorId.Red, path = k_ButtonB },
+            new Binding { color = ColorId.Blue, path = "<XRController>{LeftHand}/{PrimaryButton}" },
+            new Binding { color = ColorId.Yellow, path = "<XRController>{LeftHand}/{SecondaryButton}" },
         };
 
         InputAction[] m_Actions;
+        InputAction m_Restart, m_Leave;
 
         public event System.Action<ColorId, bool> Pressed;
 
@@ -40,11 +45,25 @@ namespace Babel.Gameplay
                 action.canceled += _ => Send(color, false);
                 m_Actions[i] = action;
             }
+
+            // 結果画面の操作（色の割り当てを変えても A / B のまま）
+            m_Restart = new InputAction("ResultRestart", InputActionType.Button, k_ButtonA);
+            m_Leave = new InputAction("ResultLeave", InputActionType.Button, k_ButtonB);
+            m_Restart.started += _ => { if (InResult(out var game)) game.RequestRestart(); };
+            m_Leave.started += _ => { if (InResult(out var game)) game.RequestReturnToWaitingRoom(); };
+        }
+
+        static bool InResult(out GameManager game)
+        {
+            game = GameManager.Instance;
+            return game != null && game.IsSpawned && game.State is GameState.Cleared or GameState.Ended;
         }
 
         void OnEnable()
         {
             foreach (var a in m_Actions) a.Enable();
+            m_Restart.Enable();
+            m_Leave.Enable();
         }
 
         void OnDisable()
@@ -54,11 +73,15 @@ namespace Babel.Gameplay
                 if (a.IsPressed()) Send(ColorFor(a), false);
                 a.Disable();
             }
+            m_Restart.Disable();
+            m_Leave.Disable();
         }
 
         void OnDestroy()
         {
             foreach (var a in m_Actions) a.Dispose();
+            m_Restart.Dispose();
+            m_Leave.Dispose();
         }
 
         ColorId ColorFor(InputAction action)
@@ -69,14 +92,8 @@ namespace Babel.Gameplay
 
         void Send(ColorId color, bool held)
         {
-            // 結果画面では A（赤）= もう一度、B（青）= 待機画面へ
-            var game = GameManager.Instance;
-            if (game != null && game.IsSpawned && game.State is GameState.Cleared or GameState.Ended)
-            {
-                if (held && color == ColorId.Red) game.RequestRestart();
-                if (held && color == ColorId.Blue) game.RequestReturnToWaitingRoom();
-                return;
-            }
+            // 結果画面ではボタンは「もう一度 / 待機画面へ」に使うので、色は送らない
+            if (held && InResult(out _)) return;
 
             Pressed?.Invoke(color, held);
             var hub = ColorSignalHub.Instance;
