@@ -101,25 +101,45 @@ public class LobbyList : MonoBehaviour
 
     void OnEnable()
     {
-        ToggleConnectionSubPanel(ConnectionSubPanel.LobbyPanel);
+        // 表示するパネルは接続状態で決める。ゲームから待機画面へ戻ってきたとき（接続したまま）や、
+        // 起動画面の LAN ボタンなど一覧を通さずに接続したときも、正しい画面になる
+        ToggleConnectionSubPanel(NetworkGameManager.Connected.Value ? ConnectionSubPanel.ConnectionSuccessPanel : ConnectionSubPanel.LobbyPanel);
+        NetworkGameManager.Connected.Subscribe(OnConnectionStateChanged);
+    }
+
+    void OnConnectionStateChanged(bool connected)
+    {
+        ToggleConnectionSubPanel(connected ? ConnectionSubPanel.ConnectionSuccessPanel : ConnectionSubPanel.LobbyPanel);
     }
 
     private void OnDisable()
     {
+        NetworkGameManager.Connected.Unsubscribe(OnConnectionStateChanged);
         HideLobbies();
     }
 
     private void OnDestroy()
     {
-        NetworkGameManager.Instance.OnConnectionFailedAction -= FailedToConnect;
-        NetworkGameManager.Instance.OnConnectionUpdated -= ConnectedUpdated;
+        NetworkGameManager.Connected.Unsubscribe(OnConnected);
+        if (NetworkGameManager.Instance != null)
+        {
+            NetworkGameManager.Instance.OnConnectionFailedAction -= FailedToConnect;
+            NetworkGameManager.Instance.OnConnectionUpdated -= ConnectedUpdated;
+        }
 
         GameSession.status.Unsubscribe(ConnectedUpdated);
     }
 
+    void WatchConnection()
+    {
+        // 失敗を繰り返しても購読が重ならないよう、一度外してから付ける
+        NetworkGameManager.Connected.Unsubscribe(OnConnected);
+        NetworkGameManager.Connected.Subscribe(OnConnected);
+    }
+
     public void CreateLobby()
     {
-        NetworkGameManager.Connected.Subscribe(OnConnected);
+        WatchConnection();
         if (string.IsNullOrEmpty(m_RoomNameText.text) || m_RoomNameText.text == "<Room Name>")
         {
             m_RoomNameText.text = $"{LocalPlayerData.Instance.playerName}'s Room";
@@ -157,7 +177,7 @@ public class LobbyList : MonoBehaviour
         string roomCode = m_JoinCodeInput.text;
         string password = m_JoinPasswordInput.text;
         ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionPanel);
-        NetworkGameManager.Connected.Subscribe(OnConnected);
+        WatchConnection();
         NetworkGameManager.Instance.JoinLobbyByCode(roomCode.ToUpper(), password);
         m_ConnectionSuccessText.text = $"Joining Room: {roomCode.ToUpper()}";
         m_ConnectionRoomNameText.text = $"Room: {roomCode.ToUpper()}";
@@ -166,7 +186,7 @@ public class LobbyList : MonoBehaviour
     public void JoinLobby(ISessionInfo Session)
     {
         ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionPanel);
-        NetworkGameManager.Connected.Subscribe(OnConnected);
+        WatchConnection();
         NetworkGameManager.Instance.JoinLobbySpecific(Session);
         m_ConnectionSuccessText.text = $"Joining {Session.Name}";
         m_ConnectionRoomNameText.text = Session.Name;
@@ -236,6 +256,7 @@ public class LobbyList : MonoBehaviour
 
     public void FailedToConnect(string reason)
     {
+        NetworkGameManager.Connected.Unsubscribe(OnConnected);
         ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionFailurePanel);
         m_ConnectionFailedText.text = $"<b>Error:</b> {reason}";
     }
@@ -291,7 +312,18 @@ public class LobbyList : MonoBehaviour
         if (NetworkGameManager.CurrentSessionType == SessionType.LocalOnly)
             return;
 
-        QuerySessionsResults results = await MultiplayerService.Instance.QuerySessionsAsync(GameSession.GetQuickJoinFilterOptions());
+        QuerySessionsResults results;
+        try
+        {
+            results = await MultiplayerService.Instance.QuerySessionsAsync(GameSession.GetQuickJoinFilterOptions());
+        }
+        catch (System.Exception e)
+        {
+            // 回数制限や通信エラー。次の自動更新でまた試す
+            UtilTools.Log($"LobbyList: failed to query sessions: {e.Message}", 1);
+            return;
+        }
+        if (this == null) return; // 待っている間に画面が破棄された
 
         foreach (Transform t in m_LobbyListParent)
         {

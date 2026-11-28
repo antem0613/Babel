@@ -1,6 +1,6 @@
 using UnityEngine;
-using UnityEngine.XR.Management;
 
+/// <summary>ロールに合わせて VR リグ / PC 用カメラを切り替え、UI の入力カメラを合わせる。起動画面でロールを変えたら切り替え直す。</summary>
 public class SwitchEventCamera : MonoBehaviour
 {
     [SerializeField] Camera vrCamera, pcCamera;
@@ -10,18 +10,20 @@ public class SwitchEventCamera : MonoBehaviour
     private void Awake()
     {
         canvas = GetComponent<Canvas>();
-        
-        if (RoleResolver.IsVR)
-        {
-            vrLocal.SetActive(true);
-            pcCamera.gameObject.SetActive(false);
-            canvas.worldCamera = vrCamera;
-        }
-        else
-        {
-            vrLocal.SetActive(false);
-            pcCamera.gameObject.SetActive(true);
-            canvas.worldCamera = pcCamera;
-        }
+        Apply(RoleResolver.Current);
+        RoleResolver.RoleChanged += Apply;
+    }
+
+    void OnDestroy()
+    {
+        RoleResolver.RoleChanged -= Apply;
+    }
+
+    void Apply(PlayerRole role)
+    {
+        bool vr = role == PlayerRole.VR;
+        if (vrLocal != null) vrLocal.SetActive(vr);
+        if (pcCamera != null) pcCamera.gameObject.SetActive(!vr);
+        if (canvas != null) canvas.worldCamera = vr ? vrCamera : pcCamera;
     }
 }

@@ -61,6 +61,7 @@ namespace Babel.EditorTools
             BuildCatalog(pieces, destroyer);
             var emoteSet = BuildEmotes();
             PatchPCNetworkPlayer(emoteSet);
+            PatchLobbyPrefabs();
             BuildPCRig();
             AssetDatabase.SaveAssets();
         }
@@ -483,6 +484,42 @@ namespace Babel.EditorTools
             {
                 PrefabUtility.UnloadPrefabContents(root);
             }
+        }
+
+        public const string NetworkManagerPrefabPath = "Assets/Prefabs/Network Manager.prefab";
+        public const string LobbyUIPrefabPath = "Assets/Prefabs/Lobby UI.prefab";
+        public const string InputFieldPrefabPath = "Assets/VRMPAssets/Prefabs/UIPrefabs/XRI_InputField.prefab";
+
+        /// <summary>
+        /// ロビーまわりの Prefab に部品を付ける（何度実行しても同じ）。
+        /// Network Manager: 待機画面へ戻るときの複製を捨てるガード / Lobby UI: 起動画面
+        /// </summary>
+        [MenuItem("Babel/Setup/Patch Lobby Prefabs", priority = 110)]
+        public static void PatchLobbyPrefabs()
+        {
+            var nm = PrefabUtility.LoadPrefabContents(NetworkManagerPrefabPath);
+            try
+            {
+                if (!nm.TryGetComponent<PersistentManagerGuard>(out _))
+                {
+                    nm.AddComponent<PersistentManagerGuard>();
+                    PrefabUtility.SaveAsPrefabAsset(nm, NetworkManagerPrefabPath);
+                }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(nm); }
+
+            var lobby = PrefabUtility.LoadPrefabContents(LobbyUIPrefabPath);
+            try
+            {
+                if (!lobby.TryGetComponent<StartScreen>(out var start))
+                {
+                    start = lobby.AddComponent<StartScreen>();
+                    SetPrivate(start, "m_InputFieldPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(InputFieldPrefabPath));
+                    SetPrivate(start, "m_Font", AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(JapaneseFontPath));
+                    PrefabUtility.SaveAsPrefabAsset(lobby, LobbyUIPrefabPath);
+                }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(lobby); }
         }
 
         // ------------------------------------------------------------------

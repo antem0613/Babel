@@ -41,9 +41,11 @@ namespace Babel.Gameplay
             }
 
             // クリア後・エンドレス終了後は R でもう一度
-            if (game != null && game.IsSpawned && game.State is GameState.Cleared or GameState.Ended
-                && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
-                game.RequestRestart();
+            if (game != null && game.IsSpawned && game.State is GameState.Cleared or GameState.Ended && Keyboard.current != null)
+            {
+                if (Keyboard.current.rKey.wasPressedThisFrame) game.RequestRestart();
+                if (Keyboard.current.lKey.wasPressedThisFrame) game.RequestReturnToWaitingRoom();
+            }
         }
 
         void EnsureStyles()
@@ -85,11 +87,11 @@ namespace Babel.Gameplay
                         break;
                     case GameState.Cleared:
                         Shadowed(new Rect(0, h / 2 - 120, w, 60), "<color=#80ff90>CLEAR!</color>", m_Big);
-                        Shadowed(new Rect(0, h / 2 - 60, w, 30), $"タイム {VRStatusDisplay.FormatTime(game.ElapsedSeconds)} / 配置 {game.PlacedTotal} 個   [R] もう一度", m_Center);
+                        Shadowed(new Rect(0, h / 2 - 60, w, 30), $"タイム {VRStatusDisplay.FormatTime(game.ElapsedSeconds)} / 配置 {game.PlacedTotal} 個   [R] もう一度  [L] 待機画面へ", m_Center);
                         break;
                     case GameState.Ended:
                         Shadowed(new Rect(0, h / 2 - 120, w, 60), "RESULT", m_Big);
-                        Shadowed(new Rect(0, h / 2 - 60, w, 30), $"チェックポイント {game.CurrentCheckpoint + 1} / 最高 {game.MaxHeight:0} m / {VRStatusDisplay.FormatTime(game.ElapsedSeconds)}   [R] もう一度", m_Center);
+                        Shadowed(new Rect(0, h / 2 - 60, w, 30), $"チェックポイント {game.CurrentCheckpoint + 1} / 最高 {game.MaxHeight:0} m / {VRStatusDisplay.FormatTime(game.ElapsedSeconds)}   [R] もう一度  [L] 待機画面へ", m_Center);
                         break;
                 }
             }

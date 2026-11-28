@@ -56,7 +56,8 @@ public class VRPlayerNotification : MonoBehaviour
     ///<inheritdoc/>
     private void Awake()
     {
-        if (Instance != null)
+        // 前のシーンの破棄済みインスタンスが残っていても、それは「無い」とみなす（Unity の null 判定）
+        if (Instance != null && Instance != this)
         {
             UtilTools.Log("Instance is not null for PlayerHudNotification.", 2);
             enabled = false;
@@ -64,6 +65,11 @@ public class VRPlayerNotification : MonoBehaviour
         }
 
         Instance = this;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
     }
 
     /// <inheritdoc/>

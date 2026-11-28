@@ -69,6 +69,15 @@ namespace Babel.Gameplay
 
         void Send(ColorId color, bool held)
         {
+            // 結果画面では A（赤）= もう一度、B（青）= 待機画面へ
+            var game = GameManager.Instance;
+            if (game != null && game.IsSpawned && game.State is GameState.Cleared or GameState.Ended)
+            {
+                if (held && color == ColorId.Red) game.RequestRestart();
+                if (held && color == ColorId.Blue) game.RequestReturnToWaitingRoom();
+                return;
+            }
+
             Pressed?.Invoke(color, held);
             var hub = ColorSignalHub.Instance;
             if (hub != null) hub.SetHeld(color, held);

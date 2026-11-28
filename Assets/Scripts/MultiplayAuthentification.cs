@@ -72,6 +72,12 @@ public class MultiplayAuthentification : MonoBehaviour
                 {
                     playerId += GetPlayerIDArg();
                 }
+#if UNITY_EDITOR
+                // Multiplayer Play Mode の追加プレイヤー（クローン）は別のアカウントにする。
+                // 同じプロフィールだと同じプレイヤーとして扱われ、2 人で同じ部屋に入れない
+                if (!Unity.Multiplayer.Playmode.CurrentPlayer.IsMainEditor)
+                    playerId += "_" + ((uint)Application.dataPath.GetHashCode()).ToString("x8");
+#endif
 
                 options.SetProfile(playerId);
                 UtilTools.Log($"{k_DebugPrepend}Signing in with profile {playerId}");
@@ -121,7 +127,7 @@ public class MultiplayAuthentification : MonoBehaviour
             if (arg.ToLower().Contains(k_playerArgID.ToLower()))
             {
                 var splitArgs = arg.Split(':');
-                if (splitArgs.Length > 0)
+                if (splitArgs.Length > 1)
                 {
                     playerID += splitArgs[1];
                 }

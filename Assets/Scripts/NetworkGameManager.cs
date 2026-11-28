@@ -146,6 +146,11 @@ public class NetworkGameManager : MonoBehaviour
     public bool autoConnectOnLobbyJoin { get => m_AutoConnectOnLobbyJoin; }
     [SerializeField] bool m_AutoConnectOnLobbyJoin = true;
 
+    [Tooltip("ロビー（待機画面）のシーン名。ゲームから戻るときや切断されたときに読み込む。")]
+    [SerializeField] string m_LobbySceneName = "StartMenu";
+
+    public string LobbySceneName => m_LobbySceneName;
+
     /// <summary>
     /// Action for when a player connects or disconnects.
     /// </summary>
@@ -321,8 +326,26 @@ public class NetworkGameManager : MonoBehaviour
     /// <param name="id">
     /// Local player id.
     /// </param>
+    /// <summary>
+    /// 部屋はそのままで、全員を待機画面（ロビーのシーン）へ戻す。シーン遷移できるのは権限者だけ。
+    /// </summary>
+    public void ReturnToWaitingRoom()
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm == null || !nm.IsListening || !HasGameAuthority || nm.SceneManager == null) return;
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == m_LobbySceneName) return;
+        nm.SceneManager.LoadScene(m_LobbySceneName, UnityEngine.SceneManagement.LoadSceneMode.Single);
+    }
+
     protected virtual void LocalClientStopped(bool id)
     {
+        // ゲーム中に切断されたら、ロビーの一覧へ戻す（接続していないので通常の読み込み）
+        if (!m_IsShuttingDown && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != m_LobbySceneName)
+        {
+            UtilTools.Log($"{k_DebugPrepend}Disconnected outside the lobby. Returning to {m_LobbySceneName}.", 1);
+            UnityEngine.SceneManagement.SceneManager.LoadScene(m_LobbySceneName);
+        }
+
         m_Connected.Value = false;
         m_CurrentPlayerIDs.Clear();
         if (RoleResolver.IsVR && VRPlayerNotification.Instance != null)

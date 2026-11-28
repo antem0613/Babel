@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 467409602994126060}
   - component: {fileID: 4109166020021370127}
   - component: {fileID: 7151072379541224290}
+  - component: {fileID: 7522954839602470214}
   m_Layer: 0
   m_Name: Network Manager
   m_TagString: Untagged
@@ -178,6 +179,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkGameManager
   m_AutoConnectOnLobbyJoin: 1
+  m_LobbySceneName: StartMenu
 --- !u!114 &7151072379541224290
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -191,3 +193,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MultiplayAuthentification
   m_UseCommandLineArgs: 1
+--- !u!114 &7522954839602470214
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5087823492143518475}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c424aed271b5fd4e84ee4f559841b20, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PersistentManagerGuard

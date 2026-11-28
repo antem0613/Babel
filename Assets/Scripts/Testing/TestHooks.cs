@@ -78,6 +78,16 @@ namespace Babel.Testing
             return r.IsRunning ? "running" : r.LastSummary;
         }
 
+        /// <summary>lobbytest host|join|joincode:XXXX — 本番シーンでロビーの通しを確かめる。</summary>
+        public static string LobbyTest(string[] args) => LobbyTestDriver.Begin(args.Length > 0 ? args[0] : "host");
+
+        public static string LobbyTestStatus(string[] args)
+        {
+            var d = LobbyTestDriver.Instance;
+            if (d == null) return "not started";
+            return d.IsRunning ? "running" : d.Summary;
+        }
+
         public static string Emote(string[] args)
         {
             var e = PCEmoteController.Local;

@@ -124,8 +124,8 @@ namespace Babel.Gameplay
             {
                 case GameState.Waiting: return "PC プレイヤーを待っています";
                 case GameState.GameOver: return "ゲームオーバー";
-                case GameState.Cleared: return $"クリア！ {FormatTime(game.ElapsedSeconds)}";
-                case GameState.Ended: return $"結果: CP {game.CurrentCheckpoint + 1} / 高さ {game.MaxHeight:0}m / {FormatTime(game.ElapsedSeconds)}";
+                case GameState.Cleared: return $"クリア！ {FormatTime(game.ElapsedSeconds)}\n<size=80%>A: もう一度   B: 待機画面へ</size>";
+                case GameState.Ended: return $"結果: CP {game.CurrentCheckpoint + 1} / 高さ {game.MaxHeight:0}m / {FormatTime(game.ElapsedSeconds)}\n<size=80%>A: もう一度   B: 待機画面へ</size>";
             }
 
             string line = $"{progress}   アイテム {count}/{cap}   {FormatTime(game.ElapsedSeconds)}";

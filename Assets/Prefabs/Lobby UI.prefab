@@ -13679,6 +13679,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5132870326041592871}
   - component: {fileID: 988916283087130103}
+  - component: {fileID: 3364849771037552865}
   m_Layer: 0
   m_Name: Lobby UI
   m_TagString: Untagged
@@ -13721,6 +13722,28 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SwitchUI
   vrUI: {fileID: 7720119108136742068}
   pcUI: {fileID: 2376219508787821805}
+--- !u!114 &3364849771037552865
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6179580487091269429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5a1f2335333bfc4c9931b76e3d89ce7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StartScreen
+  m_InputFieldPrefab: {fileID: 840361795433974674, guid: fce5d703064a3e147ae724820b0529e8,
+    type: 3}
+  m_Font: {fileID: 11400000, guid: ea2e161aed484864886ae060b3828dab, type: 2}
+  m_DefaultAddress: 127.0.0.1
+  m_VRDistance: 1.4
+  m_VRHeightOffset: -0.15
+  m_VRScale: 0.0016
+  m_Background: {r: 0.08, g: 0.09, b: 0.12, a: 0.94}
+  m_ButtonNormal: {r: 0.22, g: 0.24, b: 0.3, a: 1}
+  m_ButtonSelected: {r: 0.95, g: 0.72, b: 0.25, a: 1}
 --- !u!1 &6310726492692204305
 GameObject:
   m_ObjectHideFlags: 0

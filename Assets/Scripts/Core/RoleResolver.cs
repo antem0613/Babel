@@ -65,6 +65,33 @@ public static class RoleResolver
         }
     }
 
+    /// <summary>起動時に自動判定したロール（明示指定を除く）。起動画面の「自動」に使う。</summary>
+    public static PlayerRole DetectedRole
+    {
+        get
+        {
+            if (!s_Cached.HasValue) s_Cached = Detect();
+            return s_Cached.Value;
+        }
+    }
+
+    /// <summary>
+    /// XR を起動する（起動画面で VR を選んだとき）。HMD が使える状態になれば true。
+    /// 起動時に XR を初期化しない設定や、PC を選んで止めたあとに使う。
+    /// </summary>
+    public static bool TryStartXR()
+    {
+        var settings = XRGeneralSettings.Instance;
+        if (settings == null || settings.Manager == null) return false;
+        if (settings.Manager.activeLoader == null)
+        {
+            settings.Manager.InitializeLoaderSync();
+            if (settings.Manager.activeLoader == null) return false;
+        }
+        settings.Manager.StartSubsystems();
+        return IsXRDeviceActive;
+    }
+
     /// <summary>PC として遊ぶのに XR が動いていたら止める（HMD が繋がった PC でのテスト用）。</summary>
     public static void StopXRIfRunning()
     {

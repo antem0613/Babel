@@ -1,99 +1,83 @@
-using System.Collections.Generic;
+using TMPro;
 using Unity.Netcode;
 using UnityEngine;
 
+/// <summary>
+/// 待機画面の開始ボタン。PC 1 人と VR 1 人がそろい、自分がセッションオーナー（LAN ではホスト）のときだけ押せる。
+/// 押せないときは理由をラベルに出す。
+/// </summary>
 public class GameStartButton : MonoBehaviour
 {
-    readonly HashSet<ulong> m_ConnectedPlayers = new();
     [SerializeField] string GemeScene;
 
     [SerializeField, Tooltip("表示/非表示を切り替える見た目。自分自身を非アクティブにすると OnDisable で購読が外れて二度と戻らないため、子や別オブジェクトを指定する。未指定なら Button の interactable を切り替える。")]
     GameObject m_Visual;
 
+    [SerializeField, Tooltip("押せない理由を出すラベル。未指定ならボタン内のテキストを使う（押せるときは元の文字に戻す）。")]
+    TMP_Text m_StatusLabel;
+
+    [SerializeField, Tooltip("状態を確かめる間隔（秒）")]
+    float m_PollInterval = 0.25f;
+
     UnityEngine.UI.Selectable m_Selectable;
+    TMP_Text m_ButtonLabel;
+    string m_OriginalLabel;
+    float m_NextPoll;
+
+    /// <summary>今の開始可否と理由（テストや他の UI からも使う）。</summary>
+    public static (bool ready, string reason) Evaluate()
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm == null || !nm.IsListening) return (false, "未接続");
+
+        int pc = 0, vr = 0;
+        foreach (var p in FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None))
+        {
+            if (!p.IsSpawned) continue;
+            if (p.playerRole == PlayerRole.VR) vr++; else pc++;
+        }
+
+        if (pc > 1) return (false, "PC のプレイヤーが 2 人います");
+        if (vr > 1) return (false, "VR のプレイヤーが 2 人います");
+        if (pc == 0) return (false, "PC プレイヤーを待っています");
+        if (vr == 0) return (false, "VR プレイヤーを待っています");
+        if (!NetworkGameManager.HasGameAuthority) return (false, "部屋を作った人が開始します");
+        return (true, "");
+    }
 
     void Awake()
     {
         m_Selectable = GetComponent<UnityEngine.UI.Selectable>();
+        m_ButtonLabel = GetComponentInChildren<TMP_Text>(true);
+        if (m_ButtonLabel != null) m_OriginalLabel = m_ButtonLabel.text;
     }
 
     void OnEnable()
     {
-        NetworkGameManager.Instance.OnPlayerStateChanged += OnPlayerStateChanged;
-        NetworkGameManager.Instance.OnSessionOwnerPromoted += OnSessionOwnerPromoted;
-        NetworkGameManager.Connected.Subscribe(OnConnected);
-
-        if (NetworkGameManager.Connected.Value)
-        {
-            InitializeCurrentPlayers();
-            UpdateButtonState();
-        }
-        else
-        {
-            SetButtonActive(false);
-        }
+        m_NextPoll = 0f;
+        Refresh();
     }
 
-    void OnDisable()
+    void Update()
     {
-        if (NetworkGameManager.Instance != null)
-        {
-            NetworkGameManager.Instance.OnPlayerStateChanged -= OnPlayerStateChanged;
-            NetworkGameManager.Instance.OnSessionOwnerPromoted -= OnSessionOwnerPromoted;
-        }
-
-        NetworkGameManager.Connected.Unsubscribe(OnConnected);
+        if (Time.unscaledTime < m_NextPoll) return;
+        m_NextPoll = Time.unscaledTime + m_PollInterval;
+        Refresh();
     }
 
-    void OnConnected(bool connected)
+    void Refresh()
     {
-        if (!connected)
+        var (ready, reason) = Evaluate();
+        SetButtonActive(ready);
+
+        if (m_StatusLabel != null)
         {
-            m_ConnectedPlayers.Clear();
-            SetButtonActive(false);
-            return;
+            m_StatusLabel.text = reason;
         }
-
-        InitializeCurrentPlayers();
-        UpdateButtonState();
-    }
-
-    void OnPlayerStateChanged(ulong playerId, bool connected)
-    {
-        if (connected)
+        else if (m_ButtonLabel != null)
         {
-            m_ConnectedPlayers.Add(playerId);
+            m_ButtonLabel.text = ready || string.IsNullOrEmpty(reason) ? m_OriginalLabel : reason;
         }
-        else
-        {
-            m_ConnectedPlayers.Remove(playerId);
-        }
-
-        UpdateButtonState();
-    }
-
-    void InitializeCurrentPlayers()
-    {
-        m_ConnectedPlayers.Clear();
-
-        if (NetworkManager.Singleton == null)
-            return;
-
-        foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
-        {
-            m_ConnectedPlayers.Add(client.ClientId);
-        }
-    }
-
-    void OnSessionOwnerPromoted(ulong sessionOwnerId)
-    {
-        UpdateButtonState();
-    }
-
-    void UpdateButtonState()
-    {
-        // シーン遷移はセッションオーナー（LocalOnly ではホスト）しか実行できないので、ボタンもオーナーにだけ出す
-        SetButtonActive(m_ConnectedPlayers.Count >= 2 && NetworkGameManager.HasGameAuthority);
     }
 
     void SetButtonActive(bool active)
@@ -110,9 +94,10 @@ public class GameStartButton : MonoBehaviour
 
     public void StartGame()
     {
-        if (!NetworkGameManager.HasGameAuthority)
+        var (ready, reason) = Evaluate();
+        if (!ready)
         {
-            UtilTools.Log("GameStartButton: only the session owner can start the game.", 1);
+            UtilTools.Log($"GameStartButton: cannot start ({reason}).", 1);
             return;
         }
         if (string.IsNullOrEmpty(GemeScene))

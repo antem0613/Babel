@@ -179,11 +179,14 @@ public class VCManager : MonoBehaviour
     /// <param name="connected">Wether or not a player is connected.</param>
     void ConnectedToGame(bool connected)
     {
-        if (!m_IsInitialized) return;
+        // LAN に切り替えたときは無効化されるが購読は残るので、ここで止める（LAN には UGS の部屋が無い）
+        if (!m_IsInitialized || !enabled) return;
 
         if (connected)
         {
-            Login(NetworkGameManager.AuthenicationId, NetworkGameManager.Instance.sessionManager.currentSession.Id);
+            var session = NetworkGameManager.Instance != null ? NetworkGameManager.Instance.sessionManager.currentSession : null;
+            if (session == null) return;
+            Login(NetworkGameManager.AuthenicationId, session.Id);
         }
         else
         {
@@ -215,7 +218,7 @@ public class VCManager : MonoBehaviour
         UtilTools.Log($"{k_DebugPrepend}Requesting Microphone Permissions");
         if (XRGeneralSettings.Instance.AssignedSettings.activeLoader != null)
         {
-            VRPlayerNotification.Instance.ShowText("Requesting Microphone Permissions", 3.0f);
+            if (VRPlayerNotification.Instance != null) VRPlayerNotification.Instance.ShowText("Requesting Microphone Permissions", 3.0f);
         }
         await UniTask.Delay(TimeSpan.FromSeconds(delay));
         PermissionCallbacks permissionCallbacks = new();
@@ -236,7 +239,7 @@ public class VCManager : MonoBehaviour
     {
         if (permissionName == Permission.Microphone && XRGeneralSettings.Instance.AssignedSettings.activeLoader != null)
         {
-            VRPlayerNotification.Instance.ShowText("Microphone Permissions Denied", 3.0f);
+            if (VRPlayerNotification.Instance != null) VRPlayerNotification.Instance.ShowText("Microphone Permissions Denied", 3.0f);
         }
     }
 
@@ -247,7 +250,7 @@ public class VCManager : MonoBehaviour
 
         if (XRGeneralSettings.Instance.AssignedSettings.activeLoader != null)
         {
-            VRPlayerNotification.Instance.ShowText("Microphone Permissions Granted", 3.0f);
+            if (VRPlayerNotification.Instance != null) VRPlayerNotification.Instance.ShowText("Microphone Permissions Granted", 3.0f);
         }
     }
 
@@ -440,7 +443,7 @@ public class VCManager : MonoBehaviour
 
         if (!Permission.HasUserAuthorizedPermission(Permission.Microphone) && XRGeneralSettings.Instance.AssignedSettings.activeLoader != null)
         {
-            VRPlayerNotification.Instance.ShowText(k_MicrophonePersmissionDialogue, 3.0f);
+            if (VRPlayerNotification.Instance != null) VRPlayerNotification.Instance.ShowText(k_MicrophonePersmissionDialogue, 3.0f);
         }
     }
 
@@ -474,14 +477,9 @@ public class VCManager : MonoBehaviour
             m_ConnectedToRoom = true;
             m_LocalParticpant = participant;
             m_SelfMuted.Value = false;
-            if (XRGeneralSettings.Instance.Manager.activeLoader != null)
-            {
-                VRNetworkPlayer.LocalPlayer.SetVoiceId(m_LocalParticpant.PlayerId);
-            }
-            else
-            {
-                PCNetworkPlayer.LocalPlayer.SetVoiceId(m_LocalParticpant.PlayerId);
-            }
+            // XR が動いているかではなく、実際にいるローカルプレイヤーで決める（VR でも XR が無い場合がある）
+            NetworkPlayer local = VRNetworkPlayer.LocalPlayer != null ? VRNetworkPlayer.LocalPlayer : PCNetworkPlayer.LocalPlayer;
+            if (local != null) local.SetVoiceId(m_LocalParticpant.PlayerId);
             
             UtilTools.Log($"{k_DebugPrepend}Joined Voice Channel: {m_CurrentLobbyId}");
             m_ConnectionStatus.Value = "Joined Voice Channel";
@@ -508,7 +506,7 @@ public class VCManager : MonoBehaviour
             m_ConnectionStatus.Value = "Left Voice Channel";
             m_ConnectedToRoom = false;
             m_LocalParticpant = null;
-            VRPlayerNotification.Instance.ShowText("Voice Chat Disconnected", 3.0f);
+            if (VRPlayerNotification.Instance != null) VRPlayerNotification.Instance.ShowText("Voice Chat Disconnected", 3.0f);
         }
     }
 
@@ -537,7 +535,9 @@ public class VCManager : MonoBehaviour
 
     public static void RemoveVivoxPlayer(string participantID)
     {
-        if (participantID == VRNetworkPlayer.LocalPlayer.playerVoiceId)
+        // PC 側では VRNetworkPlayer.LocalPlayer が null なので、ロールに合うローカルプレイヤーで比べる
+        NetworkPlayer local = VRNetworkPlayer.LocalPlayer != null ? VRNetworkPlayer.LocalPlayer : PCNetworkPlayer.LocalPlayer;
+        if (local != null && participantID == local.playerVoiceId)
         {
             UtilTools.Log($"{k_DebugPrepend}Local Player Left Voice Chat.");
             return;

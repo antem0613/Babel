@@ -66,6 +66,12 @@ namespace Babel.Gameplay
 
         float m_ReadyTimer;
         bool m_VRWasPresent;
+        bool m_BothWerePresent;
+        float m_PartnerMissingTimer;
+        float m_ReturnAt = -1f;
+
+        [Tooltip("相手が抜けてから待機画面へ戻すまでの秒数（本番のみ。PC と VR の両方が必要な設定のとき）")]
+        [SerializeField] float m_PartnerLeftReturnDelay = 3f;
         float m_LastReportedHeight = float.MinValue;
         float m_NextHeightReport;
 
@@ -150,6 +156,8 @@ namespace Babel.Gameplay
 
             if (!IsOwner) return;
 
+            WatchPartner();
+
             switch (m_State.Value)
             {
                 case GameState.Waiting:
@@ -187,6 +195,51 @@ namespace Babel.Gameplay
                     }
                     break;
             }
+        }
+
+        /// <summary>
+        /// 本番（両ロールが必要な設定）で、ゲーム中に相手が抜けたら待機画面へ戻す。
+        /// </summary>
+        void WatchPartner()
+        {
+            if (m_ReturnAt >= 0f)
+            {
+                if (Time.time >= m_ReturnAt)
+                {
+                    m_ReturnAt = -1f;
+                    ReturnToWaitingRoomAsAuthority();
+                }
+                return;
+            }
+            if (!m_RequireBothRoles) return;
+
+            bool both = BothRolesPresent();
+            if (both)
+            {
+                m_BothWerePresent = true;
+                m_PartnerMissingTimer = 0f;
+                return;
+            }
+            if (!m_BothWerePresent) return;
+
+            // 接続のゆらぎで一瞬見えなくなることがあるので少し待つ
+            m_PartnerMissingTimer += Time.deltaTime;
+            if (m_PartnerMissingTimer < 1f) return;
+            m_BothWerePresent = false;
+            AnnounceRpc("相手が抜けました。待機画面へ戻ります");
+            m_ReturnAt = Time.time + m_PartnerLeftReturnDelay;
+        }
+
+        void ReturnToWaitingRoomAsAuthority()
+        {
+            if (!IsOwner) return;
+            if (NetworkGameManager.Instance == null)
+            {
+                // テスト用シーンにはロビーが無い
+                AnnounceRpc("（テスト環境のため待機画面へは戻りません）");
+                return;
+            }
+            NetworkGameManager.Instance.ReturnToWaitingRoom();
         }
 
         static bool BothRolesPresent() => AnyRolePresent(PlayerRole.PC) && AnyRolePresent(PlayerRole.VR);
@@ -327,6 +380,19 @@ namespace Babel.Gameplay
         public void RequestRestart()
         {
             if (IsSpawned) RestartRpc();
+        }
+
+        /// <summary>クリア後・エンドレス終了後に、部屋はそのままで待機画面へ戻る（誰が押してもよい）。</summary>
+        public void RequestReturnToWaitingRoom()
+        {
+            if (IsSpawned) ReturnToWaitingRoomRpc();
+        }
+
+        [Rpc(SendTo.Owner)]
+        void ReturnToWaitingRoomRpc()
+        {
+            if (m_State.Value is GameState.Cleared or GameState.Ended or GameState.GameOver || DebugFlags.Enabled)
+                ReturnToWaitingRoomAsAuthority();
         }
 
         public void SendDebugCommand(DebugCommand command)
