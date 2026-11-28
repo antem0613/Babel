@@ -192,7 +192,7 @@ namespace Babel.Testing
 
             // 相手の確認を待ってから抜ける
             yield return new WaitForSecondsRealtime(8f);
-            NetworkGameManager.Instance.Disconnect();
+            LobbyController.Instance.Leave();
             yield return new WaitForSecondsRealtime(2f);
         }
 

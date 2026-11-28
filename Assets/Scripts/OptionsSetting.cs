@@ -100,7 +100,7 @@ public class OptionsSetting : MonoBehaviour
 
     public void LogOut()
     {
-        NetworkGameManager.Instance.Disconnect();
+        LobbyController.Instance.Leave();
     }
 
     public void QuitGame()

@@ -113,7 +113,7 @@ namespace Babel.Testing
             // VR メニューの「ログアウト」と同じ処理
             var options = FindObjectsByType<OptionsSetting>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault();
             if (options != null) options.LogOut();
-            else NetworkGameManager.Instance.Disconnect();
+            else LobbyController.Instance.Leave();
         }
 
         // ------------------------------------------------------------------
@@ -226,7 +226,7 @@ namespace Babel.Testing
             if (!CheckAfterPartnerLeft("ゲーム中に相手がログアウト")) yield break;
 
             yield return new WaitForSecondsRealtime(3f);
-            NetworkGameManager.Instance.Disconnect();
+            LobbyController.Instance.Leave();
             yield return new WaitForSecondsRealtime(2f);
         }
 
@@ -238,7 +238,16 @@ namespace Babel.Testing
             {
                 // LAN でホストが抜けた場合など、部屋ごとなくなった
                 Debug.Log($"[LobbyTest] NOTE {what}: 部屋がなくなり切断された");
-                Check(lobby.Phase == LobbyPhase.Browsing, $"{what}: 切断後は一覧の状態（{lobby.Phase}）");
+                Check(lobby.Phase == LobbyPhase.Failed && lobby.FailureText.Contains("ホストが部屋を閉じた"),
+                    $"{what}: 理由が出ている（{lobby.Phase}: {lobby.FailureText}）");
+                var failedList = ActiveLobbyList();
+                if (failedList != null)
+                {
+                    var failed = failedList.GetComponentsInChildren<TMPro.TMP_Text>().FirstOrDefault(t => t.text.Contains("ホストが部屋を閉じた"));
+                    Check(failed != null, $"{what}: 画面に理由が表示されている");
+                }
+                lobby.DismissFailure();
+                Check(lobby.Phase == LobbyPhase.Browsing, $"{what}: OK で一覧に戻る（{lobby.Phase}）");
                 CheckNoExceptions(what);
                 return false;
             }

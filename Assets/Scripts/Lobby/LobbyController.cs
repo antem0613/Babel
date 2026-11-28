@@ -102,6 +102,10 @@ public class LobbyController : MonoBehaviour
     float m_NextAutoRefresh;
     bool m_Querying;
     Coroutine m_LanJoinCheck;
+    /// <summary>自分の操作（ログアウト・キャンセル）で抜けている途中</summary>
+    bool m_LeavingByChoice;
+    /// <summary>今の部屋に LAN のクライアントとして入っている（ホストが抜けると部屋がなくなる）</summary>
+    bool m_LanClient;
 
     void Awake()
     {
@@ -188,14 +192,27 @@ public class LobbyController : MonoBehaviour
         if (connected)
         {
             StopLanJoinCheck();
+            m_LeavingByChoice = false;
+            var nm = NetworkManager.Singleton;
+            m_LanClient = NetworkGameManager.CurrentSessionType == SessionType.LocalOnly && nm != null && !nm.IsServer;
             if (!string.IsNullOrEmpty(NetworkGameManager.ConnectedRoomName.Value))
                 RoomLabel = NetworkGameManager.ConnectedRoomName.Value;
             SetPhase(LobbyPhase.Connected);
         }
         else if (Phase == LobbyPhase.Connected)
         {
-            // 失敗表示中はそのまま（理由を読めるように）
-            SetPhase(LobbyPhase.Browsing);
+            if (m_LeavingByChoice || !Application.isPlaying)
+            {
+                m_LeavingByChoice = false;
+                SetPhase(LobbyPhase.Browsing);
+            }
+            else
+            {
+                // 自分で抜けたのではない。理由を失敗パネルに出す（OK で一覧に戻る）
+                Fail(m_LanClient
+                    ? "ホストが部屋を閉じたため、部屋から出ました"
+                    : "部屋との接続が切れました");
+            }
         }
     }
 
@@ -289,8 +306,16 @@ public class LobbyController : MonoBehaviour
         NetworkGameManager.Instance.JoinLobbySpecific(session);
     }
 
+    /// <summary>部屋から出る（VR メニューの「ログアウト」など）。一覧に戻る。</summary>
+    public void Leave()
+    {
+        m_LeavingByChoice = true;
+        if (NetworkGameManager.Instance != null) NetworkGameManager.Instance.Disconnect();
+    }
+
     public void Cancel()
     {
+        m_LeavingByChoice = true;
         StopLanJoinCheck();
         if (NetworkGameManager.Instance != null) NetworkGameManager.Instance.CancelMatchmaking();
         SetPhase(LobbyPhase.Browsing);
@@ -306,6 +331,7 @@ public class LobbyController : MonoBehaviour
 
     void BeginConnecting(string joiningText, string roomLabel)
     {
+        m_LeavingByChoice = false;
         StatusText = "";
         FailureText = "";
         JoiningText = joiningText;
