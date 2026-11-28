@@ -52,50 +52,50 @@ namespace Babel.Gameplay
             : new Pose(Vector3.up, Quaternion.identity);
 
         /// <summary>ストーリーでクリアに必要なチェックポイント数。</summary>
-        public int StoryCheckpointCount(GameModeConfig config)
+        public int StoryCheckpointCount(GameRules rules)
         {
             int n = checkpoints.Count;
-            return config != null ? Mathf.Clamp(config.checkpointsToClear, 0, n) : n;
+            return rules != null ? Mathf.Clamp(rules.checkpointsToClear, 0, n) : n;
         }
 
         /// <summary>復帰位置。lastCheckpoint = -1 ならスポーン。</summary>
-        public Pose RespawnPose(int lastCheckpoint, GameModeConfig config)
+        public Pose RespawnPose(int lastCheckpoint, GameRules rules)
         {
             if (lastCheckpoint < 0) return SpawnPose;
-            var cp = GetCheckpoint(lastCheckpoint, config);
+            var cp = GetCheckpoint(lastCheckpoint, rules);
             return cp != null ? cp.RespawnPose : SpawnPose;
         }
 
-        public Checkpoint GetCheckpoint(int index, GameModeConfig config)
+        public Checkpoint GetCheckpoint(int index, GameRules rules)
         {
             if (index < 0) return null;
             if (index < checkpoints.Count) return checkpoints[index];
-            if (config == null || config.mode != GameMode.Endless) return null;
-            return GetOrGenerateCheckpoint(index, config);
+            if (rules == null || rules.mode != GameMode.Endless) return null;
+            return GetOrGenerateCheckpoint(index, rules);
         }
 
-        public VRStation GetStation(int section, GameModeConfig config)
+        public VRStation GetStation(int section, GameRules rules)
         {
             if (section < 0) section = 0;
             if (section < stations.Count) return stations[section];
-            if (config != null && config.mode == GameMode.Endless && section > checkpoints.Count - 1 && checkpoints.Count > 0)
-                return GetOrGenerateStation(section, config);
+            if (rules != null && rules.mode == GameMode.Endless && section > checkpoints.Count - 1 && checkpoints.Count > 0)
+                return GetOrGenerateStation(section, rules);
             return stations.Count > 0 ? stations[stations.Count - 1] : null;
         }
 
         // ---- エンドレス用の生成（決定的） ----
 
-        Vector3 CheckpointPosition(int index, GameModeConfig config)
+        Vector3 CheckpointPosition(int index, GameRules rules)
         {
             if (index < checkpoints.Count) return checkpoints[index].transform.position;
             if (index < 0) return SpawnPose.position;
-            var prev = CheckpointPosition(index - 1, config);
-            return prev + Direction(index) * config.endlessHorizontal + Vector3.up * config.endlessRise;
+            var prev = CheckpointPosition(index - 1, rules);
+            return prev + Direction(index) * rules.endlessHorizontal + Vector3.up * rules.endlessRise;
         }
 
         static Vector3 Direction(int index) => Quaternion.Euler(0f, 72f * index, 0f) * Vector3.forward;
 
-        Checkpoint GetOrGenerateCheckpoint(int index, GameModeConfig config)
+        Checkpoint GetOrGenerateCheckpoint(int index, GameRules rules)
         {
             if (m_GeneratedCheckpoints.TryGetValue(index, out var cp) && cp != null) return cp;
 
@@ -103,7 +103,7 @@ namespace Babel.Gameplay
                 : checkpoints.Count > 0 ? checkpoints[checkpoints.Count - 1] : null;
             if (template == null) return null;
 
-            var pos = CheckpointPosition(index, config);
+            var pos = CheckpointPosition(index, rules);
             var rot = Quaternion.LookRotation(Direction(index), Vector3.up);
             cp = Instantiate(template, pos, rot, transform);
             cp.name = $"Checkpoint (generated {index})";
@@ -112,12 +112,12 @@ namespace Babel.Gameplay
             return cp;
         }
 
-        VRStation GetOrGenerateStation(int section, GameModeConfig config)
+        VRStation GetOrGenerateStation(int section, GameRules rules)
         {
             if (m_GeneratedStations.TryGetValue(section, out var st) && st != null) return st;
 
-            var from = CheckpointPosition(section - 1, config);
-            var to = CheckpointPosition(section, config);
+            var from = CheckpointPosition(section - 1, rules);
+            var to = CheckpointPosition(section, rules);
             var flat = Vector3.ProjectOnPlane(to - from, Vector3.up);
             var dir = flat.sqrMagnitude > 0.01f ? flat.normalized : Vector3.forward;
             var side = Vector3.Cross(Vector3.up, dir);

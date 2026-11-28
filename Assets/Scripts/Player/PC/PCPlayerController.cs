@@ -12,8 +12,21 @@ public class PCPlayerController : MonoBehaviour
     /// <summary>このクライアントで操作している PC キャラクター（PC ロールでなければ null）。</summary>
     public static PCPlayerController Local { get; private set; }
 
-    // 移動の数値は BabelTuning（Babel/Tuning ウィンドウ）で調整する
-    static BabelTuning T => BabelTuning.Current;
+    [SerializeField] float speed = 3;
+
+    [SerializeField] float jumpSpeed = 7;
+
+    [SerializeField] float gravity = 15;
+
+    [SerializeField] float fallSpeed = 10;
+
+    [SerializeField] float initFallSpeed = 2;
+
+    [Tooltip("空中ジャンプの回数（2 段ジャンプなら 1）")]
+    [SerializeField, Range(0, 3)] int airJumps = 1;
+
+    [Tooltip("接地判定が一瞬切れても地上ジャンプとみなす猶予（秒）。CharacterController.isGrounded は歩行中にちらつく")]
+    [SerializeField] float coyoteTime = 0.12f;
 
     [SerializeField] Camera targetCamera;
 
@@ -62,17 +75,17 @@ public class PCPlayerController : MonoBehaviour
         if (!canMove) return;
 
         bool groundedForJump = characterController.isGrounded
-            || (!jumpedSinceGrounded && Time.time - lastGroundedTime <= T.coyoteTime);
+            || (!jumpedSinceGrounded && Time.time - lastGroundedTime <= coyoteTime);
 
         if (!groundedForJump)
         {
             // 以前は「歩いて落ちた」ときに空中ジャンプが無限にできた
-            if (airJumpsUsed >= T.airJumps) return;
+            if (airJumpsUsed >= airJumps) return;
             airJumpsUsed++;
         }
 
         jumpedSinceGrounded = true;
-        verticalVelocity = T.jumpSpeed;
+        verticalVelocity = jumpSpeed;
     }
 
     /// <summary>
@@ -124,21 +137,21 @@ public class PCPlayerController : MonoBehaviour
             {
                 airJumpsUsed = 0;
                 jumpedSinceGrounded = false;
-                verticalVelocity = -T.groundStickSpeed;
+                verticalVelocity = -initFallSpeed;
             }
         }
         else
         {
-            verticalVelocity -= T.gravity * Time.deltaTime;
+            verticalVelocity -= gravity * Time.deltaTime;
 
-            if (verticalVelocity < -T.maxFallSpeed)
-                verticalVelocity = -T.maxFallSpeed;
+            if (verticalVelocity < -fallSpeed)
+                verticalVelocity = -fallSpeed;
         }
 
         isGroundedPrev = isGrounded;
 
         var input = canMove ? inputMove : Vector2.zero;
-        var moveVelocity = transform.forward * input.y * T.moveSpeed + transform.right * input.x * T.moveSpeed + transform.up * verticalVelocity;
+        var moveVelocity = transform.forward * input.y * speed + transform.right * input.x * speed + transform.up * verticalVelocity;
 
         var moveDelta = moveVelocity * Time.deltaTime;
 
@@ -146,8 +159,6 @@ public class PCPlayerController : MonoBehaviour
         moveDelta += GetPlatformDelta();
 
         characterController.Move(moveDelta);
-
-        if (targetCamera != null) targetCamera.fieldOfView = T.fieldOfView;
     }
 
     Vector3 GetPlatformDelta()

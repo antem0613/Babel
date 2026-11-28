@@ -14,6 +14,8 @@ namespace Babel.Gameplay
         [SerializeField] EmoteSet m_EmoteSet;
         [Tooltip("未設定なら子から探す")]
         [SerializeField] Animator m_Animator;
+        [Tooltip("連打防止の最短間隔 (秒)")]
+        [SerializeField] float m_Cooldown = 0.3f;
 
         [Tooltip("自分（所有者）の画面では、エモート中以外は自分のアバターを隠す（一人称でカメラに体が映らないように）")]
         [SerializeField] bool m_HideForOwnerInFirstPerson = true;
@@ -63,7 +65,7 @@ namespace Babel.Gameplay
         {
             if (!IsSpawned || !IsOwner || m_EmoteSet == null || m_EmoteSet.Get(index) == null) return false;
             if (Time.time < m_NextAllowed) return false;
-            m_NextAllowed = Time.time + BabelTuning.Current.emoteCooldown;
+            m_NextAllowed = Time.time + m_Cooldown;
             PlayEmoteRpc((byte)index);
             return true;
         }

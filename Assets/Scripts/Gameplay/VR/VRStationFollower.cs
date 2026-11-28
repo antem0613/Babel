@@ -20,11 +20,11 @@ namespace Babel.Gameplay
 
         void LateUpdate()
         {
-            var game = BabelGameManager.Instance;
+            var game = GameManager.Instance;
             if (m_Origin == null || game == null) return;
 
             // 接続前（Waiting）でも区間 0 の立ち位置に立たせる
-            var station = game.IsSpawned ? game.CurrentStation : (game.Track != null ? game.Track.GetStation(0, game.Config) : null);
+            var station = game.IsSpawned ? game.CurrentStation : (game.Track != null ? game.Track.GetStation(0, game.Rules) : null);
             if (station == null || station == m_Current) return;
             m_Current = station;
             MoveTo(station.StandPose);

@@ -12,8 +12,15 @@ namespace Babel.Gameplay
     /// </summary>
     public class VRInventoryView : MonoBehaviour
     {
-        // 並べ方・大きさは BabelTuning（Babel/Tuning ウィンドウ）で調整する
-        static BabelTuning T => BabelTuning.Current;
+        [SerializeField] float m_Radius = 0.42f;
+        [Tooltip("頭の高さに対する腰の高さの割合")]
+        [SerializeField] float m_WaistRatio = 0.58f;
+        [Tooltip("両端の角度（正面からの度数）")]
+        [SerializeField] float m_ArcHalfAngle = 80f;
+        [SerializeField] float m_CapsuleSize = 0.13f;
+        [SerializeField] float m_MiniatureSize = 0.08f;
+        [Tooltip("体の向きが頭の向きに追いつく速さ")]
+        [SerializeField] float m_YawFollowSpeed = 4f;
 
         class Slot
         {
@@ -61,18 +68,14 @@ namespace Babel.Gameplay
                 Refresh();
             }
 
-            if (inventory != null && inventory.IsSpawned && (m_Slots.Count != inventory.Capacity || !Mathf.Approximately(m_BuiltCapsuleSize, T.capsuleSize) || !Mathf.Approximately(m_BuiltMiniatureSize, T.miniatureSize)))
+            if (inventory != null && inventory.IsSpawned && m_Slots.Count != inventory.Capacity)
                 Rebuild(inventory.Capacity);
 
             Layout();
         }
 
-        float m_BuiltCapsuleSize, m_BuiltMiniatureSize;
-
         void Rebuild(int capacity)
         {
-            m_BuiltCapsuleSize = T.capsuleSize;
-            m_BuiltMiniatureSize = T.miniatureSize;
             foreach (var s in m_Slots) if (s.root != null) Destroy(s.root);
             m_Slots.Clear();
             for (int i = 0; i < capacity; i++) m_Slots.Add(CreateSlot(i));
@@ -90,12 +93,12 @@ namespace Babel.Gameplay
             shell.name = "Shell";
             Destroy(shell.GetComponent<Collider>());
             shell.transform.SetParent(go.transform, false);
-            shell.transform.localScale = new Vector3(T.capsuleSize, T.capsuleSize * 0.75f, T.capsuleSize);
-            var visuals = BabelVisualSettings.Current;
+            shell.transform.localScale = new Vector3(m_CapsuleSize, m_CapsuleSize * 0.75f, m_CapsuleSize);
+            var visuals = VisualSettings.Current;
             PieceVisualFactory.ApplyMaterial(shell, visuals.Transparent, visuals.capsuleEmpty);
 
             var col = go.AddComponent<SphereCollider>();
-            col.radius = T.capsuleSize * 0.6f;
+            col.radius = m_CapsuleSize * 0.6f;
 
             var interactable = go.AddComponent<XRSimpleInteractable>();
             int captured = index;
@@ -113,9 +116,9 @@ namespace Babel.Gameplay
         void Refresh()
         {
             var inventory = VRInventory.Instance;
-            var game = BabelGameManager.Instance;
+            var game = GameManager.Instance;
             if (game == null || game.Catalog == null) return;
-            var visuals = BabelVisualSettings.Current;
+            var visuals = VisualSettings.Current;
 
             for (int i = 0; i < m_Slots.Count; i++)
             {
@@ -160,10 +163,10 @@ namespace Babel.Gameplay
                 mini.name = "Miniature";
                 mini.transform.SetParent(parent, false);
                 mini.transform.localRotation = Quaternion.Euler(45f, 0f, 45f);
-                var visuals = BabelVisualSettings.Current;
+                var visuals = VisualSettings.Current;
                 PieceVisualFactory.ApplyMaterial(mini, visuals.Opaque, item.capsuleColor);
             }
-            PieceVisualFactory.FitInside(mini, T.miniatureSize);
+            PieceVisualFactory.FitInside(mini, m_MiniatureSize);
             return mini;
         }
 
@@ -173,10 +176,10 @@ namespace Babel.Gameplay
 
             float headYaw = m_Head.eulerAngles.y;
             if (!m_YawInitialized) { m_BodyYaw = headYaw; m_YawInitialized = true; }
-            m_BodyYaw = Mathf.LerpAngle(m_BodyYaw, headYaw, 1f - Mathf.Exp(-T.inventoryYawFollow * Time.deltaTime));
+            m_BodyYaw = Mathf.LerpAngle(m_BodyYaw, headYaw, 1f - Mathf.Exp(-m_YawFollowSpeed * Time.deltaTime));
 
             float floorY = m_Origin != null ? m_Origin.transform.position.y : 0f;
-            float waistY = floorY + (m_Head.position.y - floorY) * T.inventoryWaistRatio;
+            float waistY = floorY + (m_Head.position.y - floorY) * m_WaistRatio;
             var center = new Vector3(m_Head.position.x, waistY, m_Head.position.z);
             var bodyRot = Quaternion.Euler(0f, m_BodyYaw, 0f);
 
@@ -189,9 +192,9 @@ namespace Babel.Gameplay
                 if (m_Placer != null && m_Placer.ActiveSlot == i) continue;
 
                 float t = n == 1 ? 0.5f : (float)i / (n - 1);
-                float angle = Mathf.Lerp(-T.inventoryArcHalfAngle, T.inventoryArcHalfAngle, t);
+                float angle = Mathf.Lerp(-m_ArcHalfAngle, m_ArcHalfAngle, t);
                 var dir = bodyRot * Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
-                slot.root.transform.SetPositionAndRotation(center + dir * T.inventoryRadius, Quaternion.LookRotation(dir, Vector3.up));
+                slot.root.transform.SetPositionAndRotation(center + dir * m_Radius, Quaternion.LookRotation(dir, Vector3.up));
             }
 
             // ミニチュアをゆっくり回して見やすくする

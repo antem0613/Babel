@@ -10,7 +10,10 @@ namespace Babel.Gameplay
     [RequireComponent(typeof(PCPlayerController))]
     public class PCEmoteInput : MonoBehaviour
     {
-        static BabelTuning T => BabelTuning.Current;
+        [SerializeField] Vector3 m_ThirdPersonOffset = new Vector3(0f, 0.6f, -2.6f);
+        [SerializeField] float m_CameraLerp = 8f;
+        [Tooltip("再生中に移動キーを押したらエモートを止める")]
+        [SerializeField] bool m_CancelOnMove = true;
 
         static readonly string[][] k_Bindings =
         {
@@ -111,7 +114,7 @@ namespace Babel.Gameplay
                 m_HomeCaptured = true;
             }
             m_ThirdPerson = on;
-            if (m_Controller != null) m_Controller.canMove = !on || T.emoteCancelOnMove;
+            if (m_Controller != null) m_Controller.canMove = !on || m_CancelOnMove;
         }
 
         void Update()
@@ -119,20 +122,20 @@ namespace Babel.Gameplay
             Bind(PCEmoteController.Local);
 
             // 動き始めたらエモートを止める
-            if (m_ThirdPerson && T.emoteCancelOnMove && m_MoveProbe.IsPressed() && m_Bound != null)
+            if (m_ThirdPerson && m_CancelOnMove && m_MoveProbe.IsPressed() && m_Bound != null)
                 m_Bound.RequestStop();
         }
 
         void LateUpdate()
         {
             if (m_Camera == null || !m_HomeCaptured) return;
-            float k = 1f - Mathf.Exp(-T.emoteCameraLerp * Time.deltaTime);
+            float k = 1f - Mathf.Exp(-m_CameraLerp * Time.deltaTime);
             if (m_ThirdPerson)
             {
                 // 体の後ろ上から体を見る
                 var parent = m_Camera.parent;
                 var pivotWorld = transform.position + Vector3.up * 1.4f;
-                var desiredWorld = transform.TransformPoint(T.emoteCameraOffset + Vector3.up * 1.4f);
+                var desiredWorld = transform.TransformPoint(m_ThirdPersonOffset + Vector3.up * 1.4f);
                 var desiredLocal = parent != null ? parent.InverseTransformPoint(desiredWorld) : desiredWorld;
                 m_Camera.localPosition = Vector3.Lerp(m_Camera.localPosition, desiredLocal, k);
                 var look = Quaternion.LookRotation(pivotWorld - m_Camera.position, Vector3.up);

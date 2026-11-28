@@ -40,10 +40,9 @@ namespace Babel.Gameplay
     /// </summary>
     public static class PlacementRules
     {
-        // 余白と PC の大きさは BabelTuning（Babel/Tuning ウィンドウ）で調整する
-        static float TouchMargin => BabelTuning.Current.placementTouchMargin;
-        static float PlayerRadius => BabelTuning.Current.playerRadius;
-        static float PlayerHeight => BabelTuning.Current.playerHeight;
+        // 余白と PC の大きさはシーンの GameManager（ルール）で調整する
+        static readonly GameRules s_Defaults = new();
+        static GameRules Rules => GameManager.Instance != null ? GameManager.Instance.Rules : s_Defaults;
 
         static readonly Collider[] s_Hits = new Collider[32];
 
@@ -70,7 +69,7 @@ namespace Babel.Gameplay
                 return PlacementResult.OverlapsPlayer;
 
             var center = position + rotation * bounds.center;
-            var half = Vector3.Max(bounds.extents - Vector3.one * TouchMargin, Vector3.one * 0.01f);
+            var half = Vector3.Max(bounds.extents - Vector3.one * Rules.placementTouchMargin, Vector3.one * 0.01f);
             int n = Physics.OverlapBoxNonAlloc(center, half, s_Hits, rotation, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
@@ -104,9 +103,9 @@ namespace Babel.Gameplay
                 // 足元から頭までの 3 点で近似
                 for (int k = 0; k < 3; k++)
                 {
-                    var point = p + Vector3.up * (PlayerHeight * k / 2f);
+                    var point = p + Vector3.up * (Rules.playerHeight * k / 2f);
                     var local = Quaternion.Inverse(rotation) * (point - position) - localBounds.center;
-                    var half = localBounds.extents + Vector3.one * (PlayerRadius + extraMargin);
+                    var half = localBounds.extents + Vector3.one * (Rules.playerRadius + extraMargin);
                     if (Mathf.Abs(local.x) < half.x && Mathf.Abs(local.y) < half.y && Mathf.Abs(local.z) < half.z)
                         return true;
                 }

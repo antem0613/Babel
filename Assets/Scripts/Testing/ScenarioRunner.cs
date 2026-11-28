@@ -52,7 +52,6 @@ namespace Babel.Testing
             ["story-gameover-retry"] = r => r.GameOverRetry(),
             ["endless-generate"] = r => r.EndlessGenerate(),
             ["rising-floor"] = r => r.RisingFloorScenario(),
-            ["tuning-live"] = r => r.TuningLive(),
         };
 
         public static IEnumerable<string> Names => Scenarios.Keys;
@@ -74,7 +73,7 @@ namespace Babel.Testing
             m_Failures.Clear();
             // ゲーム開始を待つ
             float t = 0;
-            while ((BabelGameManager.Instance == null || !BabelGameManager.Instance.IsSpawned || BabelGameManager.Instance.State == GameState.Waiting) && t < 10f)
+            while ((GameManager.Instance == null || !GameManager.Instance.IsSpawned || GameManager.Instance.State == GameState.Waiting) && t < 10f)
             {
                 t += Time.deltaTime;
                 yield return null;
@@ -122,7 +121,7 @@ namespace Babel.Testing
         }
 
         static PCPlayerController PC => PCPlayerController.Local;
-        static BabelGameManager Game => BabelGameManager.Instance;
+        static GameManager Game => GameManager.Instance;
 
         IEnumerator WaitGrounded(float timeout = 3f)
         {
@@ -161,36 +160,6 @@ namespace Babel.Testing
             Check(peak1 - startY > 1.0f, $"地上ジャンプで 1m 以上上がる ({peak1 - startY:0.00}m)");
             Check(peak2 - peak1 > 0.5f, $"空中ジャンプでさらに上がる ({peak2 - peak1:0.00}m)");
             Check(peak3 <= Mathf.Max(peak2, yAt3) + 0.05f, "3 回目のジャンプは効かない");
-            yield return WaitGrounded();
-        }
-
-        /// <summary>調整値を再生中に変えると、すぐ動きに反映されるか。</summary>
-        IEnumerator TuningLive()
-        {
-            if (PC == null) { Check(false, "PC がいない"); yield break; }
-            var tuning = BabelTuning.Current;
-            Check(tuning != null && tuning.name == BabelTuning.k_ResourcePath, "Resources の BabelTuning を読んでいる");
-            float original = tuning.jumpSpeed;
-            try
-            {
-                yield return TeleportAndSettle(Game.Track.SpawnPose.position);
-                float y0 = PC.transform.position.y;
-                PC.Jump();
-                float peakA = y0;
-                for (float t = 0; t < 1f; t += Time.deltaTime) { peakA = Mathf.Max(peakA, PC.transform.position.y); yield return null; }
-                yield return WaitGrounded();
-
-                tuning.jumpSpeed = original * 1.5f;
-                y0 = PC.transform.position.y;
-                PC.Jump();
-                float peakB = y0;
-                for (float t = 0; t < 1.2f; t += Time.deltaTime) { peakB = Mathf.Max(peakB, PC.transform.position.y); yield return null; }
-                Check(peakB - y0 > (peakA - y0) * 1.8f, $"ジャンプ初速を 1.5 倍にすると高さが約 2.25 倍（{peakA - y0:0.00}m → {peakB - y0:0.00}m）");
-            }
-            finally
-            {
-                tuning.jumpSpeed = original;
-            }
             yield return WaitGrounded();
         }
 
@@ -242,7 +211,7 @@ namespace Babel.Testing
             while (!fired && t < 8f) { t += Time.deltaTime; yield return null; }
             respawner.Respawned -= onRespawn;
             Check(fired, "落下すると復帰する");
-            var expected = Game.Track.RespawnPose(Game.CurrentCheckpoint, Game.Config).position;
+            var expected = Game.Track.RespawnPose(Game.CurrentCheckpoint, Game.Rules).position;
             Check(Vector3.Distance(PC.transform.position, expected) < 2f, "復帰位置は最後のチェックポイント（またはスポーン）");
             yield return WaitGrounded();
         }
@@ -404,7 +373,7 @@ namespace Babel.Testing
             Check(inv.Count == countBefore - 1, "インベントリが 1 つ減る");
             var placed = registry.Instances.Values.LastOrDefault();
             Check(placed != null && Mathf.Approximately(placed.transform.eulerAngles.y, 90f), "回転（90°）が反映される");
-            Check(placed != null && Vector3.Distance(placed.transform.position, PlacementRules.Snap(center, Game.Config.gridSize)) < 0.01f, "グリッドにスナップされる");
+            Check(placed != null && Vector3.Distance(placed.transform.position, PlacementRules.Snap(center, Game.Rules.gridSize)) < 0.01f, "グリッドにスナップされる");
 
             // 同じ場所に重ねる
             slot = FirstPathSlot();
@@ -487,17 +456,17 @@ namespace Babel.Testing
             yield return new WaitForSeconds(0.5f);
             var inv = VRInventory.Instance;
             Check(Game.State == GameState.Playing && Game.CurrentCheckpoint == -1, "開始時はチェックポイント未通過");
-            Check(inv.Count == Mathf.Min(Game.Config.initialFill, Game.Config.inventoryCapacity), $"初期アイテム数 = {Game.Config.initialFill}");
+            Check(inv.Count == Mathf.Min(Game.Rules.initialFill, Game.Rules.inventoryCapacity), $"初期アイテム数 = {Game.Rules.initialFill}");
 
             // 2 個使ってからチェックポイント
             Game.SendDebugCommand(DebugCommand.ClearInventory);
             yield return new WaitForSeconds(0.3f);
             var stationBefore = Game.CurrentStation;
-            var cp0 = Game.Track.GetCheckpoint(0, Game.Config);
+            var cp0 = Game.Track.GetCheckpoint(0, Game.Rules);
             PC.Teleport(cp0.transform.position + Vector3.up * 0.2f, Quaternion.identity);
             yield return new WaitForSeconds(1f);
             Check(Game.CurrentCheckpoint == 0, "チェックポイント 0 に触れると通過になる");
-            Check(inv.Count == Game.Config.refillPerCheckpoint, $"通過で {Game.Config.refillPerCheckpoint} 個補充される（{inv.Count}）");
+            Check(inv.Count == Game.Rules.refillPerCheckpoint, $"通過で {Game.Rules.refillPerCheckpoint} 個補充される（{inv.Count}）");
             Check(Game.CurrentStation != stationBefore, "VR の立ち位置（区間）が切り替わる");
 
             // 順番を飛ばしたゴールは無効
@@ -510,7 +479,7 @@ namespace Babel.Testing
 
             for (int i = Game.CurrentCheckpoint + 1; i < Game.StoryCheckpointCount; i++)
             {
-                var cp = Game.Track.GetCheckpoint(i, Game.Config);
+                var cp = Game.Track.GetCheckpoint(i, Game.Rules);
                 PC.Teleport(cp.transform.position + Vector3.up * 0.2f, Quaternion.identity);
                 yield return new WaitForSeconds(0.8f);
             }
@@ -541,42 +510,42 @@ namespace Babel.Testing
             Game.GiveUp();
             yield return new WaitForSeconds(0.3f);
             Check(Game.State == GameState.GameOver, "ギブアップでゲームオーバー");
-            yield return new WaitForSeconds(Game.Config.gameOverDelay + 0.6f);
+            yield return new WaitForSeconds(Game.Rules.gameOverDelay + 0.6f);
             Check(Game.State == GameState.Playing, "しばらくするとリトライ");
             Check(registry.Count == 0, "その区間に置いた道は消える");
             Check(inv.ToList().SequenceEqual(snapshot), "インベントリはチェックポイント時点に戻る");
 
             // 詰み判定: 空にして待つ（stuckTimeout が長い設定なら省略）
-            if (Game.Config.stuckTimeout <= 40f)
+            if (Game.Rules.stuckTimeout <= 40f)
             {
                 Game.SendDebugCommand(DebugCommand.ClearInventory);
                 float t = 0;
-                while (Game.State == GameState.Playing && t < Game.Config.stuckTimeout + 3f) { t += Time.deltaTime; yield return null; }
-                Check(Game.State == GameState.GameOver, $"アイテム切れで {Game.Config.stuckTimeout} 秒動けないとゲームオーバー（{t:0.0}s）");
-                yield return new WaitForSeconds(Game.Config.gameOverDelay + 0.6f);
+                while (Game.State == GameState.Playing && t < Game.Rules.stuckTimeout + 3f) { t += Time.deltaTime; yield return null; }
+                Check(Game.State == GameState.GameOver, $"アイテム切れで {Game.Rules.stuckTimeout} 秒動けないとゲームオーバー（{t:0.0}s）");
+                yield return new WaitForSeconds(Game.Rules.gameOverDelay + 0.6f);
             }
         }
 
         IEnumerator RisingFloorScenario()
         {
             var floor = RisingFloor.Instance;
-            if (floor == null || !Game.Config.risingFloorEnabled) { Check(false, "せり上がる床が無効（T04/T05 で実行）"); yield break; }
+            if (floor == null || !Game.Rules.risingFloorEnabled) { Check(false, "せり上がる床が無効（T04/T05 で実行）"); yield break; }
             Game.SendDebugCommand(DebugCommand.Restart);
             yield return new WaitForSeconds(0.6f);
             Check(!floor.IsActive, "開始直後は床が動いていない");
 
             // 開始高さより上の足場（ゴールの台）に立つ
-            var high = Game.Track.goal != null ? Game.Track.goal.transform.position : Game.Track.GetCheckpoint(Game.Track.checkpoints.Count - 1, Game.Config).transform.position;
+            var high = Game.Track.goal != null ? Game.Track.goal.transform.position : Game.Track.GetCheckpoint(Game.Track.checkpoints.Count - 1, Game.Rules).transform.position;
             PC.Teleport(high + Vector3.up * 0.2f, Quaternion.identity);
             float t = 0;
             while (!floor.IsActive && t < 4f) { t += Time.deltaTime; yield return null; }
-            Check(floor.IsActive, $"最高到達高さ {Game.Config.risingStartHeight}m 超えで上昇開始（高さ {Game.MaxHeight:0.0}m）");
-            Check(floor.Height < PC.transform.position.y - Game.Config.risingStartDepth + 1f, $"開始位置は {Game.Config.risingStartDepth}m 下（{PC.transform.position.y - floor.Height:0.0}m 下）");
+            Check(floor.IsActive, $"最高到達高さ {Game.Rules.risingStartHeight}m 超えで上昇開始（高さ {Game.MaxHeight:0.0}m）");
+            Check(floor.Height < PC.transform.position.y - Game.Rules.risingStartDepth + 1f, $"開始位置は {Game.Rules.risingStartDepth}m 下（{PC.transform.position.y - floor.Height:0.0}m 下）");
 
             float h1 = floor.Height;
             yield return new WaitForSeconds(2f);
             float rise = floor.Height - h1;
-            Check(rise > Game.Config.risingSpeed * 1.5f, $"上昇している（2 秒で {rise:0.00}m）");
+            Check(rise > Game.Rules.risingSpeed * 1.5f, $"上昇している（2 秒で {rise:0.00}m）");
 
             // 足元まで上げる → ゲームオーバー
             Game.SendDebugCommand(DebugCommand.RaiseFloor);
@@ -590,14 +559,14 @@ namespace Babel.Testing
             if (Game.Mode == GameMode.Story)
             {
                 t = 0;
-                while (Game.State != GameState.Playing && t < Game.Config.gameOverDelay + 3f) { t += Time.deltaTime; yield return null; }
+                while (Game.State != GameState.Playing && t < Game.Rules.gameOverDelay + 3f) { t += Time.deltaTime; yield return null; }
                 yield return new WaitForSeconds(1f);
                 Check(Game.State == GameState.Playing, "リトライで再開（すぐ再ゲームオーバーにならない）");
-                Check(PC.transform.position.y - floor.Height > Game.Config.risingRetryMargin - 1f, $"リトライ時は床が復帰位置の下まで戻る（{PC.transform.position.y - floor.Height:0.0}m 下）");
+                Check(PC.transform.position.y - floor.Height > Game.Rules.risingRetryMargin - 1f, $"リトライ時は床が復帰位置の下まで戻る（{PC.transform.position.y - floor.Height:0.0}m 下）");
             }
             else
             {
-                yield return new WaitForSeconds(Game.Config.gameOverDelay + 0.6f);
+                yield return new WaitForSeconds(Game.Rules.gameOverDelay + 0.6f);
                 Check(Game.State == GameState.Ended, "エンドレスでは結果表示へ");
             }
         }
@@ -614,12 +583,12 @@ namespace Babel.Testing
                 yield return new WaitForSeconds(0.6f);
             }
             Check(Game.CurrentCheckpoint == placedCount + 1, $"事前配置を越えてチェックポイントが続く（{Game.CurrentCheckpoint}）");
-            var generated = Game.Track.GetCheckpoint(placedCount + 1, Game.Config);
+            var generated = Game.Track.GetCheckpoint(placedCount + 1, Game.Rules);
             Check(generated != null && generated.transform.position.y > Game.Track.checkpoints[placedCount - 1].transform.position.y, "生成されたチェックポイントは上にある");
             Check(Game.CurrentStation != null && Game.CurrentStation.placementVolume != null, "生成区間にも VR の立ち位置と配置範囲がある");
             Check(Game.State == GameState.Playing, "ゴールが無いので続く");
             Game.GiveUp();
-            yield return new WaitForSeconds(Game.Config.gameOverDelay + 0.6f);
+            yield return new WaitForSeconds(Game.Rules.gameOverDelay + 0.6f);
             Check(Game.State == GameState.Ended, "エンドレスのゲームオーバーは結果表示へ");
         }
     }

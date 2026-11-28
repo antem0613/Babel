@@ -20,7 +20,7 @@ namespace Babel.Testing
             var sb = new StringBuilder();
             var nm = NetworkManager.Singleton;
             sb.AppendLine($"role={RoleResolver.Current} listening={nm != null && nm.IsListening} host={nm != null && nm.IsHost} authority={GameAuthority.HasAuthority} clients={(nm != null && nm.IsServer ? nm.ConnectedClientsIds.Count : -1)}");
-            var game = BabelGameManager.Instance;
+            var game = GameManager.Instance;
             if (game != null && game.IsSpawned)
                 sb.AppendLine($"state={game.State} mode={game.Mode} cp={game.CurrentCheckpoint} section={game.Section} storyCps={game.StoryCheckpointCount} goalActive={game.IsGoalActive} maxHeight={game.MaxHeight:0.00} placedTotal={game.PlacedTotal} attempt={game.Attempt} elapsed={game.ElapsedSeconds:0.0} stuckIn={game.StuckRemaining:0.0}");
             else sb.AppendLine("game=not spawned");
@@ -140,7 +140,7 @@ namespace Babel.Testing
 
         public static string Debug(string[] args)
         {
-            var game = BabelGameManager.Instance;
+            var game = GameManager.Instance;
             if (game == null) return "no game";
             if (!System.Enum.TryParse<DebugCommand>(args[0], out var cmd)) return "unknown command";
             game.SendDebugCommand(cmd);
@@ -175,11 +175,11 @@ namespace Babel.Testing
         public static string Validate(string[] args)
         {
             var inv = VRInventory.Instance;
-            var game = BabelGameManager.Instance;
+            var game = GameManager.Instance;
             if (inv == null || game == null) return "no game";
             int slot = I(args[0]);
             var def = game.Catalog.Get(inv[slot]) as PathPieceDefinition;
-            var pos = PlacementRules.Snap(new Vector3(F(args[1]), F(args[2]), F(args[3])), game.Config.gridSize);
+            var pos = PlacementRules.Snap(new Vector3(F(args[1]), F(args[2]), F(args[3])), game.Rules.gridSize);
             return PlacementRules.Validate(def, pos, PlacementRules.RotationFromStep((byte)I(args[4])), game.CurrentStation).ToString();
         }
 

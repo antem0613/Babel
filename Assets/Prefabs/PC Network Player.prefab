@@ -160,6 +160,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   m_EmoteSet: {fileID: 11400000, guid: 524593b5151d70e47a36057c9e57e3d5, type: 2}
   m_Animator: {fileID: 798213151926539092}
+  m_Cooldown: 0.3
   m_HideForOwnerInFirstPerson: 1
 --- !u!1001 &8087391982991385817
 PrefabInstance:

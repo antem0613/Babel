@@ -39,7 +39,7 @@ namespace Babel.Gameplay
 
         protected virtual void Update()
         {
-            var gm = BabelGameManager.Instance;
+            var gm = GameManager.Instance;
             if (gm == null || !gm.IsSpawned) return;
 
             UpdateVisual(gm);
@@ -53,10 +53,10 @@ namespace Babel.Gameplay
             }
         }
 
-        protected virtual bool IsNextTarget(BabelGameManager gm) =>
+        protected virtual bool IsNextTarget(GameManager gm) =>
             gm.State == GameState.Playing && gm.CurrentCheckpoint + 1 == Index;
 
-        protected virtual void OnReached(BabelGameManager gm) => gm.ReportCheckpoint(Index);
+        protected virtual void OnReached(GameManager gm) => gm.ReportCheckpoint(Index);
 
         public bool Overlaps(Vector3 worldPoint)
         {
@@ -65,7 +65,7 @@ namespace Babel.Gameplay
             return Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.y) <= half.y && Mathf.Abs(local.z) <= half.z;
         }
 
-        void UpdateVisual(BabelGameManager gm)
+        void UpdateVisual(GameManager gm)
         {
             if (indicator == null || Index < 0) return;
             int state = gm.CurrentCheckpoint >= Index ? 1 : (gm.CurrentCheckpoint + 1 == Index ? 0 : -1);

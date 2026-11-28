@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 namespace Babel.Testing
 {
     /// <summary>
-    /// テスト用のキー操作と情報表示。<see cref="BabelDebug.Enabled"/> のときだけ動く。
+    /// テスト用のキー操作と情報表示。<see cref="DebugFlags.Enabled"/> のときだけ動く。
     ///
     /// F1 強制開始 / F2 アイテムを目の前に置く / F3 補充 / F4 ギブアップ / F5 次のチェックポイントへ
     /// F6 最初から / F7 インベントリを空に / F8 表示切替 / F9 破壊アイテムを渡す
@@ -27,9 +27,9 @@ namespace Babel.Testing
 
         void Update()
         {
-            if (!BabelDebug.Enabled || Keyboard.current == null) return;
+            if (!DebugFlags.Enabled || Keyboard.current == null) return;
             var kb = Keyboard.current;
-            var game = BabelGameManager.Instance;
+            var game = GameManager.Instance;
 
             if (kb.f8Key.wasPressedThisFrame) m_ShowOverlay = !m_ShowOverlay;
             if (game == null || !game.IsSpawned) return;
@@ -76,7 +76,7 @@ namespace Babel.Testing
 
         void OnGUI()
         {
-            if (!BabelDebug.Enabled || !m_ShowOverlay) return;
+            if (!DebugFlags.Enabled || !m_ShowOverlay) return;
             m_Style ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 13, richText = true };
 
             var nm = NetworkManager.Singleton;
@@ -84,7 +84,7 @@ namespace Babel.Testing
             string net = nm == null ? "NetworkManager なし"
                 : nm.IsHost ? $"Host（接続 {nm.ConnectedClientsIds.Count}）"
                 : nm.IsConnectedClient ? "Client" : (boot != null ? boot.ConnectionStatus : "未接続");
-            var game = BabelGameManager.Instance;
+            var game = GameManager.Instance;
             string auth = GameAuthority.HasAuthority ? "権限者" : "非権限者";
             string state = game != null && game.IsSpawned ? $"{game.State} / CP {game.CurrentCheckpoint} / 区間 {game.Section} / {game.Mode}" : "-";
 

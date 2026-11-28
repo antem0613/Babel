@@ -17,7 +17,7 @@ namespace Babel.EditorTools
     /// 機能ごとのテスト用シーンを生成する。どのシーンも開いて再生するだけで、ロビーを通さずに動く。
     /// 2 人での確認は Multiplayer Play Mode（Window > Multiplayer > Multiplayer Play Mode）で Player 2 を有効にする。
     /// </summary>
-    public static class BabelSceneBuilder
+    public static class SceneBuilder
     {
         public const string T01 = TestScenesDir + "/T01_PCMovement.unity";
         public const string T02 = TestScenesDir + "/T02_VRPlacement.unity";
@@ -26,32 +26,38 @@ namespace Babel.EditorTools
         public const string T05 = TestScenesDir + "/T05_Endless.unity";
         public const string GameScenePath = "Assets/Scenes/GameScene.unity";
 
+        /// <summary>
+        /// 素材を作り、無いテスト用シーンだけ作る。既にあるシーンは上書きしない
+        /// （シーン上で調整した値を消さないため）。作り直したいときは「Recreate Test Scenes」。
+        /// </summary>
         [MenuItem("Babel/Build All (Content + Test Scenes)", priority = 0)]
         public static void BuildAll()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            BabelContentBuilder.BuildContent();
-            BuildTestScenesInternal();
+            ContentBuilder.BuildContent();
+            BuildTestScenesInternal(overwrite: false);
             AssetDatabase.SaveAssets();
-            Debug.Log("[Babel] content and test scenes built");
+            Debug.Log("[SceneBuilder] content and missing test scenes built");
         }
 
-        [MenuItem("Babel/Tests/Rebuild Test Scenes", priority = 200)]
-        public static void BuildTestScenes()
+        /// <summary>テスト用シーンを作り直す。シーン上で調整した値は初期値に戻る。</summary>
+        [MenuItem("Babel/Tests/Recreate Test Scenes (overwrite)", priority = 200)]
+        public static void RecreateTestScenes()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            BabelContentBuilder.BuildContent();
-            BuildTestScenesInternal();
+            ContentBuilder.BuildContent();
+            BuildTestScenesInternal(overwrite: true);
         }
 
-        static void BuildTestScenesInternal()
+        static void BuildTestScenesInternal(bool overwrite)
         {
             EnsureFolder(TestScenesDir);
-            BuildT01();
-            BuildT02();
-            BuildT03();
-            BuildCourseScene(T04, BabelContentBuilder.StoryConfigPath, "T04 ストーリー通し", true, "vr-place", "story-flow", "story-gameover-retry", "rising-floor");
-            BuildCourseScene(T05, BabelContentBuilder.EndlessConfigPath, "T05 エンドレス", true, "endless-generate", "rising-floor");
+            bool Need(string path) => overwrite || AssetDatabase.LoadAssetAtPath<SceneAsset>(path) == null;
+            if (Need(T01)) BuildT01();
+            if (Need(T02)) BuildT02();
+            if (Need(T03)) BuildT03();
+            if (Need(T04)) BuildCourseScene(T04, GameRules.Story(), "T04 ストーリー通し", true, "vr-place", "story-flow", "story-gameover-retry", "rising-floor");
+            if (Need(T05)) BuildCourseScene(T05, GameRules.Endless(), "T05 エンドレス", true, "endless-generate", "rising-floor");
             EditorSceneManager.OpenScene(T04);
         }
 
@@ -71,21 +77,36 @@ namespace Babel.EditorTools
         /// GameScene は空のシーンだったので、既定のカメラは削除する（リグが自分のカメラを持つ）。
         /// </summary>
         [MenuItem("Babel/Setup/Populate GameScene", priority = 120)]
-        public static void PopulateGameScene()
+        public static void PopulateGameScene() => PopulateGameSceneInternal(overwrite: false);
+
+        /// <summary>GameScene の生成物を消して作り直す。シーン上で調整した値は初期値に戻る。</summary>
+        [MenuItem("Babel/Setup/Recreate GameScene (overwrite)", priority = 121)]
+        public static void RecreateGameScene() => PopulateGameSceneInternal(overwrite: true);
+
+        static readonly string[] k_GeneratedRoots = { "Course", "Ground", "Game Systems", "Local Rig Spawner", "PC Rig", "VR Rig" };
+
+        static void PopulateGameSceneInternal(bool overwrite)
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            BabelContentBuilder.BuildContent();
+            ContentBuilder.BuildContent();
             var scene = EditorSceneManager.OpenScene(GameScenePath);
-            foreach (var go in scene.GetRootGameObjects())
+            if (overwrite)
             {
-                if (go.GetComponent<Camera>() != null || go.name.StartsWith("Babel") || go.name == "Course" || go.name == "Ground")
-                    Object.DestroyImmediate(go);
+                foreach (var go in scene.GetRootGameObjects())
+                    if (System.Array.IndexOf(k_GeneratedRoots, go.name) >= 0 || go.name.StartsWith("Babel ")) Object.DestroyImmediate(go);
             }
+            else if (Object.FindFirstObjectByType<GameManager>(FindObjectsInactive.Include) != null)
+            {
+                Debug.Log("[SceneBuilder] GameScene には既にゲームシステムがあるので何もしません（調整値を残すため）。作り直すときは Recreate GameScene。");
+                return;
+            }
+            foreach (var go in scene.GetRootGameObjects())
+                if (go.GetComponent<Camera>() != null) Object.DestroyImmediate(go);
             if (Object.FindFirstObjectByType<Light>() == null) AddLight();
             AddGround();
             var track = BuildStoryCourse(out _);
-            AddSystems(BabelContentBuilder.StoryConfigPath, track, requireBothRoles: true);
-            AddRigSpawner(track);
+            AddSystems(GameRules.Story(), track, requireBothRoles: true);
+            AddRigs(track);
             FinishScene(scene, GameScenePath);
         }
 
@@ -111,20 +132,20 @@ namespace Babel.EditorTools
                 x += 4f;
             }
             // 2 段ジャンプで届く段差（1.6 m）と届かない段差（3 m）
-            Box(course, "Ledge1.6", new Vector3(-6, 0.8f, -8), new Vector3(3, 1.6f, 3), BabelContentBuilder.PathMaterial);
+            Box(course, "Ledge1.6", new Vector3(-6, 0.8f, -8), new Vector3(3, 1.6f, 3), ContentBuilder.PathMaterial);
             Label(course, "1.6m（2段ジャンプ）", new Vector3(-6, 2.6f, -6.4f));
-            Box(course, "Ledge3", new Vector3(0, 1.5f, -8), new Vector3(3, 3f, 3), BabelContentBuilder.PathMaterial);
+            Box(course, "Ledge3", new Vector3(0, 1.5f, -8), new Vector3(3, 3f, 3), ContentBuilder.PathMaterial);
             Label(course, "3m（届かない）", new Vector3(0, 3.8f, -6.4f));
             // 落下復帰を試す高台（地面が無い穴の上）
             PlaceStatic(course, 3, new Vector3(8, 0, -8), 0);
-            Box(course, "HighDeck", new Vector3(8, 1.75f, -4.5f), new Vector3(3, 0.5f, 3), BabelContentBuilder.PathMaterial);
+            Box(course, "HighDeck", new Vector3(8, 1.75f, -4.5f), new Vector3(3, 0.5f, 3), ContentBuilder.PathMaterial);
             Label(course, "落下復帰はスポーンへ", new Vector3(8, 4f, -4.5f));
 
             Label(course, "T01 PC 移動 / 1〜4: エモート（三人称で確認）", new Vector3(0, 4.5f, 10), 1.4f);
 
-            AddSystems(BabelContentBuilder.SandboxConfigPath, track, requireBothRoles: false);
-            AddRigSpawner(track);
-            AddTestHarness(PlayerRole.PC, requireBothRoles: false, "pc-jump", "pc-ledge-jump", "pc-fall-respawn", "emote", "tuning-live");
+            AddSystems(GameRules.Sandbox(), track, requireBothRoles: false);
+            AddRigs(track);
+            AddTestHarness(PlayerRole.PC, requireBothRoles: false, "pc-jump", "pc-ledge-jump", "pc-fall-respawn", "emote");
             FinishScene(scene, T01);
         }
 
@@ -143,7 +164,7 @@ namespace Babel.EditorTools
             track.stations.Add(station);
 
             // 目標のチェックポイント（高台）
-            Box(course, "TargetDeck", new Vector3(4, 5.75f, 16), new Vector3(4, 0.5f, 4), BabelContentBuilder.PathMaterial);
+            Box(course, "TargetDeck", new Vector3(4, 5.75f, 16), new Vector3(4, 0.5f, 4), ContentBuilder.PathMaterial);
             var cp = AddCheckpoint(course, "Checkpoint 0", new Vector3(4, 6, 16));
             track.checkpoints.Add(cp);
             var station1 = AddStation(course, "Station 1", new Vector3(-8, 11, 20), new Vector3(1, 0, 0),
@@ -152,8 +173,8 @@ namespace Babel.EditorTools
 
             Label(course, "T02 VR 配置: カプセルを握る→トリガーで確定 / スティック左右で回転\nF9 破壊アイテム / F3 補充", new Vector3(0, 9, 22), 1.2f);
 
-            AddSystems(BabelContentBuilder.SandboxConfigPath, track, requireBothRoles: false);
-            AddRigSpawner(track);
+            AddSystems(GameRules.Sandbox(), track, requireBothRoles: false);
+            AddRigs(track);
             AddTestHarness(PlayerRole.VR, requireBothRoles: false, "vr-place", "vr-destroy", "vr-placer-ui");
             FinishScene(scene, T02);
         }
@@ -168,7 +189,7 @@ namespace Babel.EditorTools
             var track = AddTrack(course, new Vector3(0, 0, -6));
 
             int col = 0;
-            foreach (var def in BabelContentBuilder.BuiltPieces)
+            foreach (var def in ContentBuilder.BuiltPieces)
             {
                 if (def.difficulty < 3) continue;
                 float px = -14 + col * 4f;
@@ -178,22 +199,22 @@ namespace Babel.EditorTools
             }
             Label(course, "T03 パズル: E ボタン / Z 赤 X 青 C 黄 V 緑（押している間）", new Vector3(0, 6f, 8), 1.2f);
 
-            AddSystems(BabelContentBuilder.SandboxConfigPath, track, requireBothRoles: false);
-            AddRigSpawner(track);
+            AddSystems(GameRules.Sandbox(), track, requireBothRoles: false);
+            AddRigs(track);
             AddTestHarness(PlayerRole.PC, requireBothRoles: false, "puzzle-button-door", "puzzle-red-bridge", "puzzle-combo-door");
             FinishScene(scene, T03);
         }
 
         /// <summary>T04/T05: チェックポイント 2 個＋ゴールの小さなコース。1 人でも F2/F5 で進められる。</summary>
-        static void BuildCourseScene(string path, string configPath, string title, bool test, params string[] scenarios)
+        static void BuildCourseScene(string path, GameRules rules, string title, bool test, params string[] scenarios)
         {
             var scene = NewScene();
             AddLight();
             AddGround();
             var track = BuildStoryCourse(out var course);
             Label(course, $"{title}\nF2 目の前に配置 / F5 次のチェックポイント", new Vector3(0, 5, -8), 1.2f);
-            AddSystems(configPath, track, requireBothRoles: false);
-            AddRigSpawner(track);
+            AddSystems(rules, track, requireBothRoles: false);
+            AddRigs(track);
             if (test) AddTestHarness(PlayerRole.PC, requireBothRoles: false, scenarios);
             FinishScene(scene, path);
         }
@@ -215,7 +236,7 @@ namespace Babel.EditorTools
             for (int i = 1; i < points.Length; i++)
             {
                 var p = points[i];
-                Box(course, $"Deck{i}", p + new Vector3(0, -0.25f, 0), new Vector3(4, 0.5f, 4), BabelContentBuilder.PathMaterial);
+                Box(course, $"Deck{i}", p + new Vector3(0, -0.25f, 0), new Vector3(4, 0.5f, 4), ContentBuilder.PathMaterial);
                 if (i < points.Length - 1) track.checkpoints.Add(AddCheckpoint(course, $"Checkpoint {i - 1}", p));
                 else track.goal = AddGoal(course, "Goal", p);
             }
@@ -257,7 +278,7 @@ namespace Babel.EditorTools
             g.name = "Ground";
             g.transform.position = new Vector3(0, -0.5f, 0);
             g.transform.localScale = new Vector3(80, 1, 80);
-            g.GetComponent<Renderer>().sharedMaterial = BabelContentBuilder.GroundMaterial;
+            g.GetComponent<Renderer>().sharedMaterial = ContentBuilder.GroundMaterial;
             g.isStatic = true;
         }
 
@@ -284,7 +305,7 @@ namespace Babel.EditorTools
             floor.transform.SetParent(go.transform, false);
             floor.transform.localPosition = new Vector3(0, -0.05f, 0);
             floor.transform.localScale = new Vector3(2f, 0.05f, 2f);
-            floor.GetComponent<Renderer>().sharedMaterial = BabelContentBuilder.CheckpointMaterial;
+            floor.GetComponent<Renderer>().sharedMaterial = ContentBuilder.CheckpointMaterial;
             floor.AddComponent<PlacementIgnore>();
 
             var vol = new GameObject($"{name} PlacementVolume");
@@ -323,7 +344,7 @@ namespace Babel.EditorTools
             ring.transform.SetParent(go.transform, false);
             ring.transform.localPosition = new Vector3(0, 0.03f, 0);
             ring.transform.localScale = new Vector3(2.6f, 0.03f, 2.6f);
-            ring.GetComponent<Renderer>().sharedMaterial = BabelContentBuilder.CheckpointMaterial;
+            ring.GetComponent<Renderer>().sharedMaterial = ContentBuilder.CheckpointMaterial;
             cp.indicator = ring.GetComponent<Renderer>();
             var flag = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             flag.name = "Pole";
@@ -331,7 +352,7 @@ namespace Babel.EditorTools
             flag.transform.SetParent(go.transform, false);
             flag.transform.localPosition = new Vector3(1.6f, 1.25f, 0);
             flag.transform.localScale = new Vector3(0.1f, 1.25f, 0.1f);
-            flag.GetComponent<Renderer>().sharedMaterial = BabelContentBuilder.CheckpointMaterial;
+            flag.GetComponent<Renderer>().sharedMaterial = ContentBuilder.CheckpointMaterial;
             return cp;
         }
 
@@ -347,14 +368,14 @@ namespace Babel.EditorTools
             beam.transform.SetParent(go.transform, false);
             beam.transform.localPosition = new Vector3(0, 5f, 0);
             beam.transform.localScale = new Vector3(2.4f, 5f, 2.4f);
-            beam.GetComponent<Renderer>().sharedMaterial = BabelContentBuilder.GoalMaterial;
+            beam.GetComponent<Renderer>().sharedMaterial = ContentBuilder.GoalMaterial;
             goal.activeVisual = beam;
             return goal;
         }
 
         static GameObject PlaceStatic(Transform parent, int itemId, Vector3 position, int rotationStep)
         {
-            var def = BabelContentBuilder.BuiltPieces.Find(d => d.id == itemId);
+            var def = ContentBuilder.BuiltPieces.Find(d => d.id == itemId);
             var go = (GameObject)PrefabUtility.InstantiatePrefab(def.prefab, parent);
             go.transform.SetPositionAndRotation(position, Quaternion.Euler(0, 90 * rotationStep, 0));
             // マップ固定のパズルは uid を固定で振る（配置した道の uid と被らない範囲）
@@ -365,7 +386,7 @@ namespace Babel.EditorTools
 
         static string PieceName(int id)
         {
-            var def = BabelContentBuilder.BuiltPieces.Find(d => d.id == id);
+            var def = ContentBuilder.BuiltPieces.Find(d => d.id == id);
             return def != null ? def.displayName : id.ToString();
         }
 
@@ -380,15 +401,15 @@ namespace Babel.EditorTools
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.rectTransform.sizeDelta = new Vector2(12f, 3f);
             tmp.color = Color.white;
-            var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BabelContentBuilder.JapaneseFontPath);
+            var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(ContentBuilder.JapaneseFontPath);
             if (font != null) tmp.font = font;
             // スポーン側（-Z）から読めるように
             go.transform.rotation = Quaternion.LookRotation(Vector3.forward);
         }
 
-        static void AddSystems(string configPath, CourseTrack track, bool requireBothRoles)
+        static void AddSystems(GameRules rules, CourseTrack track, bool requireBothRoles)
         {
-            var go = new GameObject("Babel Game Systems");
+            var go = new GameObject("Game Systems");
             var no = go.AddComponent<NetworkObject>();
             // DA ではセッションオーナーが常に持つ（オーナー交代で引き継ぐ）
             var so = new SerializedObject(no);
@@ -399,12 +420,13 @@ namespace Babel.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
 
-            var gm = go.AddComponent<BabelGameManager>();
-            SetPrivate(gm, "m_Catalog", AssetDatabase.LoadAssetAtPath<ItemCatalog>(BabelContentBuilder.CatalogPath));
-            SetPrivate(gm, "m_Config", AssetDatabase.LoadAssetAtPath<GameModeConfig>(configPath));
+            var gm = go.AddComponent<GameManager>();
+            SetPrivate(gm, "m_Catalog", AssetDatabase.LoadAssetAtPath<ItemCatalog>(ContentBuilder.CatalogPath));
             SetPrivate(gm, "m_Track", track);
-            SetPrivate(gm, "m_Visuals", AssetDatabase.LoadAssetAtPath<BabelVisualSettings>(BabelContentBuilder.VisualsPath));
             SetPrivate(gm, "m_RequireBothRoles", requireBothRoles);
+            // ルールと見た目はシーンに直接持たせる（インスペクターで調整）
+            SetField(gm, "m_Rules", rules);
+            SetField(gm, "m_Visuals", ContentBuilder.CreateVisualSettings());
             go.AddComponent<VRInventory>();
             go.AddComponent<PlacedPieceRegistry>();
             go.AddComponent<PuzzleStateStore>();
@@ -412,20 +434,50 @@ namespace Babel.EditorTools
             go.AddComponent<RisingFloor>();
         }
 
-        static void AddRigSpawner(CourseTrack track)
+        static void SetField(Object target, string field, object value)
         {
-            var go = new GameObject("Babel Local Rig Spawner");
+            var f = target.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            f.SetValue(target, value);
+            EditorUtility.SetDirty(target);
+        }
+
+        /// <summary>
+        /// PC リグと VR リグをシーンに置く（どちらも非アクティブ）。再生時に LocalRigSpawner がロールに合う方を有効にする。
+        /// 操作の数値は各リグのコンポーネントをインスペクターで調整する。
+        /// </summary>
+        static void AddRigs(CourseTrack track)
+        {
+            var spawnPose = track.SpawnPose;
+            var pc = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ContentBuilder.PCRigPath));
+            pc.name = "PC Rig";
+            pc.transform.SetPositionAndRotation(spawnPose.position, spawnPose.rotation);
+            pc.SetActive(false);
+
+            var vr = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ContentBuilder.VRRigPath));
+            vr.name = "VR Rig";
+            if (track.stations.Count > 0) vr.transform.SetPositionAndRotation(track.stations[0].StandPose.position, track.stations[0].StandPose.rotation);
+            // VR のゲーム用コンポーネントは XR Origin に付ける（シーン上の上書きとして持つ）
+            var origin = vr.GetComponentInChildren<Unity.XR.CoreUtils.XROrigin>(true);
+            var target = origin != null ? origin.gameObject : vr;
+            target.AddComponent<VRPathPlacer>();
+            target.AddComponent<VRInventoryView>();
+            target.AddComponent<VRColorButtons>();
+            target.AddComponent<VRStationFollower>();
+            target.AddComponent<VRStatusDisplay>();
+            vr.SetActive(false);
+
+            var go = new GameObject("Local Rig Spawner");
             var spawner = go.AddComponent<LocalRigSpawner>();
-            SetPrivate(spawner, "m_PCRigPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(BabelContentBuilder.PCRigPath));
-            SetPrivate(spawner, "m_VRRigPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(BabelContentBuilder.VRRigPath));
-            SetPrivate(spawner, "m_XRSimulatorPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(BabelContentBuilder.XRSimulatorPath));
+            SetPrivate(spawner, "m_PCRig", pc);
+            SetPrivate(spawner, "m_VRRig", vr);
+            SetPrivate(spawner, "m_XRSimulatorPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(ContentBuilder.XRSimulatorPath));
             SetPrivate(spawner, "m_Track", track);
         }
 
         static void AddTestHarness(PlayerRole defaultRole, bool requireBothRoles, params string[] scenarios)
         {
             // テスト専用の NetworkManager（クライアント・サーバー型、127.0.0.1）
-            var nmGo = new GameObject("Babel Test NetworkManager");
+            var nmGo = new GameObject("Test NetworkManager");
             var nm = nmGo.AddComponent<NetworkManager>();
             var utp = nmGo.AddComponent<UnityTransport>();
             utp.SetConnectionData("127.0.0.1", 7777, "0.0.0.0");
@@ -437,15 +489,15 @@ namespace Babel.EditorTools
                 TickRate = 30,
                 ForceSamePrefabs = true,
             };
-            var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(BabelContentBuilder.PlayerPrefabsListPath);
+            var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(ContentBuilder.PlayerPrefabsListPath);
             if (list != null) nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(list);
 
-            var boot = new GameObject("Babel Test Session");
+            var boot = new GameObject("Test Session");
             var bootstrap = boot.AddComponent<TestSessionBootstrap>();
             bootstrap.defaultRole = defaultRole;
             bootstrap.requireBothRoles = requireBothRoles;
-            bootstrap.pcNetworkPlayerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BabelContentBuilder.PCNetworkPlayerPath);
-            bootstrap.vrNetworkPlayerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BabelContentBuilder.VRNetworkPlayerPath);
+            bootstrap.pcNetworkPlayerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ContentBuilder.PCNetworkPlayerPath);
+            bootstrap.vrNetworkPlayerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ContentBuilder.VRNetworkPlayerPath);
             boot.AddComponent<DebugCheats>();
             var runner = boot.AddComponent<ScenarioRunner>();
             runner.sceneScenarios = scenarios;
@@ -468,7 +520,7 @@ namespace Babel.EditorTools
             }
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, path);
-            Debug.Log($"[Babel] scene saved: {path}");
+            Debug.Log($"[SceneBuilder] scene saved: {path}");
         }
     }
 }

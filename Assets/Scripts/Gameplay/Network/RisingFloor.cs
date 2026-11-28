@@ -24,17 +24,18 @@ namespace Babel.Gameplay
         /// 最高到達高さそのものを使うと、リトライ後に床が元の高さまで戻ってしまう。</summary>
         readonly NetworkVariable<float> m_LagReference = new(0f, k_Read, k_Write);
 
-        static BabelTuning T => BabelTuning.Current;
+        [Tooltip("見た目の平面の大きさ (m)")]
+        [SerializeField] float m_VisualSize = 300f;
+        [SerializeField] Color m_Color = new Color(1f, 0.35f, 0.1f, 0.55f);
 
         Transform m_Visual;
         GameState m_LastState;
         /// <summary>開始・リトライ直後は判定しない（PC の瞬間移動が同期されるまでの猶予）</summary>
         float m_GraceUntil;
-        static float k_Grace => BabelTuning.Current.risingFloorGrace;
-        Color m_AppliedColor;
+        const float k_Grace = 2f;
 
-        BabelGameManager Game => BabelGameManager.Instance;
-        GameModeConfig Config => Game != null ? Game.Config : null;
+        GameManager Game => GameManager.Instance;
+        GameRules Config => Game != null ? Game.Rules : null;
 
         /// <summary>上昇が始まっているか。</summary>
         public bool IsActive => IsSpawned && m_Active.Value;
@@ -176,14 +177,6 @@ namespace Babel.Gameplay
             m_Visual.gameObject.SetActive(show);
             if (!show) return;
 
-            // 調整ウィンドウでの変更をすぐ反映
-            if (m_AppliedColor != T.risingFloorColor)
-            {
-                m_AppliedColor = T.risingFloorColor;
-                PieceVisualFactory.SetColor(m_Visual.gameObject, m_AppliedColor);
-            }
-            m_Visual.localScale = new Vector3(T.risingFloorVisualSize, T.risingFloorVisualSize, 1f);
-
             // 平面は見ている人の真下に置く（どこまで行っても端が見えないように）
             var cam = Camera.main;
             var center = cam != null ? cam.transform.position : Vector3.zero;
@@ -197,17 +190,16 @@ namespace Babel.Gameplay
             Destroy(go.GetComponent<Collider>());
             go.AddComponent<PlacementIgnore>();
             go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            go.transform.localScale = new Vector3(T.risingFloorVisualSize, T.risingFloorVisualSize, 1f);
-            var visuals = BabelVisualSettings.Current;
-            m_AppliedColor = T.risingFloorColor;
-            PieceVisualFactory.ApplyMaterial(go, visuals.Transparent, m_AppliedColor);
+            go.transform.localScale = new Vector3(m_VisualSize, m_VisualSize, 1f);
+            var visuals = VisualSettings.Current;
+            PieceVisualFactory.ApplyMaterial(go, visuals.Transparent, m_Color);
             // 裏からも見えるように、もう 1 枚裏返しで重ねる
             var back = Instantiate(go, go.transform);
             back.name = "Back";
             back.transform.localPosition = Vector3.zero;
             back.transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
             back.transform.localScale = Vector3.one;
-            PieceVisualFactory.SetColor(back, m_AppliedColor);
+            PieceVisualFactory.SetColor(back, m_Color);
             return go.transform;
         }
     }

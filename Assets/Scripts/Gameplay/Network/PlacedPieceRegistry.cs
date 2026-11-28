@@ -55,7 +55,7 @@ namespace Babel.Gameplay
 
         public IReadOnlyDictionary<int, PlacedPieceInstance> Instances => m_Instances;
 
-        ItemCatalog Catalog => BabelGameManager.Instance != null ? BabelGameManager.Instance.Catalog : null;
+        ItemCatalog Catalog => GameManager.Instance != null ? GameManager.Instance.Catalog : null;
 
         void Awake()
         {

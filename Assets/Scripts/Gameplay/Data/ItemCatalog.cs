@@ -5,38 +5,13 @@ using UnityEngine;
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// 全アイテムの一覧と、高さに応じた抽選ルール。抽選は純粋な計算なので、
-    /// 同じ seed と回数を渡せばどのクライアントでも同じ結果になる。
+    /// 全アイテムの一覧と抽選。抽選の数値（高さ別の解禁など）は GameRules にある。
+    /// 抽選は純粋な計算なので、同じ seed と回数を渡せばどのクライアントでも同じ結果になる。
     /// </summary>
     [CreateAssetMenu(menuName = "Babel/Item Catalog", fileName = "ItemCatalog")]
     public class ItemCatalog : ScriptableObject
     {
-        [Serializable]
-        public struct DifficultyUnlock
-        {
-            [Tooltip("PC の最高到達高さ (m) がこれ以上なら")]
-            public float minHeight;
-            [Tooltip("この難易度までがプールに入る")]
-            [Range(1, 5)] public int maxDifficulty;
-        }
-
         public List<ItemDefinition> items = new();
-
-        [Tooltip("高さごとの解禁表。minHeight の昇順で並べる。")]
-        public List<DifficultyUnlock> unlocks = new()
-        {
-            new DifficultyUnlock { minHeight = 0f, maxDifficulty = 1 },
-            new DifficultyUnlock { minHeight = 15f, maxDifficulty = 2 },
-            new DifficultyUnlock { minHeight = 30f, maxDifficulty = 3 },
-            new DifficultyUnlock { minHeight = 50f, maxDifficulty = 4 },
-            new DifficultyUnlock { minHeight = 75f, maxDifficulty = 5 },
-        };
-
-        [Tooltip("最新に解禁された難易度の重み倍率。上に行くほど難しい道が出やすくなる。")]
-        [Min(1f)] public float latestDifficultyWeightMultiplier = 2f;
-
-        [Tooltip("補充 1 回ごとに、そのうち 1 個が破壊アイテムになる確率")]
-        [Range(0f, 1f)] public float destroyerChancePerRefill = 0.15f;
 
         Dictionary<int, ItemDefinition> m_ById;
 
@@ -63,25 +38,17 @@ namespace Babel.Gameplay
 
         void OnValidate() => m_ById = null;
 
-        public int MaxDifficultyAt(float height)
-        {
-            int max = 1;
-            foreach (var u in unlocks)
-                if (height >= u.minHeight) max = Mathf.Max(max, u.maxDifficulty);
-            return max;
-        }
-
         /// <summary>高さ height で抽選対象になる道と、その重み。</summary>
-        public List<(PathPieceDefinition def, float weight)> BuildPathPool(float height)
+        public List<(PathPieceDefinition def, float weight)> BuildPathPool(float height, GameRules rules)
         {
-            int maxDifficulty = MaxDifficultyAt(height);
+            int maxDifficulty = rules.MaxDifficultyAt(height);
             var pool = new List<(PathPieceDefinition, float)>();
             foreach (var item in items)
             {
                 if (item is not PathPieceDefinition path || path.weight <= 0f) continue;
                 if (path.difficulty > maxDifficulty) continue;
                 float w = path.weight;
-                if (maxDifficulty > 1 && path.difficulty == maxDifficulty) w *= latestDifficultyWeightMultiplier;
+                if (maxDifficulty > 1 && path.difficulty == maxDifficulty) w *= rules.latestDifficultyWeightMultiplier;
                 pool.Add((path, w));
             }
             return pool;
@@ -97,17 +64,17 @@ namespace Babel.Gameplay
         /// <summary>
         /// 補充分のアイテム ID を抽選する。drawIndex は「何回目の抽選か」で、seed と組み合わせて乱数を作る。
         /// </summary>
-        public List<int> PickRefill(int seed, int drawIndex, float height, int count, bool allowDestroyer = true)
+        public List<int> PickRefill(int seed, int drawIndex, float height, int count, GameRules rules, bool allowDestroyer = true)
         {
             var result = new List<int>(count);
             if (count <= 0) return result;
 
             var rng = new System.Random(unchecked(seed * 486187739 + drawIndex * 16777619));
-            var pool = BuildPathPool(height);
+            var pool = BuildPathPool(height, rules);
 
             int destroyerSlot = -1;
             var destroyer = allowDestroyer ? FindDestroyer() : null;
-            if (destroyer != null && rng.NextDouble() < destroyerChancePerRefill)
+            if (destroyer != null && rng.NextDouble() < rules.destroyerChancePerRefill)
                 destroyerSlot = rng.Next(count);
 
             for (int i = 0; i < count; i++)

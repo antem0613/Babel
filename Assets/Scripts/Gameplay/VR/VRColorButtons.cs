@@ -35,7 +35,7 @@ namespace Babel.Gameplay
             for (int i = 0; i < m_Bindings.Length; i++)
             {
                 var color = m_Bindings[i].color;
-                var action = new InputAction($"BabelColor{color}", InputActionType.Button, m_Bindings[i].path);
+                var action = new InputAction($"Color{color}", InputActionType.Button, m_Bindings[i].path);
                 action.started += _ => Send(color, true);
                 action.canceled += _ => Send(color, false);
                 m_Actions[i] = action;

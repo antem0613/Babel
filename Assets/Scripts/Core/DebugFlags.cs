@@ -3,7 +3,7 @@
 /// テスト用シーンの <c>TestSessionBootstrap</c> が全クライアントで同じ値に設定する。
 /// 本番シーンでは false のまま。
 /// </summary>
-public static class BabelDebug
+public static class DebugFlags
 {
     public static bool Enabled { get; set; }
 

@@ -164,7 +164,7 @@ namespace Babel.Gameplay
         [Rpc(SendTo.Owner)]
         void InteractRpc(int hostUid, short index, RpcParams rpcParams = default)
         {
-            if (!BabelDebug.Enabled && !GameAuthority.SenderIs(rpcParams.Receive.SenderClientId, PlayerRole.PC)) return;
+            if (!DebugFlags.Enabled && !GameAuthority.SenderIs(rpcParams.Receive.SenderClientId, PlayerRole.PC)) return;
             var element = PuzzleHost.FindElement(hostUid, index);
             if (element != null) element.AuthorityInteract();
         }
@@ -172,7 +172,7 @@ namespace Babel.Gameplay
         [Rpc(SendTo.Owner)]
         void PlateRpc(int hostUid, short index, bool pressed, RpcParams rpcParams = default)
         {
-            if (!BabelDebug.Enabled && !GameAuthority.SenderIs(rpcParams.Receive.SenderClientId, PlayerRole.PC)) return;
+            if (!DebugFlags.Enabled && !GameAuthority.SenderIs(rpcParams.Receive.SenderClientId, PlayerRole.PC)) return;
             var element = PuzzleHost.FindElement(hostUid, index);
             if (element != null) element.AuthorityPlate(pressed);
         }

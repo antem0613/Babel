@@ -11,20 +11,20 @@ namespace Babel.EditorTools
     /// <summary>
     /// 外部ツール（CLI のアシスタント等）からエディタを操作するための、ファイル経由のコマンド受付。
     ///
-    /// <para>使い方: <c>Temp/BabelBridge/request.txt</c> に
+    /// <para>使い方: <c>Temp/EditorBridge/request.txt</c> に
     /// 1 行目 = リクエスト ID、2 行目 = コマンド、3 行目以降 = 引数 を書くと、
-    /// エディタが実行して <c>Temp/BabelBridge/response-&lt;ID&gt;.txt</c> に結果を書く。</para>
+    /// エディタが実行して <c>Temp/EditorBridge/response-&lt;ID&gt;.txt</c> に結果を書く。</para>
     ///
     /// <para>実行できるのは下の <see cref="Execute"/> にあるコマンドと、"Babel/" で始まるメニューだけ。
     /// Temp フォルダは Git 管理外なので、リポジトリには何も残らない。</para>
     /// </summary>
     [InitializeOnLoad]
-    public static class BabelEditorBridge
+    public static class EditorBridge
     {
         const string k_EnabledPrefKey = "Babel.EditorBridge.Enabled";
         const double k_PollInterval = 0.5;
 
-        static readonly string s_Dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../Temp/BabelBridge"));
+        static readonly string s_Dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../Temp/EditorBridge"));
         static string RequestPath => Path.Combine(s_Dir, "request.txt");
 
         static double s_NextPoll;
@@ -37,17 +37,17 @@ namespace Babel.EditorTools
             set => EditorPrefs.SetBool(k_EnabledPrefKey, value);
         }
 
-        static BabelEditorBridge()
+        static EditorBridge()
         {
             EditorApplication.update += Poll;
             Application.logMessageReceivedThreaded += OnLog;
         }
 
         [MenuItem("Babel/Editor Bridge/Enable", priority = 900)]
-        static void Enable() { Enabled = true; Debug.Log("[BabelBridge] enabled"); }
+        static void Enable() { Enabled = true; Debug.Log("[EditorBridge] enabled"); }
 
         [MenuItem("Babel/Editor Bridge/Disable", priority = 901)]
-        static void Disable() { Enabled = false; Debug.Log("[BabelBridge] disabled"); }
+        static void Disable() { Enabled = false; Debug.Log("[EditorBridge] disabled"); }
 
         static void OnLog(string condition, string stackTrace, LogType type)
         {

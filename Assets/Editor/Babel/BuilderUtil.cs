@@ -30,7 +30,7 @@ namespace Babel.EditorTools
         public static T LoadOrCreate<T>(string path) where T : ScriptableObject => LoadOrCreate<T>(path, out _);
 
         /// <summary>
-        /// created が true のときだけ初期値を書き込むこと。既存アセットの調整値（Babel/Tuning ウィンドウで変えた値）を
+        /// created が true のときだけ初期値を書き込むこと。インスペクターで調整した値を
         /// ビルダーの再実行で上書きしないため。
         /// </summary>
         public static T LoadOrCreate<T>(string path, out bool created) where T : ScriptableObject
@@ -61,7 +61,7 @@ namespace Babel.EditorTools
             }
             mat.SetColor("_BaseColor", color);
             if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
-            if (transparent) BabelVisualSettings.MakeTransparent(mat);
+            if (transparent) VisualSettings.MakeTransparent(mat);
             EditorUtility.SetDirty(mat);
             return mat;
         }

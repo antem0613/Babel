@@ -57,14 +57,14 @@ namespace Babel.Gameplay
         /// <summary>テスト用。ロール検証を飛ばして色ボタンを押す。</summary>
         public void DebugSetHeld(ColorId color, bool held)
         {
-            if (!IsSpawned || !BabelDebug.Enabled) return;
+            if (!IsSpawned || !DebugFlags.Enabled) return;
             SetColorHeldRpc(color, held, true);
         }
 
         [Rpc(SendTo.Owner)]
         void SetColorHeldRpc(ColorId color, bool held, bool debug, RpcParams rpcParams = default)
         {
-            if (debug ? !BabelDebug.Enabled : !GameAuthority.SenderIs(rpcParams.Receive.SenderClientId, PlayerRole.VR))
+            if (debug ? !DebugFlags.Enabled : !GameAuthority.SenderIs(rpcParams.Receive.SenderClientId, PlayerRole.VR))
                 return;
 
             byte mask = m_HeldMask.Value;

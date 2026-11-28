@@ -46,7 +46,7 @@ namespace Babel.Testing
         void Awake()
         {
             Instance = this;
-            BabelDebug.Enabled = true;
+            DebugFlags.Enabled = true;
 
             if (!RoleResolver.TryGetExplicitRole(out var role))
                 role = IsPlaymodeClone() ? Opposite(defaultRole) : defaultRole;
@@ -54,7 +54,7 @@ namespace Babel.Testing
 
             ResolvedNetRole = netRole != NetRole.Auto ? netRole : DetectNetRole();
 
-            var game = FindFirstObjectByType<BabelGameManager>();
+            var game = FindFirstObjectByType<GameManager>();
             if (game != null) game.RequireBothRoles = requireBothRoles;
 
             Debug.Log($"[TestSession] role={role} net={ResolvedNetRole} scene={gameObject.scene.name}");

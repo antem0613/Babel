@@ -25,8 +25,8 @@ namespace Babel.Gameplay
         public int Count => IsSpawned ? m_Items.Count : 0;
         public int this[int slot] => m_Items[slot];
 
-        BabelGameManager Game => BabelGameManager.Instance;
-        public int Capacity => Game != null && Game.Config != null ? Game.Config.inventoryCapacity : 5;
+        GameManager Game => GameManager.Instance;
+        public int Capacity => Game != null && Game.Rules != null ? Game.Rules.inventoryCapacity : 5;
 
         void Awake()
         {
@@ -72,7 +72,7 @@ namespace Babel.Gameplay
         /// <summary>テスト用。VR 以外からでも置ける（配置ルールの判定はする）。</summary>
         public void DebugRequestPlace(int slot, int itemId, Vector3 position, byte rotationStep)
         {
-            if (!IsSpawned || !BabelDebug.Enabled) return;
+            if (!IsSpawned || !DebugFlags.Enabled) return;
             PlaceRpc(slot, itemId, position, rotationStep, k_SkipRoleCheck);
         }
 
@@ -85,7 +85,7 @@ namespace Babel.Gameplay
         /// <summary>テスト用。ロール・範囲の検証を省いて、先頭のアイテムを指定位置に置く。</summary>
         public void DebugPlaceFirst(Vector3 position, byte rotationStep)
         {
-            if (!IsSpawned || !BabelDebug.Enabled) return;
+            if (!IsSpawned || !DebugFlags.Enabled) return;
             PlaceRpc(-1, 0, position, rotationStep, k_SkipRoleCheck | k_SkipValidationUseFirst);
         }
 
@@ -115,7 +115,7 @@ namespace Babel.Gameplay
         {
             var game = Game;
             if (game == null || game.State != GameState.Playing) return PlacementResult.NotPlaying;
-            if (flags != 0 && !BabelDebug.Enabled) return PlacementResult.NotAllowed;
+            if (flags != 0 && !DebugFlags.Enabled) return PlacementResult.NotAllowed;
 
             bool skipValidation = (flags & k_SkipValidationUseFirst) != 0;
             if (skipValidation)
@@ -133,7 +133,7 @@ namespace Babel.Gameplay
             var def = game.Catalog.Get(itemId) as PathPieceDefinition;
             if (def == null) return PlacementResult.WrongItemKind;
 
-            position = PlacementRules.Snap(position, game.Config.gridSize);
+            position = PlacementRules.Snap(position, game.Rules.gridSize);
             var rotation = PlacementRules.RotationFromStep(rotationStep);
             if (!skipValidation)
             {
@@ -151,7 +151,7 @@ namespace Babel.Gameplay
         {
             var game = Game;
             if (game == null || game.State != GameState.Playing) return PlacementResult.NotPlaying;
-            if (!BabelDebug.Enabled && !GameAuthority.SenderIs(sender, PlayerRole.VR)) return PlacementResult.NotAllowed;
+            if (!DebugFlags.Enabled && !GameAuthority.SenderIs(sender, PlayerRole.VR)) return PlacementResult.NotAllowed;
             if (slot < 0 || slot >= m_Items.Count || m_Items[slot] != itemId) return PlacementResult.NoSuchItem;
             if (game.Catalog.Get(itemId) is not DestroyerDefinition) return PlacementResult.WrongItemKind;
 

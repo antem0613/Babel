@@ -18,7 +18,11 @@ namespace Babel.Gameplay
     {
         enum Mode { None, Place, Destroy }
 
-        static BabelTuning T => BabelTuning.Current;
+        [SerializeField] float m_MinDistance = 1f;
+        [SerializeField] float m_MaxDistance = 25f;
+        [SerializeField] float m_DefaultDistance = 6f;
+        [SerializeField] float m_DistanceSpeed = 6f;
+        [SerializeField] float m_MaxRayDistance = 40f;
 
         Mode m_Mode;
         int m_Slot = -1;
@@ -49,8 +53,8 @@ namespace Babel.Gameplay
 
         void Awake()
         {
-            m_LeftStick = new InputAction("BabelPlacerLeftStick", InputActionType.Value, "<XRController>{LeftHand}/{Primary2DAxis}");
-            m_RightStick = new InputAction("BabelPlacerRightStick", InputActionType.Value, "<XRController>{RightHand}/{Primary2DAxis}");
+            m_LeftStick = new InputAction("PlacerLeftStick", InputActionType.Value, "<XRController>{LeftHand}/{Primary2DAxis}");
+            m_RightStick = new InputAction("PlacerRightStick", InputActionType.Value, "<XRController>{RightHand}/{Primary2DAxis}");
         }
 
         void OnEnable()
@@ -75,7 +79,7 @@ namespace Babel.Gameplay
         /// <summary>カプセルを掴んだ。</summary>
         public void Begin(int slot, int itemId, IXRInteractor interactor)
         {
-            var game = BabelGameManager.Instance;
+            var game = GameManager.Instance;
             if (game == null || game.Catalog == null) return;
             var item = game.Catalog.Get(itemId);
             if (item == null) return;
@@ -85,13 +89,13 @@ namespace Babel.Gameplay
             m_ItemId = itemId;
             m_Item = item;
             m_Interactor = interactor;
-            m_Distance = T.placeDefaultDistance;
+            m_Distance = m_DefaultDistance;
             m_StickLatched = true; // 掴んだ瞬間のスティック入力で回らないように
 
             if (item is PathPieceDefinition path && path.prefab != null)
             {
                 m_Mode = Mode.Place;
-                var visuals = BabelVisualSettings.Current;
+                var visuals = VisualSettings.Current;
                 m_Ghost = PieceVisualFactory.CreateStripped(path.prefab, null, $"Ghost {path.displayName}");
                 m_Ghost.AddComponent<PlacementIgnore>();
                 PieceVisualFactory.ApplyMaterial(m_Ghost, visuals.Transparent, visuals.ghostValid);
@@ -99,7 +103,7 @@ namespace Babel.Gameplay
             else if (item is DestroyerDefinition)
             {
                 m_Mode = Mode.Destroy;
-                var visuals = BabelVisualSettings.Current;
+                var visuals = VisualSettings.Current;
                 m_TargetMarker = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 m_TargetMarker.name = "Destroy Target";
                 Destroy(m_TargetMarker.GetComponent<Collider>());
@@ -202,7 +206,7 @@ namespace Babel.Gameplay
             var handedness = m_Interactor != null ? m_Interactor.handedness : InteractorHandedness.Right;
             stick = handedness == InteractorHandedness.Left ? m_LeftStick.ReadValue<Vector2>() : m_RightStick.ReadValue<Vector2>();
 
-            if (Mathf.Abs(stick.x) > T.stickRotateThreshold)
+            if (Mathf.Abs(stick.x) > 0.7f)
             {
                 if (!m_StickLatched)
                 {
@@ -217,7 +221,7 @@ namespace Babel.Gameplay
             }
 
             if (Mathf.Abs(stick.y) > 0.3f)
-                m_Distance = Mathf.Clamp(m_Distance + stick.y * T.placeDistanceSpeed * Time.deltaTime, T.placeMinDistance, T.placeMaxDistance);
+                m_Distance = Mathf.Clamp(m_Distance + stick.y * m_DistanceSpeed * Time.deltaTime, m_MinDistance, m_MaxDistance);
         }
 
         bool Raycast(Vector3 origin, Vector3 direction, float maxDistance, out RaycastHit best)
@@ -241,11 +245,11 @@ namespace Babel.Gameplay
 
         void UpdatePlace(Vector3 origin, Vector3 direction)
         {
-            var game = BabelGameManager.Instance;
+            var game = GameManager.Instance;
             var def = (PathPieceDefinition)m_Item;
-            float grid = game != null && game.Config != null ? game.Config.gridSize : 0.5f;
+            float grid = game != null && game.Rules != null ? game.Rules.gridSize : 0.5f;
 
-            Vector3 target = Raycast(origin, direction, Mathf.Min(m_Distance, T.placeMaxRayDistance), out var hit)
+            Vector3 target = Raycast(origin, direction, Mathf.Min(m_Distance, m_MaxRayDistance), out var hit)
                 ? hit.point
                 : origin + direction * m_Distance;
 
@@ -257,13 +261,13 @@ namespace Babel.Gameplay
                 ? PlacementResult.NotPlaying
                 : PlacementRules.Validate(def, m_GhostPosition, rotation, game.CurrentStation);
 
-            var visuals = BabelVisualSettings.Current;
+            var visuals = VisualSettings.Current;
             PieceVisualFactory.SetColor(m_Ghost, m_LastResult == PlacementResult.Ok ? visuals.ghostValid : visuals.ghostInvalid);
         }
 
         void UpdateDestroy(Vector3 origin, Vector3 direction)
         {
-            float range = m_Item is DestroyerDefinition d ? d.maxRange : T.placeMaxRayDistance;
+            float range = m_Item is DestroyerDefinition d ? d.maxRange : m_MaxRayDistance;
             m_Target = Raycast(origin, direction, range, out var hit) ? PlacedPieceInstance.FromCollider(hit.collider) : null;
 
             if (m_Target == null)

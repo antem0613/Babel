@@ -9,10 +9,12 @@ namespace Babel.Gameplay
     /// </summary>
     public class PCHud : MonoBehaviour
     {
+        [SerializeField] float m_MessageSeconds = 4f;
+
         PCInteractor m_Interactor;
         string m_Message;
         float m_MessageUntil;
-        BabelGameManager m_Bound;
+        GameManager m_Bound;
         GUIStyle m_Box, m_Center, m_Big, m_Small;
 
         void Start() => TryGetComponent(out m_Interactor);
@@ -25,12 +27,12 @@ namespace Babel.Gameplay
         void OnAnnounced(string message)
         {
             m_Message = message;
-            m_MessageUntil = Time.time + BabelTuning.Current.messageSeconds;
+            m_MessageUntil = Time.time + m_MessageSeconds;
         }
 
         void Update()
         {
-            var game = BabelGameManager.Instance;
+            var game = GameManager.Instance;
             if (game != m_Bound)
             {
                 if (m_Bound != null) m_Bound.Announced -= OnAnnounced;
@@ -57,7 +59,7 @@ namespace Babel.Gameplay
         void OnGUI()
         {
             EnsureStyles();
-            var game = BabelGameManager.Instance;
+            var game = GameManager.Instance;
             float w = Screen.width, h = Screen.height;
 
             // 左上: 進行状況
@@ -101,7 +103,7 @@ namespace Babel.Gameplay
             if (emotes.Length > 0) Shadowed(new Rect(0, h - 32, w, 22), "エモート: " + emotes, m_Small);
         }
 
-        string StatusText(BabelGameManager game)
+        string StatusText(GameManager game)
         {
             if (game == null) return "ゲーム未配置";
             if (!game.IsSpawned) return "接続待ち…";
@@ -129,8 +131,7 @@ namespace Babel.Gameplay
             if (rising != null && rising.IsActive && game.State == GameState.Playing)
             {
                 float d = rising.DistanceBelowLocalPC;
-                var t = BabelTuning.Current;
-                string color = d < t.risingFloorDangerDistance ? "#ff5050" : d < t.risingFloorWarnDistance ? "#ffb040" : "#ffe680";
+                string color = d < 5f ? "#ff5050" : d < 10f ? "#ffb040" : "#ffe680";
                 floor = $"\n<color={color}>床がせり上がっている: 足元まで {Mathf.Max(0f, d):0.0} m</color>";
             }
             return $"<b>{mode}</b>  {state}  {VRStatusDisplay.FormatTime(game.ElapsedSeconds)}\n{cp}  高さ {game.MaxHeight:0.0} m\n{items}{floor}";

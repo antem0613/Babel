@@ -6,6 +6,8 @@ namespace Babel.Gameplay
     /// <summary>画面中央の先にある <see cref="IInteractable"/> を探し、「使う」(E / ゲームパッド West) で使う。</summary>
     public class PCInteractor : MonoBehaviour
     {
+        [SerializeField] float m_Range = 2.5f;
+
         PCPlayerController m_Controller;
         InputAction m_Interact;
         static readonly RaycastHit[] s_Hits = new RaycastHit[8];
@@ -32,7 +34,7 @@ namespace Babel.Gameplay
             if (cam == null) return;
 
             var ray = new Ray(cam.transform.position, cam.transform.forward);
-            int n = Physics.RaycastNonAlloc(ray, s_Hits, BabelTuning.Current.interactRange, ~0, QueryTriggerInteraction.Collide);
+            int n = Physics.RaycastNonAlloc(ray, s_Hits, m_Range, ~0, QueryTriggerInteraction.Collide);
             float best = float.MaxValue;
             for (int i = 0; i < n; i++)
             {

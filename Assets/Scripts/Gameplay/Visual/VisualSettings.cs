@@ -1,14 +1,15 @@
+using System;
 using TMPro;
 using UnityEngine;
 
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// 実行時に作る見た目（プレビュー、カプセル、HUD）で使う素材。
-    /// ビルドに含めるため、シェーダーを Shader.Find せずアセットで参照する。
+    /// 実行時に作る見た目（プレビュー、カプセル、HUD）の素材と色。GameManager のインスペクターで調整する。
+    /// ビルドに含めるため、シェーダーを Shader.Find せずマテリアルを参照で持つ。
     /// </summary>
-    [CreateAssetMenu(menuName = "Babel/Visual Settings", fileName = "BabelVisualSettings")]
-    public class BabelVisualSettings : ScriptableObject
+    [Serializable]
+    public class VisualSettings
     {
         [Tooltip("半透明のマテリアル。色は MaterialPropertyBlock で変える。")]
         public Material transparent;
@@ -22,21 +23,16 @@ namespace Babel.Gameplay
         public Color capsuleEmpty = new Color(1f, 1f, 1f, 0.08f);
         public float capsuleAlpha = 0.25f;
 
-        static BabelVisualSettings s_Fallback;
+        static VisualSettings s_Fallback;
 
-        /// <summary>シーンのゲームマネージャーから引く。無ければ実行時に作る（エディタ用の保険）。</summary>
-        public static BabelVisualSettings Current
+        /// <summary>シーンの GameManager から引く。無ければ既定値（エディタ用の保険）。</summary>
+        public static VisualSettings Current
         {
             get
             {
-                var gm = BabelGameManager.Instance;
+                var gm = GameManager.Instance;
                 if (gm != null && gm.Visuals != null) return gm.Visuals;
-                if (s_Fallback == null)
-                {
-                    s_Fallback = CreateInstance<BabelVisualSettings>();
-                    s_Fallback.hideFlags = HideFlags.DontSave;
-                }
-                return s_Fallback;
+                return s_Fallback ??= new VisualSettings();
             }
         }
 
@@ -46,7 +42,7 @@ namespace Babel.Gameplay
         static Material CreateTransparentFallback()
         {
             var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
-            var m = new Material(shader) { name = "Babel Transparent (runtime)", hideFlags = HideFlags.DontSave };
+            var m = new Material(shader) { name = "Transparent (runtime)", hideFlags = HideFlags.DontSave };
             MakeTransparent(m);
             return m;
         }
@@ -54,7 +50,7 @@ namespace Babel.Gameplay
         static Material CreateOpaqueFallback()
         {
             var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            return new Material(shader) { name = "Babel Opaque (runtime)", hideFlags = HideFlags.DontSave };
+            return new Material(shader) { name = "Opaque (runtime)", hideFlags = HideFlags.DontSave };
         }
 
         /// <summary>URP の Lit/Unlit マテリアルを半透明に設定する。エディタの素材生成でも使う。</summary>

@@ -15,14 +15,11 @@ namespace Babel.EditorTools
     /// 何度実行しても同じ結果になり、既存アセットの GUID は保たれる（参照が切れない）。
     /// 見た目を作り込むときは、生成された Prefab を手で編集するか、ここを書き換える。
     /// </summary>
-    public static class BabelContentBuilder
+    public static class ContentBuilder
     {
         public const string CatalogPath = DataDir + "/ItemCatalog.asset";
-        public const string StoryConfigPath = DataDir + "/GameMode_Story.asset";
-        public const string EndlessConfigPath = DataDir + "/GameMode_Endless.asset";
-        public const string SandboxConfigPath = DataDir + "/GameMode_Sandbox.asset";
-        public const string VisualsPath = DataDir + "/BabelVisualSettings.asset";
-        public const string TuningPath = Root + "/Resources/BabelTuning.asset";
+        public const string OpaqueMaterialPath = MaterialsDir + "/Opaque.mat";
+        public const string TransparentMaterialPath = MaterialsDir + "/Transparent.mat";
         public const string EmoteSetPath = DataDir + "/EmoteSet.asset";
         public const string EmoteControllerPath = AnimationDir + "/PCAvatar.controller";
         public const string PCRigPath = PrefabsDir + "/PC Game Rig.prefab";
@@ -52,19 +49,16 @@ namespace Babel.EditorTools
         {
             BuildContent();
             AssetDatabase.SaveAssets();
-            Debug.Log("[Babel] content built");
+            Debug.Log("[ContentBuilder] content built");
         }
 
         public static void BuildContent()
         {
             EnsureFolder(Root);
             BuildMaterials();
-            var visuals = BuildVisualSettings();
-            LoadOrCreate<BabelTuning>(TuningPath); // 調整値。既定値はクラス側、既存なら触らない
             var pieces = BuildPieces();
             var destroyer = BuildDestroyer();
             BuildCatalog(pieces, destroyer);
-            BuildConfigs();
             var emoteSet = BuildEmotes();
             PatchPCNetworkPlayer(emoteSet);
             BuildPCRig();
@@ -86,8 +80,8 @@ namespace Babel.EditorTools
                 lamp = Material("Lamp", new Color(0.3f, 0.3f, 0.3f), smoothness: 0.8f),
                 door = Material("Door", new Color(0.45f, 0.42f, 0.5f)),
                 pole = Material("Pole", new Color(0.25f, 0.25f, 0.28f)),
-                opaque = Material("Babel_Opaque", Color.white),
-                transparent = Material("Babel_Transparent", new Color(1f, 1f, 1f, 0.4f), transparent: true),
+                opaque = Material("Opaque", Color.white),
+                transparent = Material("Transparent", new Color(1f, 1f, 1f, 0.4f), transparent: true),
                 ground = Material("Ground", new Color(0.36f, 0.42f, 0.36f)),
                 checkpoint = Material("Checkpoint", new Color(1f, 0.85f, 0.2f)),
                 goal = Material("Goal", new Color(0.4f, 1f, 0.6f, 0.35f), transparent: true),
@@ -106,15 +100,13 @@ namespace Babel.EditorTools
         public static Material CheckpointMaterial => s_M != null ? s_M.checkpoint : Material("Checkpoint", new Color(1f, 0.85f, 0.2f));
         public static Material GoalMaterial => s_M != null ? s_M.goal : Material("Goal", new Color(0.4f, 1f, 0.6f, 0.35f), transparent: true);
 
-        static BabelVisualSettings BuildVisualSettings()
+        /// <summary>GameManager に持たせる見た目の設定（素材の参照）。色はクラスの既定値。</summary>
+        public static VisualSettings CreateVisualSettings() => new VisualSettings
         {
-            var v = LoadOrCreate<BabelVisualSettings>(VisualsPath);
-            v.transparent = s_M.transparent;
-            v.opaque = s_M.opaque;
-            v.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(JapaneseFontPath);
-            EditorUtility.SetDirty(v);
-            return v;
-        }
+            transparent = AssetDatabase.LoadAssetAtPath<Material>(TransparentMaterialPath),
+            opaque = AssetDatabase.LoadAssetAtPath<Material>(OpaqueMaterialPath),
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(JapaneseFontPath),
+        };
 
         // ------------------------------------------------------------------
         // Path pieces
@@ -310,7 +302,7 @@ namespace Babel.EditorTools
                 def.requiresVR = requiresVR;
                 def.boundsCenter = boundsCenter;
                 def.boundsSize = boundsSize;
-                // 調整値は最初に作ったときだけ（以降は Babel/Tuning ウィンドウで変えた値を残す）
+                // 調整値は最初に作ったときだけ（以降はインスペクターで変えた値を残す）
                 if (created)
                 {
                     def.displayName = displayName;
@@ -413,29 +405,6 @@ namespace Babel.EditorTools
             EditorUtility.SetDirty(catalog);
         }
 
-        static void BuildConfigs()
-        {
-            // モードの種類だけは毎回そろえる。数値は最初に作ったときだけ（調整値を残す）
-            var story = LoadOrCreate<GameModeConfig>(StoryConfigPath);
-            story.mode = GameMode.Story;
-            EditorUtility.SetDirty(story);
-
-            var endless = LoadOrCreate<GameModeConfig>(EndlessConfigPath);
-            endless.mode = GameMode.Endless;
-            EditorUtility.SetDirty(endless);
-
-            // 機能テスト用: 詰みにならない・床も上がらない
-            var sandbox = LoadOrCreate<GameModeConfig>(SandboxConfigPath, out bool sandboxCreated);
-            sandbox.mode = GameMode.Story;
-            if (sandboxCreated)
-            {
-                sandbox.stuckTimeout = 99999f;
-                sandbox.checkpointsToClear = 99;
-                sandbox.risingFloorEnabled = false;
-            }
-            EditorUtility.SetDirty(sandbox);
-        }
-
         // ------------------------------------------------------------------
         // Emotes
         // ------------------------------------------------------------------
@@ -472,7 +441,7 @@ namespace Babel.EditorTools
 
             var set = LoadOrCreate<EmoteSet>(EmoteSetPath);
             set.idleState = "Idle";
-            // 表示名と長さの上書きは調整値なので引き継ぐ
+            // 表示名と長さはインスペクターで調整する値なので引き継ぐ
             var previous = set.entries != null ? set.entries.ToDictionary(e => e.stateName, e => e) : new Dictionary<string, EmoteSet.Entry>();
             set.entries = new List<EmoteSet.Entry>();
             for (int i = 0; i < k_Emotes.Length; i++)
@@ -487,7 +456,7 @@ namespace Babel.EditorTools
                     entry.durationOverride = old.durationOverride;
                 }
                 set.entries.Add(entry);
-                if (clip == null) Debug.LogWarning($"[Babel] emote clip not found: {k_Emotes[i].clip}");
+                if (clip == null) Debug.LogWarning($"[ContentBuilder] emote clip not found: {k_Emotes[i].clip}");
             }
             EditorUtility.SetDirty(controller);
             EditorUtility.SetDirty(set);
@@ -503,7 +472,7 @@ namespace Babel.EditorTools
             {
                 var animator = root.GetComponentInChildren<Animator>(true);
                 if (animator != null) animator.runtimeAnimatorController = controller;
-                else Debug.LogWarning("[Babel] PC Network Player に Animator がありません");
+                else Debug.LogWarning("[ContentBuilder] PC Network Player に Animator がありません");
 
                 if (!root.TryGetComponent<PCEmoteController>(out var emote)) emote = root.AddComponent<PCEmoteController>();
                 SetPrivate(emote, "m_EmoteSet", set);
@@ -546,6 +515,7 @@ namespace Babel.EditorTools
 
                 var pov = root.AddComponent<PCPlayerPOV>();
                 pov.neck = neck.transform;
+                pov.sensitivity = 0.12f;
                 var controller = root.AddComponent<PCPlayerController>();
                 SetPrivate(controller, "targetCamera", cam);
                 SetPrivate(controller, "playerPOV", pov);

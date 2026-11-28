@@ -35,17 +35,18 @@ namespace Babel.Gameplay
     /// （DA ではセッションオーナー、ホスト型ではサーバー）だけ。権限者が交代しても値から続きを再開できる。
     /// PC / VR からは Report*/Request* で要求を送る。
     /// </summary>
-    public class BabelGameManager : NetworkBehaviour
+    public class GameManager : NetworkBehaviour
     {
-        public static BabelGameManager Instance { get; private set; }
+        public static GameManager Instance { get; private set; }
 
         const NetworkVariableReadPermission k_Read = NetworkVariableReadPermission.Everyone;
         const NetworkVariableWritePermission k_Write = NetworkVariableWritePermission.Owner;
 
         [SerializeField] ItemCatalog m_Catalog;
-        [SerializeField] GameModeConfig m_Config;
+        [Tooltip("このシーンのルールと数値")]
+        [SerializeField] GameRules m_Rules = new();
         [SerializeField] CourseTrack m_Track;
-        [SerializeField] BabelVisualSettings m_Visuals;
+        [SerializeField] VisualSettings m_Visuals = new();
 
         [Tooltip("PC と VR の両方がそろうまで開始しない。テストで 1 人で遊ぶときは false。")]
         [SerializeField] bool m_RequireBothRoles = true;
@@ -69,8 +70,8 @@ namespace Babel.Gameplay
         float m_NextHeightReport;
 
         public ItemCatalog Catalog => m_Catalog;
-        public GameModeConfig Config => m_Config;
-        public BabelVisualSettings Visuals => m_Visuals;
+        public GameRules Rules => m_Rules;
+        public VisualSettings Visuals => m_Visuals;
         public CourseTrack Track => m_Track != null ? m_Track : CourseTrack.Instance;
         public bool RequireBothRoles { get => m_RequireBothRoles; set => m_RequireBothRoles = value; }
 
@@ -81,12 +82,12 @@ namespace Babel.Gameplay
         public float MaxHeight => m_MaxHeight.Value;
         public int Attempt => m_Attempt.Value;
         public int PlacedTotal => m_PlacedTotal.Value;
-        public GameMode Mode => m_Config != null ? m_Config.mode : GameMode.Story;
-        public int StoryCheckpointCount => Track != null ? Track.StoryCheckpointCount(m_Config) : 0;
+        public GameMode Mode => m_Rules.mode;
+        public int StoryCheckpointCount => Track != null ? Track.StoryCheckpointCount(m_Rules) : 0;
 
         public bool IsGoalActive => Mode == GameMode.Story && m_CurrentCheckpoint.Value >= StoryCheckpointCount - 1;
 
-        public VRStation CurrentStation => Track != null ? Track.GetStation(Section, m_Config) : null;
+        public VRStation CurrentStation => Track != null ? Track.GetStation(Section, m_Rules) : null;
 
         public double Now => NetworkManager != null && NetworkManager.IsListening ? NetworkManager.ServerTime.Time : Time.timeAsDouble;
 
@@ -101,7 +102,7 @@ namespace Babel.Gameplay
         }
 
         /// <summary>詰み判定までの残り秒数（インベントリが空のときだけ意味がある）。</summary>
-        public double StuckRemaining => m_Config != null ? m_Config.stuckTimeout - (Now - m_LastProgressTime.Value) : 0;
+        public double StuckRemaining => m_Rules.stuckTimeout - (Now - m_LastProgressTime.Value);
 
         public event Action<GameState> StateChanged;
         public event Action<int> CheckpointChanged;
@@ -117,8 +118,8 @@ namespace Babel.Gameplay
         {
             m_State.OnValueChanged += OnStateChanged;
             m_CurrentCheckpoint.OnValueChanged += OnCheckpointChanged;
-            if (m_Catalog == null || m_Config == null)
-                Debug.LogError("[BabelGameManager] Catalog / Config が未設定です。", this);
+            if (m_Catalog == null)
+                Debug.LogError("[GameManager] Catalog が未設定です。", this);
         }
 
         public override void OnNetworkDespawn()
@@ -175,7 +176,7 @@ namespace Babel.Gameplay
                     break;
 
                 case GameState.GameOver:
-                    if (Now - m_GameOverTime.Value >= m_Config.gameOverDelay)
+                    if (Now - m_GameOverTime.Value >= m_Rules.gameOverDelay)
                     {
                         if (Mode == GameMode.Story) AuthorityRetry();
                         else
@@ -218,7 +219,7 @@ namespace Babel.Gameplay
             m_EndTime.Value = 0;
             m_LastProgressTime.Value = Now;
 
-            AuthorityRefill(m_Config.initialFill);
+            AuthorityRefill(m_Rules.initialFill);
             VRInventory.Instance?.AuthorityTakeSnapshot();
 
             m_State.Value = GameState.Playing;
@@ -229,7 +230,7 @@ namespace Babel.Gameplay
         void AuthorityRefill(int count)
         {
             if (count <= 0 || VRInventory.Instance == null) return;
-            var ids = m_Catalog.PickRefill(m_Seed.Value, m_DrawCount.Value, m_MaxHeight.Value, count);
+            var ids = m_Catalog.PickRefill(m_Seed.Value, m_DrawCount.Value, m_MaxHeight.Value, count, m_Rules);
             m_DrawCount.Value++;
             VRInventory.Instance.AuthorityAdd(ids);
         }
@@ -241,7 +242,7 @@ namespace Babel.Gameplay
 
             m_CurrentCheckpoint.Value = index;
             m_LastProgressTime.Value = Now;
-            AuthorityRefill(m_Config.refillPerCheckpoint);
+            AuthorityRefill(m_Rules.refillPerCheckpoint);
             VRInventory.Instance?.AuthorityTakeSnapshot();
 
             string msg = Mode == GameMode.Story
@@ -276,7 +277,7 @@ namespace Babel.Gameplay
             m_State.Value = GameState.Playing;
             if (Track != null)
             {
-                var pose = Track.RespawnPose(m_CurrentCheckpoint.Value, m_Config);
+                var pose = Track.RespawnPose(m_CurrentCheckpoint.Value, m_Rules);
                 RisingFloor.Instance?.AuthorityOnRetry(pose.position.y);
                 RespawnPCRpc(pose.position, pose.rotation);
             }
@@ -330,7 +331,7 @@ namespace Babel.Gameplay
 
         public void SendDebugCommand(DebugCommand command)
         {
-            if (IsSpawned && BabelDebug.Enabled) DebugCommandRpc(command);
+            if (IsSpawned && DebugFlags.Enabled) DebugCommandRpc(command);
         }
 
         /// <summary>PC クライアントで、接地中の高さが伸びたら報告する。</summary>
@@ -348,21 +349,21 @@ namespace Babel.Gameplay
         [Rpc(SendTo.Owner)]
         void ReportCheckpointRpc(int index, RpcParams rpcParams = default)
         {
-            if (!BabelDebug.Enabled && !GameAuthority.SenderIs(rpcParams.Receive.SenderClientId, PlayerRole.PC)) return;
+            if (!DebugFlags.Enabled && !GameAuthority.SenderIs(rpcParams.Receive.SenderClientId, PlayerRole.PC)) return;
             AuthorityReachCheckpoint(index);
         }
 
         [Rpc(SendTo.Owner)]
         void ReportGoalRpc(RpcParams rpcParams = default)
         {
-            if (!BabelDebug.Enabled && !GameAuthority.SenderIs(rpcParams.Receive.SenderClientId, PlayerRole.PC)) return;
+            if (!DebugFlags.Enabled && !GameAuthority.SenderIs(rpcParams.Receive.SenderClientId, PlayerRole.PC)) return;
             AuthorityReachGoal();
         }
 
         [Rpc(SendTo.Owner)]
         void ReportHeightRpc(float height, RpcParams rpcParams = default)
         {
-            if (!BabelDebug.Enabled && !GameAuthority.SenderIs(rpcParams.Receive.SenderClientId, PlayerRole.PC)) return;
+            if (!DebugFlags.Enabled && !GameAuthority.SenderIs(rpcParams.Receive.SenderClientId, PlayerRole.PC)) return;
             if (m_State.Value != GameState.Playing || height <= m_MaxHeight.Value) return;
             m_MaxHeight.Value = height;
             m_LastProgressTime.Value = Now;
@@ -377,21 +378,21 @@ namespace Babel.Gameplay
         [Rpc(SendTo.Owner)]
         void RestartRpc()
         {
-            if (m_State.Value is GameState.Cleared or GameState.Ended || BabelDebug.Enabled)
+            if (m_State.Value is GameState.Cleared or GameState.Ended || DebugFlags.Enabled)
                 AuthorityStartGame(true);
         }
 
         [Rpc(SendTo.Owner)]
         void DebugCommandRpc(DebugCommand command)
         {
-            if (!BabelDebug.Enabled) return;
+            if (!DebugFlags.Enabled) return;
             switch (command)
             {
                 case DebugCommand.ForceStart:
                     if (m_State.Value == GameState.Waiting) AuthorityStartGame(false);
                     break;
                 case DebugCommand.Refill:
-                    AuthorityRefill(m_Config.refillPerCheckpoint);
+                    AuthorityRefill(m_Rules.refillPerCheckpoint);
                     break;
                 case DebugCommand.GiveUp:
                     AuthorityGameOver("デバッグ");
@@ -407,7 +408,7 @@ namespace Babel.Gameplay
                         AuthorityReachCheckpoint(next);
                         if (Track != null)
                         {
-                            var pose = Track.RespawnPose(m_CurrentCheckpoint.Value, m_Config);
+                            var pose = Track.RespawnPose(m_CurrentCheckpoint.Value, m_Rules);
                             RespawnPCRpc(pose.position, pose.rotation);
                         }
                         break;
