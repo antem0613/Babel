@@ -266,7 +266,7 @@ public class VCManager : MonoBehaviour
             EditorGUI.hyperLinkClicked += HyperlinkClicked;
             UtilTools.Log($"{k_DebugPrepend}Vivox Initialization Failed. Please check the Vivox Service Window <a data=\"OpenVivoxSettings\"><b>Project Settings > Services > Vivox</b></a>\n\n{e}", 2);
 #else
-                Utils.Log($"{k_DebugPrepend}Vivox Initialization Failed.\n\n{e}", 2);
+                UtilTools.Log($"{k_DebugPrepend}Vivox Initialization Failed.\n\n{e}", 2);
 #endif
         }
     }

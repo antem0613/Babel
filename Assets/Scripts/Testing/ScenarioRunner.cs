@@ -29,6 +29,37 @@ namespace Babel.Testing
         readonly List<string> m_Failures = new();
 
         void Awake() => Instance = this;
+
+        /// <summary>
+        /// ビルドしたテスト用プレイヤーで使う: <c>-babelScenario 名前</c> で起動時にシナリオを実行し、
+        /// <c>-babelQuitWhenDone</c> があれば終わったら終了する（結果はログファイルに出る）。
+        /// </summary>
+        void Start()
+        {
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (!args[i].Equals("-babelScenario", StringComparison.OrdinalIgnoreCase)) continue;
+                bool quit = args.Any(a => a.Equals("-babelQuitWhenDone", StringComparison.OrdinalIgnoreCase));
+                StartCoroutine(AutoRun(args[i + 1], quit));
+                break;
+            }
+        }
+
+        IEnumerator AutoRun(string names, bool quit)
+        {
+            yield return new WaitForSeconds(1f);
+            Debug.Log($"[Scenario] auto-run: {names}");
+            var list = names.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
+            foreach (var n in list)
+                if (!Scenarios.ContainsKey(n)) { Debug.LogError($"[Scenario] unknown scenario {n}"); yield break; }
+            yield return RunAll(list);
+            if (quit)
+            {
+                yield return new WaitForSeconds(2f);
+                Application.Quit();
+            }
+        }
         void OnDestroy() { if (Instance == this) Instance = null; }
 
         void Update()
@@ -51,6 +82,8 @@ namespace Babel.Testing
             ["story-flow"] = r => r.StoryFlow(),
             ["story-gameover-retry"] = r => r.GameOverRetry(),
             ["endless-generate"] = r => r.EndlessGenerate(),
+            ["net-pc"] = r => r.NetPC(),
+            ["net-vr"] = r => r.NetVR(),
             ["rising-floor"] = r => r.RisingFloorScenario(),
         };
 
@@ -569,6 +602,126 @@ namespace Babel.Testing
                 yield return new WaitForSeconds(Game.Rules.gameOverDelay + 0.6f);
                 Check(Game.State == GameState.Ended, "エンドレスでは結果表示へ");
             }
+        }
+
+        // ---------------- Network (2 人) ----------------
+        // 片方で net-pc、もう片方で net-vr を同時に動かす。ホスト/クライアントはどちらでもよい。
+
+        static NetworkPlayer FindPlayer(PlayerRole role, bool remoteOnly)
+        {
+            foreach (var p in FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None))
+                if (p.IsSpawned && p.playerRole == role && (!remoteOnly || !p.IsOwner)) return p;
+            return null;
+        }
+
+        IEnumerator WaitUntil(Func<bool> cond, float timeout)
+        {
+            float t = 0;
+            while (!cond() && t < timeout) { t += Time.deltaTime; yield return null; }
+        }
+
+        string NetRoleLabel => Unity.Netcode.NetworkManager.Singleton != null && Unity.Netcode.NetworkManager.Singleton.IsHost ? "ホスト" : "クライアント";
+
+        /// <summary>PC 側: VR の配置・色ボタンが届くか、自分の到達・エモートが相手に届く状況を作る。</summary>
+        IEnumerator NetPC()
+        {
+            Debug.Log($"[Scenario] info: PC / {NetRoleLabel}");
+            NetworkPlayer vr = null;
+            yield return WaitUntil(() => (vr = FindPlayer(PlayerRole.VR, true)) != null, 120f);
+            Check(vr != null, "VR プレイヤーが接続してアバターが出る");
+            if (vr == null) yield break;
+            Check(FindPlayer(PlayerRole.PC, false) != null && FindPlayer(PlayerRole.PC, false).IsOwner, "自分は PC ロールのプレイヤー");
+            yield return WaitUntil(() => Game.State == GameState.Playing, 20f);
+            Check(Game.State == GameState.Playing, "ゲームが開始している");
+
+            yield return TeleportAndSettle(Game.Track.SpawnPose.position);
+
+            var registry = PlacedPieceRegistry.Instance;
+            int before = registry.Count;
+            yield return WaitUntil(() => registry.Count > before, 90f);
+            Check(registry.Count > before, "VR が置いた道がこちらにも出る");
+            var inst = registry.Instances.Values.LastOrDefault();
+            Check(inst != null && inst.GetComponentInChildren<Collider>() != null, "置かれた道に当たり判定がある（乗れる）");
+
+            var hub = ColorSignalHub.Instance;
+            yield return WaitUntil(() => hub.HeldMask != 0, 60f);
+            Check(hub.IsHeld(ColorId.Red), "VR の赤ボタンがこちらに届く");
+            yield return WaitUntil(() => hub.HeldMask == 0, 20f);
+            Check(hub.HeldMask == 0, "VR が離すと解除される");
+
+            // チェックポイントへ（PC 側の到達報告 → 権限者 → 全員）
+            var cp0 = Game.Track.GetCheckpoint(0, Game.Rules);
+            int invBefore = VRInventory.Instance.Count;
+            PC.Teleport(cp0.transform.position + Vector3.up * 0.2f, Quaternion.identity);
+            yield return WaitUntil(() => Game.CurrentCheckpoint >= 0, 10f);
+            Check(Game.CurrentCheckpoint == 0, "チェックポイント通過が反映される");
+            yield return WaitUntil(() => VRInventory.Instance.Count > invBefore, 5f);
+            Check(VRInventory.Instance.Count > invBefore || VRInventory.Instance.Count == Game.Rules.inventoryCapacity, "通過で VR のインベントリが補充される");
+
+            yield return new WaitForSeconds(1.5f);
+            Check(PCEmoteController.Local != null && PCEmoteController.Local.Request(1), "エモートを送る");
+            // 相手が見届けるまで待つ
+            yield return new WaitForSeconds(8f);
+        }
+
+        /// <summary>VR 側: 自分の配置・色ボタンが通るか、PC の位置・到達・エモートが見えるか。</summary>
+        IEnumerator NetVR()
+        {
+            Debug.Log($"[Scenario] info: VR / {NetRoleLabel}");
+            NetworkPlayer pc = null;
+            yield return WaitUntil(() => (pc = FindPlayer(PlayerRole.PC, true)) != null, 120f);
+            Check(pc != null, "PC プレイヤーが接続してアバターが出る");
+            if (pc == null) yield break;
+            yield return WaitUntil(() => Game.State == GameState.Playing && VRInventory.Instance.Count > 0, 20f);
+            Check(Game.State == GameState.Playing, "ゲームが開始している");
+            Check(VRInventory.Instance.Count > 0, $"インベントリが同期されている（{VRInventory.Instance.Count} 個）");
+
+            var origin = FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            Check(origin != null, "VR リグがある");
+            yield return new WaitForSeconds(2f); // PC 側がスポーンに戻るのを待つ
+
+            // 配置（本物の VR ロールとして要求）
+            var inv = VRInventory.Instance;
+            var registry = PlacedPieceRegistry.Instance;
+            int answered = -1;
+            Action<PlacementResult> onAnswer = r => answered = (int)r;
+            inv.RequestAnswered += onAnswer;
+            int slot = FirstPathSlot();
+            int countBefore = inv.Count, piecesBefore = registry.Count;
+            var center = Game.CurrentStation.placementVolume.bounds.center;
+            inv.RequestPlace(slot, inv[slot], center, 0);
+            yield return WaitUntil(() => answered >= 0, 5f);
+            inv.RequestAnswered -= onAnswer;
+            Check(answered == (int)PlacementResult.Ok, $"配置要求が権限者に通る（{(PlacementResult)answered}）");
+            yield return WaitUntil(() => registry.Count > piecesBefore && inv.Count < countBefore, 5f);
+            Check(registry.Count == piecesBefore + 1, "置いた道が自分の画面にも出る");
+            Check(inv.Count == countBefore - 1, "インベントリが 1 つ減る");
+
+            // 色ボタン
+            var hub = ColorSignalHub.Instance;
+            hub.SetHeld(ColorId.Red, true);
+            yield return WaitUntil(() => hub.IsHeld(ColorId.Red), 5f);
+            Check(hub.IsHeld(ColorId.Red), "赤ボタンの押下が反映される");
+            yield return new WaitForSeconds(3f);
+            hub.SetHeld(ColorId.Red, false);
+            yield return WaitUntil(() => !hub.IsHeld(ColorId.Red), 5f);
+            Check(!hub.IsHeld(ColorId.Red), "離すと解除される");
+
+            // PC のチェックポイント通過 → 自分の立ち位置が変わる
+            // PC の到達が先に済んでいることもあるので、比較は区間 0 の立ち位置と行う
+            var station0 = Game.Track.GetStation(0, Game.Rules);
+            yield return WaitUntil(() => Game.CurrentCheckpoint >= 0, 60f);
+            Check(Game.CurrentCheckpoint == 0, "PC のチェックポイント通過が見える");
+            var cp0 = Game.Track.GetCheckpoint(0, Game.Rules);
+            yield return new WaitForSeconds(0.5f);
+            Check(Vector3.Distance(pc.transform.position, cp0.transform.position) < 3f, $"PC の位置が同期されている（CP まで {Vector3.Distance(pc.transform.position, cp0.transform.position):0.0}m）");
+            Check(Game.CurrentStation != station0, "区間が進む");
+            Check(origin != null && Vector3.Distance(origin.transform.position, Game.CurrentStation.StandPose.position) < 1.5f, "自分（VR）の立ち位置が次の区間へ移る");
+
+            // PC のエモート
+            var emote = pc.GetComponent<PCEmoteController>();
+            yield return WaitUntil(() => emote != null && emote.IsPlaying, 15f);
+            Check(emote != null && emote.IsPlaying, "PC のエモートがこちらでも再生される");
         }
 
         IEnumerator EndlessGenerate()
