@@ -17,19 +17,19 @@ public class WorldSpaceButton : MonoBehaviour
         targetImage.color = normal;
     }
 
-    // ƒnƒCƒ‰ƒCƒgŠJn
+    // ãƒã‚¤ãƒ©ã‚¤ãƒˆé–‹å§‹
     public void OnHoverEnter()
     {
         targetImage.color = hovered;
     }
 
-    // ƒnƒCƒ‰ƒCƒgI—¹
+    // ãƒã‚¤ãƒ©ã‚¤ãƒˆçµ‚äº†
     public void OnHoverExit()
     {
         targetImage.color = normal;
     }
 
-    // ƒNƒŠƒbƒN‚³‚ê‚½
+    // ã‚¯ãƒªãƒƒã‚¯ã•ã‚ŒãŸ
     public void OnClick()
     {
         targetImage.color = pressed;

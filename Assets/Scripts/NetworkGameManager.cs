@@ -41,12 +41,6 @@ public class NetworkGameManager : MonoBehaviour
         Connected
     }
 
-    public enum PlayerRole
-    {
-        VR,
-        PC
-    }
-
     /// <summary>
     /// Singleton Reference for access to this manager.
     /// </summary>
@@ -57,8 +51,6 @@ public class NetworkGameManager : MonoBehaviour
     /// OwnerClientId that gets set for the local player when connecting to a game.
     /// </summary>
     public static ulong LocalId;
-
-    public static BindableVariable<string> LocalPlayerRole;
 
     /// <summary>
     /// Authentication Id that gets passed once Authenticated.
@@ -75,9 +67,14 @@ public class NetworkGameManager : MonoBehaviour
     /// </summary>
     public static BindableVariable<string> LocalPlayerName = new("Player");
 
-    static ulong HostID;
-
-    public static bool IsHost => HostID == LocalId;
+    /// <summary>
+    /// 共有状態（ゲーム進行・インベントリ・パズル）を書き込む権限を持つか。
+    /// Distributed Authority ではセッションオーナー、LocalOnly（ホスト型）ではサーバー。
+    /// </summary>
+    public static bool HasGameAuthority
+    {
+        get => GameAuthority.HasAuthority;
+    }
 
     /// <summary>
     /// Current connected region set by Lobby and Relay.
@@ -313,7 +310,7 @@ public class NetworkGameManager : MonoBehaviour
         m_Connected.Value = true;
         LocalId = localPlayerId;
         m_ConnectionState.Value = ConnectionState.Connected;
-        if(XRGeneralSettings.Instance.Manager.activeLoader != null)
+        if (RoleResolver.IsVR && VRPlayerNotification.Instance != null)
             VRPlayerNotification.Instance.ShowText($"<b>Status:</b> Connected");
         UtilTools.Log($"{k_DebugPrepend}Local Player Started with ID: {localPlayerId}", 0);
     }
@@ -328,7 +325,7 @@ public class NetworkGameManager : MonoBehaviour
     {
         m_Connected.Value = false;
         m_CurrentPlayerIDs.Clear();
-        if(XRGeneralSettings.Instance.Manager.activeLoader != null)
+        if (RoleResolver.IsVR && VRPlayerNotification.Instance != null)
             VRPlayerNotification.Instance.ShowText($"<b>Status:</b> Disconnected");
         // Check if authenticated on disconnect.
         if (IsAuthenticated())
@@ -395,10 +392,6 @@ public class NetworkGameManager : MonoBehaviour
         if (!m_CurrentPlayerIDs.Contains(playerID))
         {
             m_CurrentPlayerIDs.Add(playerID);
-            if (m_CurrentPlayerIDs.Count == 1)
-            {
-                HostID = playerID;
-            }
             OnPlayerStateChanged?.Invoke(playerID, true);
         }
     }
@@ -611,6 +604,7 @@ public class NetworkGameManager : MonoBehaviour
         transport.ConnectionData.Address = localIP;
         ConnectedRoomName.Value = $"Local Room";
         ConnectedRoomCode = localIP;
+        if (LocalPlayerData.Instance != null) LocalPlayerData.Instance.ConfigureClientServerApproval();
         return NetworkManager.Singleton.StartHost();
     }
 
@@ -623,6 +617,7 @@ public class NetworkGameManager : MonoBehaviour
         var transport = NetworkManager.Singleton.NetworkConfig.NetworkTransport as UnityTransport;
         ConnectedRoomName.Value = "Local Room";
         ConnectedRoomCode = transport.ConnectionData.Address;
+        if (LocalPlayerData.Instance != null) LocalPlayerData.Instance.ConfigureClientServerApproval();
         return NetworkManager.Singleton.StartClient();
     }
 

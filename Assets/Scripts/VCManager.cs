@@ -76,14 +76,14 @@ public class VCManager : MonoBehaviour
     int m_AudibleDistance = 32;
 
     /// <summary>
-    /// The distance from the listener within which a speakerÅfs voice is heard at its original volume, and beyond which the speaker's voice begins to fade.
+    /// The distance from the listener within which a speaker‚Äôs voice is heard at its original volume, and beyond which the speaker's voice begins to fade.
     /// </summary>
     public int ConversationalDistance
     {
         get => m_ConversationalDistance;
         set => m_ConversationalDistance = value;
     }
-    [SerializeField, Tooltip("The distance from the listener within which a speakerÅfs voice is heard at its original volume, and beyond which the speaker's voice begins to fade.")]
+    [SerializeField, Tooltip("The distance from the listener within which a speaker‚Äôs voice is heard at its original volume, and beyond which the speaker's voice begins to fade.")]
     int m_ConversationalDistance = 7;
 
     /// <summary>

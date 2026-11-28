@@ -83,7 +83,8 @@ public class VRNetworkPlayer : NetworkPlayer
         {
             // Set Local Player.
             LocalPlayer = this;
-            NetworkGameManager.Instance.OnLocalClientStarted(NetworkObject.OwnerClientId);
+            if (NetworkGameManager.Instance != null)
+                NetworkGameManager.Instance.OnLocalClientStarted(NetworkObject.OwnerClientId);
 
             // Setup Platform Type
             m_PlatformType.Value = (int)VRDeviceUnderstanding.CurrentPlatform;

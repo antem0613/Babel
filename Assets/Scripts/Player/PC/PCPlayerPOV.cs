@@ -1,6 +1,9 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+/// <summary>
+/// PC プレイヤーの一人称視点。左右は本体（このオブジェクト）を、上下は首（neck）を回す。
+/// </summary>
 public class PCPlayerPOV : MonoBehaviour
 {
     public Transform neck;
@@ -10,15 +13,6 @@ public class PCPlayerPOV : MonoBehaviour
 
     float rotationX = 0f;
     Vector2 inputLook;
-    float aspectRatio;
-
-    // �Q�[���J�n���ɌĂ΂��
-    void Start()
-    {
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
-        aspectRatio = (float)Screen.width / Screen.height;
-    }
 
     private void OnEnable()
     {
@@ -30,6 +24,7 @@ public class PCPlayerPOV : MonoBehaviour
     {
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        inputLook = Vector2.zero;
     }
 
     public void OnLook(InputAction.CallbackContext context)
@@ -37,17 +32,28 @@ public class PCPlayerPOV : MonoBehaviour
         inputLook = context.ReadValue<Vector2>();
     }
 
-    // ���t���[�����s�����
+    /// <summary>PlayerInput を使わない場合の入力（PCInputRouter から毎フレーム）。</summary>
+    public void SetLookInput(Vector2 look)
+    {
+        inputLook = look;
+    }
+
+    /// <summary>首の上下角度を直接設定する（下向きが正）。</summary>
+    public void SetPitch(float pitch)
+    {
+        rotationX = Mathf.Clamp(pitch, minVertical, maxVertical);
+        neck.localRotation = Quaternion.Euler(rotationX, 0, 0);
+    }
+
     void Update()
     {
-        float mouseX = inputLook.x * sensitivity;
-        float mouseY = inputLook.y * sensitivity * aspectRatio;
+        // 以前は縦方向だけ画面のアスペクト比を掛けていたため、縦横で感度が違っていた。
+        float yaw = inputLook.x * sensitivity;
+        float pitch = inputLook.y * sensitivity;
 
-        transform.Rotate(0, mouseX, 0);
+        transform.Rotate(0, yaw, 0);
 
-        // Neck�i��j�̉�]�i�㉺�j
-        rotationX -= mouseY;
-        rotationX = Mathf.Clamp(rotationX, minVertical, maxVertical);
+        rotationX = Mathf.Clamp(rotationX - pitch, minVertical, maxVertical);
         neck.localRotation = Quaternion.Euler(rotationX, 0, 0);
     }
 }

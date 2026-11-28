@@ -10,7 +10,8 @@ public enum PlayerRole
 
 public class LocalPlayerData : Singleton<LocalPlayerData>
 {
-    public PlayerRole role { get; private set; }
+    /// <summary>ロールは <see cref="RoleResolver"/> が唯一の判定元。</summary>
+    public PlayerRole role => RoleResolver.Current;
     [SerializeField]
     GameObject VRLocalPlayer,PCLocalPlayer, VRNetworkPlayer, PCNetworkPlayer;
 
@@ -19,19 +20,23 @@ public class LocalPlayerData : Singleton<LocalPlayerData>
     [HideInInspector]
     public bool isSpawned = false;
 
-    private void Start()
-    {
-        SetRole(XRGeneralSettings.Instance.AssignedSettings.activeLoader != null ? PlayerRole.VR : PlayerRole.PC);
-    }
-
     public void SetRole(PlayerRole newRole)
     {
-        role = newRole;
+        RoleResolver.SetOverride(newRole);
     }
 
     public void SetPlayerName(string name)
     {
         playerName = name;
+    }
+
+    /// <summary>
+    /// クライアント・サーバー型（LocalOnly）で接続するとき用。サーバーが接続者のロールに合わせて Prefab を選ぶ。
+    /// （以前は全員にホストの Prefab が使われていた）
+    /// </summary>
+    public void ConfigureClientServerApproval()
+    {
+        RolePrefabApproval.Configure(NetworkManager.Singleton, PCNetworkPlayer, VRNetworkPlayer);
     }
 
     public void SetPlayerPrefab()

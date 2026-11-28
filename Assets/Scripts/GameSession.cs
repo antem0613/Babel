@@ -25,6 +25,7 @@ public class GameSession : MonoBehaviour
     public const string k_BuildIdKeyIdentifier = "b";
     public const string k_SceneKeyIdentifier = "s";
     public const string k_EditorKeyIdentifier = "e";
+    public const string k_HostRoleKeyIdentifier = "HostRole";
 
     public SessionType sessionType => m_sessionType;
 
@@ -237,7 +238,7 @@ public class GameSession : MonoBehaviour
                 {
                     { k_BuildIdKeyIdentifier, new SessionProperty(Application.version) },
                     { k_EditorKeyIdentifier, new SessionProperty(hideEditorFromLobby.ToString()) },
-                    { "HostRole", new SessionProperty(LocalPlayerData.Instance.role.ToString()) }
+                    { k_HostRoleKeyIdentifier, new SessionProperty(LocalPlayerData.Instance.role.ToString()) }
                 },
                 IsPrivate = sessionType == SessionType.LocalOnly ? true : isPrivate,
                 PlayerProperties = new Dictionary<string, PlayerProperty>
@@ -257,7 +258,7 @@ public class GameSession : MonoBehaviour
                 {
                     { k_BuildIdKeyIdentifier, new SessionProperty(Application.version) },
                     { k_EditorKeyIdentifier, new SessionProperty(hideEditorFromLobby.ToString()) },
-                    {"HostRole", new SessionProperty(LocalPlayerData.Instance.role.ToString())   }
+                    { k_HostRoleKeyIdentifier, new SessionProperty(LocalPlayerData.Instance.role.ToString())   }
                 },
                 IsPrivate = sessionType == SessionType.LocalOnly ? true : isPrivate,
                 PlayerProperties = new Dictionary<string, PlayerProperty>
@@ -293,11 +294,9 @@ public class GameSession : MonoBehaviour
     /// </summary>
     void ConnectedToSession()
     {
+        if (m_CurrentSession == null) return;
         NetworkGameManager.ConnectedRoomCode = m_CurrentSession.Code;
-        if (m_CurrentSession != null)
-        {
-            m_CurrentSession.SessionPropertiesChanged += OnSessionPropertiesChanged;
-        }
+        m_CurrentSession.SessionPropertiesChanged += OnSessionPropertiesChanged;
     }
 
     private void OnSessionPropertiesChanged()
@@ -391,7 +390,19 @@ public class GameSession : MonoBehaviour
 
     public static bool CanJoinLobby(ISessionInfo session)
     {
-        return (NetworkGameManager.Instance.sessionManager.currentSession == null) || (NetworkGameManager.Instance.sessionManager.currentSession != null && session.Id != NetworkGameManager.Instance.sessionManager.currentSession.Id) && session.Properties["HostRole"].Value != LocalPlayerData.Instance.role.ToString() && !session.IsLocked;
+        if (session == null || session.IsLocked)
+            return false;
+
+        // 既に入っている部屋は一覧に出さない
+        var current = NetworkGameManager.Instance.sessionManager.currentSession;
+        if (current != null && session.Id == current.Id)
+            return false;
+
+        // PC と VR は1人ずつ。ホストと同じロールの部屋には入れない
+        if (session.Properties == null || !session.Properties.TryGetValue(k_HostRoleKeyIdentifier, out var hostRole))
+            return false;
+
+        return hostRole.Value != LocalPlayerData.Instance.role.ToString();
     }
 }
 

@@ -11,7 +11,7 @@ public class SwitchEventCamera : MonoBehaviour
     {
         canvas = GetComponent<Canvas>();
         
-        if(XRGeneralSettings.Instance.Manager.activeLoader != null)
+        if (RoleResolver.IsVR)
         {
             vrLocal.SetActive(true);
             pcCamera.gameObject.SetActive(false);

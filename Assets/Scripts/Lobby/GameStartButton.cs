@@ -7,9 +7,20 @@ public class GameStartButton : MonoBehaviour
     readonly HashSet<ulong> m_ConnectedPlayers = new();
     [SerializeField] string GemeScene;
 
+    [SerializeField, Tooltip("表示/非表示を切り替える見た目。自分自身を非アクティブにすると OnDisable で購読が外れて二度と戻らないため、子や別オブジェクトを指定する。未指定なら Button の interactable を切り替える。")]
+    GameObject m_Visual;
+
+    UnityEngine.UI.Selectable m_Selectable;
+
+    void Awake()
+    {
+        m_Selectable = GetComponent<UnityEngine.UI.Selectable>();
+    }
+
     void OnEnable()
     {
         NetworkGameManager.Instance.OnPlayerStateChanged += OnPlayerStateChanged;
+        NetworkGameManager.Instance.OnSessionOwnerPromoted += OnSessionOwnerPromoted;
         NetworkGameManager.Connected.Subscribe(OnConnected);
 
         if (NetworkGameManager.Connected.Value)
@@ -28,6 +39,7 @@ public class GameStartButton : MonoBehaviour
         if (NetworkGameManager.Instance != null)
         {
             NetworkGameManager.Instance.OnPlayerStateChanged -= OnPlayerStateChanged;
+            NetworkGameManager.Instance.OnSessionOwnerPromoted -= OnSessionOwnerPromoted;
         }
 
         NetworkGameManager.Connected.Unsubscribe(OnConnected);
@@ -73,21 +85,41 @@ public class GameStartButton : MonoBehaviour
         }
     }
 
+    void OnSessionOwnerPromoted(ulong sessionOwnerId)
+    {
+        UpdateButtonState();
+    }
+
     void UpdateButtonState()
     {
-        SetButtonActive(m_ConnectedPlayers.Count >= 2);
+        // シーン遷移はセッションオーナー（LocalOnly ではホスト）しか実行できないので、ボタンもオーナーにだけ出す
+        SetButtonActive(m_ConnectedPlayers.Count >= 2 && NetworkGameManager.HasGameAuthority);
     }
 
     void SetButtonActive(bool active)
     {
-        if (gameObject.activeSelf != active)
+        if (m_Visual != null && m_Visual != gameObject)
         {
-            gameObject.SetActive(active);
+            if (m_Visual.activeSelf != active) m_Visual.SetActive(active);
+        }
+        else if (m_Selectable != null)
+        {
+            m_Selectable.interactable = active;
         }
     }
 
     public void StartGame()
     {
+        if (!NetworkGameManager.HasGameAuthority)
+        {
+            UtilTools.Log("GameStartButton: only the session owner can start the game.", 1);
+            return;
+        }
+        if (string.IsNullOrEmpty(GemeScene))
+        {
+            UtilTools.LogError("GameStartButton: game scene name is not set.");
+            return;
+        }
         NetworkManager.Singleton.SceneManager.LoadScene(GemeScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
     }
 }

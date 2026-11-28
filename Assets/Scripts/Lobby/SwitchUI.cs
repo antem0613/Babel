@@ -8,7 +8,7 @@ public class SwitchUI : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Awake()
     {
-        if (XRGeneralSettings.Instance.Manager.activeLoader != null)
+        if (RoleResolver.IsVR)
         {
             pcUI.SetActive(false);
         }
@@ -18,9 +18,4 @@ public class SwitchUI : MonoBehaviour
         }
     }
 
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
 }
