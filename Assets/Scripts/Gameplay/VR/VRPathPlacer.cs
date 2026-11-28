@@ -18,11 +18,7 @@ namespace Babel.Gameplay
     {
         enum Mode { None, Place, Destroy }
 
-        [SerializeField] float m_MinDistance = 1f;
-        [SerializeField] float m_MaxDistance = 25f;
-        [SerializeField] float m_DefaultDistance = 6f;
-        [SerializeField] float m_DistanceSpeed = 6f;
-        [SerializeField] float m_MaxRayDistance = 40f;
+        static BabelTuning T => BabelTuning.Current;
 
         Mode m_Mode;
         int m_Slot = -1;
@@ -89,7 +85,7 @@ namespace Babel.Gameplay
             m_ItemId = itemId;
             m_Item = item;
             m_Interactor = interactor;
-            m_Distance = m_DefaultDistance;
+            m_Distance = T.placeDefaultDistance;
             m_StickLatched = true; // 掴んだ瞬間のスティック入力で回らないように
 
             if (item is PathPieceDefinition path && path.prefab != null)
@@ -206,7 +202,7 @@ namespace Babel.Gameplay
             var handedness = m_Interactor != null ? m_Interactor.handedness : InteractorHandedness.Right;
             stick = handedness == InteractorHandedness.Left ? m_LeftStick.ReadValue<Vector2>() : m_RightStick.ReadValue<Vector2>();
 
-            if (Mathf.Abs(stick.x) > 0.7f)
+            if (Mathf.Abs(stick.x) > T.stickRotateThreshold)
             {
                 if (!m_StickLatched)
                 {
@@ -221,7 +217,7 @@ namespace Babel.Gameplay
             }
 
             if (Mathf.Abs(stick.y) > 0.3f)
-                m_Distance = Mathf.Clamp(m_Distance + stick.y * m_DistanceSpeed * Time.deltaTime, m_MinDistance, m_MaxDistance);
+                m_Distance = Mathf.Clamp(m_Distance + stick.y * T.placeDistanceSpeed * Time.deltaTime, T.placeMinDistance, T.placeMaxDistance);
         }
 
         bool Raycast(Vector3 origin, Vector3 direction, float maxDistance, out RaycastHit best)
@@ -249,7 +245,7 @@ namespace Babel.Gameplay
             var def = (PathPieceDefinition)m_Item;
             float grid = game != null && game.Config != null ? game.Config.gridSize : 0.5f;
 
-            Vector3 target = Raycast(origin, direction, Mathf.Min(m_Distance, m_MaxRayDistance), out var hit)
+            Vector3 target = Raycast(origin, direction, Mathf.Min(m_Distance, T.placeMaxRayDistance), out var hit)
                 ? hit.point
                 : origin + direction * m_Distance;
 
@@ -267,7 +263,7 @@ namespace Babel.Gameplay
 
         void UpdateDestroy(Vector3 origin, Vector3 direction)
         {
-            float range = m_Item is DestroyerDefinition d ? d.maxRange : m_MaxRayDistance;
+            float range = m_Item is DestroyerDefinition d ? d.maxRange : T.placeMaxRayDistance;
             m_Target = Raycast(origin, direction, range, out var hit) ? PlacedPieceInstance.FromCollider(hit.collider) : null;
 
             if (m_Target == null)

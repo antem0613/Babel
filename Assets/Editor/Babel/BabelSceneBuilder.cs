@@ -124,7 +124,7 @@ namespace Babel.EditorTools
 
             AddSystems(BabelContentBuilder.SandboxConfigPath, track, requireBothRoles: false);
             AddRigSpawner(track);
-            AddTestHarness(PlayerRole.PC, requireBothRoles: false, "pc-jump", "pc-ledge-jump", "pc-fall-respawn", "emote");
+            AddTestHarness(PlayerRole.PC, requireBothRoles: false, "pc-jump", "pc-ledge-jump", "pc-fall-respawn", "emote", "tuning-live");
             FinishScene(scene, T01);
         }
 

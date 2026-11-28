@@ -10,9 +10,6 @@ namespace Babel.Gameplay
     [RequireComponent(typeof(PCPlayerController))]
     public class PCInputRouter : MonoBehaviour
     {
-        [SerializeField] float m_MouseSensitivity = 1f;
-        [SerializeField] float m_StickLookSpeed = 6f;
-
         PCPlayerController m_Controller;
         PCPlayerPOV m_POV;
         InputAction m_Move, m_LookMouse, m_LookStick, m_Jump, m_ToggleCursor;
@@ -79,8 +76,10 @@ namespace Babel.Gameplay
             if (!m_POV.enabled && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                 m_POV.enabled = true;
 
-            var look = m_LookMouse.ReadValue<Vector2>() * m_MouseSensitivity
-                       + m_LookStick.ReadValue<Vector2>() * (m_StickLookSpeed * 60f * Time.deltaTime);
+            // マウス感度は PCPlayerPOV 側で掛ける。スティックはフレームレートに依らない量にそろえる
+            var t = BabelTuning.Current;
+            var stick = m_LookStick.ReadValue<Vector2>() * (t.stickLookSpeed * 60f * Time.deltaTime);
+            var look = m_LookMouse.ReadValue<Vector2>() + (t.mouseSensitivity > 0f ? stick / t.mouseSensitivity : Vector2.zero);
             m_POV.SetLookInput(m_POV.enabled ? look : Vector2.zero);
         }
     }

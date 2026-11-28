@@ -40,12 +40,10 @@ namespace Babel.Gameplay
     /// </summary>
     public static class PlacementRules
     {
-        /// <summary>接していても重なりとみなさない余白 (m)。</summary>
-        public const float k_TouchMargin = 0.05f;
-
-        /// <summary>PC プレイヤーを近似するカプセル（半径・高さ）。</summary>
-        public const float k_PlayerRadius = 0.45f;
-        public const float k_PlayerHeight = 1.9f;
+        // 余白と PC の大きさは BabelTuning（Babel/Tuning ウィンドウ）で調整する
+        static float TouchMargin => BabelTuning.Current.placementTouchMargin;
+        static float PlayerRadius => BabelTuning.Current.playerRadius;
+        static float PlayerHeight => BabelTuning.Current.playerHeight;
 
         static readonly Collider[] s_Hits = new Collider[32];
 
@@ -72,7 +70,7 @@ namespace Babel.Gameplay
                 return PlacementResult.OverlapsPlayer;
 
             var center = position + rotation * bounds.center;
-            var half = Vector3.Max(bounds.extents - Vector3.one * k_TouchMargin, Vector3.one * 0.01f);
+            var half = Vector3.Max(bounds.extents - Vector3.one * TouchMargin, Vector3.one * 0.01f);
             int n = Physics.OverlapBoxNonAlloc(center, half, s_Hits, rotation, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
@@ -106,9 +104,9 @@ namespace Babel.Gameplay
                 // 足元から頭までの 3 点で近似
                 for (int k = 0; k < 3; k++)
                 {
-                    var point = p + Vector3.up * (k_PlayerHeight * k / 2f);
+                    var point = p + Vector3.up * (PlayerHeight * k / 2f);
                     var local = Quaternion.Inverse(rotation) * (point - position) - localBounds.center;
-                    var half = localBounds.extents + Vector3.one * (k_PlayerRadius + extraMargin);
+                    var half = localBounds.extents + Vector3.one * (PlayerRadius + extraMargin);
                     if (Mathf.Abs(local.x) < half.x && Mathf.Abs(local.y) < half.y && Mathf.Abs(local.z) < half.z)
                         return true;
                 }

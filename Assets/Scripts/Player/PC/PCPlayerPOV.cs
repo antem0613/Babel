@@ -1,3 +1,4 @@
+using Babel.Gameplay;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -7,9 +8,9 @@ using UnityEngine.InputSystem;
 public class PCPlayerPOV : MonoBehaviour
 {
     public Transform neck;
-    public float sensitivity = 0.5f;
-    public float minVertical = -60.0f;
-    public float maxVertical = 60.0f;
+
+    // 感度・上下の限界・視野角は BabelTuning（Babel/Tuning ウィンドウ）で調整する
+    static BabelTuning T => BabelTuning.Current;
 
     float rotationX = 0f;
     Vector2 inputLook;
@@ -41,19 +42,19 @@ public class PCPlayerPOV : MonoBehaviour
     /// <summary>首の上下角度を直接設定する（下向きが正）。</summary>
     public void SetPitch(float pitch)
     {
-        rotationX = Mathf.Clamp(pitch, minVertical, maxVertical);
+        rotationX = Mathf.Clamp(pitch, -T.pitchLimit, T.pitchLimit);
         neck.localRotation = Quaternion.Euler(rotationX, 0, 0);
     }
 
     void Update()
     {
         // 以前は縦方向だけ画面のアスペクト比を掛けていたため、縦横で感度が違っていた。
-        float yaw = inputLook.x * sensitivity;
-        float pitch = inputLook.y * sensitivity;
+        float yaw = inputLook.x * T.mouseSensitivity;
+        float pitch = inputLook.y * T.mouseSensitivity;
 
         transform.Rotate(0, yaw, 0);
 
-        rotationX = Mathf.Clamp(rotationX - pitch, minVertical, maxVertical);
+        rotationX = Mathf.Clamp(rotationX - pitch, -T.pitchLimit, T.pitchLimit);
         neck.localRotation = Quaternion.Euler(rotationX, 0, 0);
     }
 }

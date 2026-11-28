@@ -8,9 +8,6 @@ namespace Babel.Gameplay
     [RequireComponent(typeof(PCPlayerController))]
     public class PCRespawner : MonoBehaviour
     {
-        [Tooltip("スポーンの高さからこれ以上下に落ちたら必ず復帰 (m)")]
-        [SerializeField] float m_KillDepthBelowSpawn = 40f;
-
         PCPlayerController m_Controller;
 
         public event System.Action Respawned;
@@ -26,7 +23,7 @@ namespace Babel.Gameplay
             float fallLimit = game != null && game.Config != null ? game.Config.fallRespawnDistance : 30f;
             float y = transform.position.y;
             bool fellTooFar = y < m_Controller.LastGroundedY - fallLimit;
-            bool belowWorld = y < track.SpawnHeight - m_KillDepthBelowSpawn;
+            bool belowWorld = y < track.SpawnHeight - BabelTuning.Current.killDepthBelowSpawn;
             if (fellTooFar || belowWorld) Respawn();
         }
 

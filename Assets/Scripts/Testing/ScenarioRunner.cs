@@ -52,6 +52,7 @@ namespace Babel.Testing
             ["story-gameover-retry"] = r => r.GameOverRetry(),
             ["endless-generate"] = r => r.EndlessGenerate(),
             ["rising-floor"] = r => r.RisingFloorScenario(),
+            ["tuning-live"] = r => r.TuningLive(),
         };
 
         public static IEnumerable<string> Names => Scenarios.Keys;
@@ -160,6 +161,36 @@ namespace Babel.Testing
             Check(peak1 - startY > 1.0f, $"地上ジャンプで 1m 以上上がる ({peak1 - startY:0.00}m)");
             Check(peak2 - peak1 > 0.5f, $"空中ジャンプでさらに上がる ({peak2 - peak1:0.00}m)");
             Check(peak3 <= Mathf.Max(peak2, yAt3) + 0.05f, "3 回目のジャンプは効かない");
+            yield return WaitGrounded();
+        }
+
+        /// <summary>調整値を再生中に変えると、すぐ動きに反映されるか。</summary>
+        IEnumerator TuningLive()
+        {
+            if (PC == null) { Check(false, "PC がいない"); yield break; }
+            var tuning = BabelTuning.Current;
+            Check(tuning != null && tuning.name == BabelTuning.k_ResourcePath, "Resources の BabelTuning を読んでいる");
+            float original = tuning.jumpSpeed;
+            try
+            {
+                yield return TeleportAndSettle(Game.Track.SpawnPose.position);
+                float y0 = PC.transform.position.y;
+                PC.Jump();
+                float peakA = y0;
+                for (float t = 0; t < 1f; t += Time.deltaTime) { peakA = Mathf.Max(peakA, PC.transform.position.y); yield return null; }
+                yield return WaitGrounded();
+
+                tuning.jumpSpeed = original * 1.5f;
+                y0 = PC.transform.position.y;
+                PC.Jump();
+                float peakB = y0;
+                for (float t = 0; t < 1.2f; t += Time.deltaTime) { peakB = Mathf.Max(peakB, PC.transform.position.y); yield return null; }
+                Check(peakB - y0 > (peakA - y0) * 1.8f, $"ジャンプ初速を 1.5 倍にすると高さが約 2.25 倍（{peakA - y0:0.00}m → {peakB - y0:0.00}m）");
+            }
+            finally
+            {
+                tuning.jumpSpeed = original;
+            }
             yield return WaitGrounded();
         }
 

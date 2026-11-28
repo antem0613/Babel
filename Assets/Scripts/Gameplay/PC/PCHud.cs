@@ -9,8 +9,6 @@ namespace Babel.Gameplay
     /// </summary>
     public class PCHud : MonoBehaviour
     {
-        [SerializeField] float m_MessageSeconds = 4f;
-
         PCInteractor m_Interactor;
         string m_Message;
         float m_MessageUntil;
@@ -27,7 +25,7 @@ namespace Babel.Gameplay
         void OnAnnounced(string message)
         {
             m_Message = message;
-            m_MessageUntil = Time.time + m_MessageSeconds;
+            m_MessageUntil = Time.time + BabelTuning.Current.messageSeconds;
         }
 
         void Update()
@@ -131,7 +129,8 @@ namespace Babel.Gameplay
             if (rising != null && rising.IsActive && game.State == GameState.Playing)
             {
                 float d = rising.DistanceBelowLocalPC;
-                string color = d < 5f ? "#ff5050" : d < 10f ? "#ffb040" : "#ffe680";
+                var t = BabelTuning.Current;
+                string color = d < t.risingFloorDangerDistance ? "#ff5050" : d < t.risingFloorWarnDistance ? "#ffb040" : "#ffe680";
                 floor = $"\n<color={color}>床がせり上がっている: 足元まで {Mathf.Max(0f, d):0.0} m</color>";
             }
             return $"<b>{mode}</b>  {state}  {VRStatusDisplay.FormatTime(game.ElapsedSeconds)}\n{cp}  高さ {game.MaxHeight:0.0} m\n{items}{floor}";

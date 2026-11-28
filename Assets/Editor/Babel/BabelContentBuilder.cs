@@ -22,6 +22,7 @@ namespace Babel.EditorTools
         public const string EndlessConfigPath = DataDir + "/GameMode_Endless.asset";
         public const string SandboxConfigPath = DataDir + "/GameMode_Sandbox.asset";
         public const string VisualsPath = DataDir + "/BabelVisualSettings.asset";
+        public const string TuningPath = Root + "/Resources/BabelTuning.asset";
         public const string EmoteSetPath = DataDir + "/EmoteSet.asset";
         public const string EmoteControllerPath = AnimationDir + "/PCAvatar.controller";
         public const string PCRigPath = PrefabsDir + "/PC Game Rig.prefab";
@@ -59,6 +60,7 @@ namespace Babel.EditorTools
             EnsureFolder(Root);
             BuildMaterials();
             var visuals = BuildVisualSettings();
+            LoadOrCreate<BabelTuning>(TuningPath); // 調整値。既定値はクラス側、既存なら触らない
             var pieces = BuildPieces();
             var destroyer = BuildDestroyer();
             BuildCatalog(pieces, destroyer);
@@ -301,16 +303,21 @@ namespace Babel.EditorTools
                     root.AddComponent<PuzzleHost>();
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PiecesDir}/{assetName}.prefab");
 
-                var def = LoadOrCreate<PathPieceDefinition>($"{ItemsDir}/{id:00}_{assetName}.asset");
+                var def = LoadOrCreate<PathPieceDefinition>($"{ItemsDir}/{id:00}_{assetName}.asset", out bool created);
+                // 形に結びつく値は毎回そろえる
                 def.id = id;
-                def.displayName = displayName;
-                def.difficulty = difficulty;
-                def.capsuleColor = capsule;
-                def.weight = 1f;
                 def.prefab = prefab;
                 def.requiresVR = requiresVR;
                 def.boundsCenter = boundsCenter;
                 def.boundsSize = boundsSize;
+                // 調整値は最初に作ったときだけ（以降は Babel/Tuning ウィンドウで変えた値を残す）
+                if (created)
+                {
+                    def.displayName = displayName;
+                    def.difficulty = difficulty;
+                    def.capsuleColor = capsule;
+                    def.weight = 1f;
+                }
                 EditorUtility.SetDirty(def);
                 BuiltPieces.Add(def);
             }
@@ -386,12 +393,15 @@ namespace Babel.EditorTools
 
         static DestroyerDefinition BuildDestroyer()
         {
-            var d = LoadOrCreate<DestroyerDefinition>($"{ItemsDir}/100_Destroyer.asset");
+            var d = LoadOrCreate<DestroyerDefinition>($"{ItemsDir}/100_Destroyer.asset", out bool created);
             d.id = 100;
-            d.displayName = "はかいハンマー";
-            d.capsuleColor = new Color(0.6f, 0.05f, 0.05f);
-            d.weight = 1f;
-            d.maxRange = 30f;
+            if (created)
+            {
+                d.displayName = "はかいハンマー";
+                d.capsuleColor = new Color(0.6f, 0.05f, 0.05f);
+                d.weight = 1f;
+                d.maxRange = 30f;
+            }
             EditorUtility.SetDirty(d);
             return d;
         }
@@ -405,6 +415,7 @@ namespace Babel.EditorTools
 
         static void BuildConfigs()
         {
+            // モードの種類だけは毎回そろえる。数値は最初に作ったときだけ（調整値を残す）
             var story = LoadOrCreate<GameModeConfig>(StoryConfigPath);
             story.mode = GameMode.Story;
             EditorUtility.SetDirty(story);
@@ -413,12 +424,15 @@ namespace Babel.EditorTools
             endless.mode = GameMode.Endless;
             EditorUtility.SetDirty(endless);
 
-            // 機能テスト用: 詰みにならない
-            var sandbox = LoadOrCreate<GameModeConfig>(SandboxConfigPath);
+            // 機能テスト用: 詰みにならない・床も上がらない
+            var sandbox = LoadOrCreate<GameModeConfig>(SandboxConfigPath, out bool sandboxCreated);
             sandbox.mode = GameMode.Story;
-            sandbox.stuckTimeout = 99999f;
-            sandbox.checkpointsToClear = 99;
-            sandbox.risingFloorEnabled = false;
+            if (sandboxCreated)
+            {
+                sandbox.stuckTimeout = 99999f;
+                sandbox.checkpointsToClear = 99;
+                sandbox.risingFloorEnabled = false;
+            }
             EditorUtility.SetDirty(sandbox);
         }
 
@@ -458,13 +472,21 @@ namespace Babel.EditorTools
 
             var set = LoadOrCreate<EmoteSet>(EmoteSetPath);
             set.idleState = "Idle";
+            // 表示名と長さの上書きは調整値なので引き継ぐ
+            var previous = set.entries != null ? set.entries.ToDictionary(e => e.stateName, e => e) : new Dictionary<string, EmoteSet.Entry>();
             set.entries = new List<EmoteSet.Entry>();
             for (int i = 0; i < k_Emotes.Length; i++)
             {
                 var clip = LoadClip(k_Emotes[i].clip);
                 var state = sm.AddState($"Emote{i}", new Vector3(300, 80 * (i + 1), 0));
                 state.motion = clip;
-                set.entries.Add(new EmoteSet.Entry { displayName = k_Emotes[i].label, clip = clip, stateName = $"Emote{i}" });
+                var entry = new EmoteSet.Entry { displayName = k_Emotes[i].label, clip = clip, stateName = $"Emote{i}" };
+                if (previous.TryGetValue(entry.stateName, out var old))
+                {
+                    entry.displayName = old.displayName;
+                    entry.durationOverride = old.durationOverride;
+                }
+                set.entries.Add(entry);
                 if (clip == null) Debug.LogWarning($"[Babel] emote clip not found: {k_Emotes[i].clip}");
             }
             EditorUtility.SetDirty(controller);
@@ -524,7 +546,6 @@ namespace Babel.EditorTools
 
                 var pov = root.AddComponent<PCPlayerPOV>();
                 pov.neck = neck.transform;
-                pov.sensitivity = 0.12f;
                 var controller = root.AddComponent<PCPlayerController>();
                 SetPrivate(controller, "targetCamera", cam);
                 SetPrivate(controller, "playerPOV", pov);

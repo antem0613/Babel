@@ -7,10 +7,7 @@ namespace Babel.Gameplay
     /// <summary>VR の視界の下の方に、進行状況とお知らせを浮かべて表示する。</summary>
     public class VRStatusDisplay : MonoBehaviour
     {
-        [SerializeField] float m_Distance = 1.1f;
-        [SerializeField] float m_Down = 0.45f;
-        [SerializeField] float m_FollowSpeed = 3f;
-        [SerializeField] float m_MessageSeconds = 4f;
+        static BabelTuning T => BabelTuning.Current;
 
         Transform m_Head;
         Transform m_Panel;
@@ -31,8 +28,8 @@ namespace Babel.Gameplay
 
             m_Panel = new GameObject("VR Status").transform;
             m_Panel.gameObject.AddComponent<PlacementIgnore>();
-            m_Status = CreateText("Status", 0.32f, new Vector3(0f, 0.05f, 0f));
-            m_Message = CreateText("Message", 0.4f, new Vector3(0f, -0.07f, 0f));
+            m_Status = CreateText("Status", T.statusFontSize, new Vector3(0f, 0.05f, 0f));
+            m_Message = CreateText("Message", T.statusFontSize * 1.25f, new Vector3(0f, -0.07f, 0f));
             m_Message.color = new Color(1f, 0.9f, 0.4f);
         }
 
@@ -65,7 +62,7 @@ namespace Babel.Gameplay
         {
             if (m_Message == null) return;
             m_Message.text = message;
-            m_MessageUntil = Time.time + m_MessageSeconds;
+            m_MessageUntil = Time.time + T.messageSeconds;
         }
 
         void OnAnswered(PlacementResult result)
@@ -81,11 +78,13 @@ namespace Babel.Gameplay
             var flatForward = Vector3.ProjectOnPlane(m_Head.forward, Vector3.up);
             if (flatForward.sqrMagnitude < 0.001f) flatForward = m_Head.up;
             flatForward.Normalize();
-            var target = m_Head.position + flatForward * m_Distance + Vector3.down * m_Down;
-            float k = 1f - Mathf.Exp(-m_FollowSpeed * Time.deltaTime);
+            var target = m_Head.position + flatForward * T.statusDistance + Vector3.down * T.statusDown;
+            float k = 1f - Mathf.Exp(-T.statusFollowSpeed * Time.deltaTime);
             m_Panel.position = Vector3.Lerp(m_Panel.position, target, k);
             m_Panel.rotation = Quaternion.LookRotation(m_Panel.position - m_Head.position, Vector3.up);
 
+            m_Status.fontSize = T.statusFontSize;
+            m_Message.fontSize = T.statusFontSize * 1.25f;
             m_Status.text = BuildStatus();
             if (Time.time > m_MessageUntil) m_Message.text = "";
         }

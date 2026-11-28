@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42b642cefb834a546a42a46793a9668c, type: 3}
+  m_Name: BabelTuning
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.BabelTuning
+  moveSpeed: 3
+  jumpSpeed: 7
+  gravity: 15
+  maxFallSpeed: 10
+  groundStickSpeed: 2
+  airJumps: 1
+  coyoteTime: 0.12
+  mouseSensitivity: 0.12
+  stickLookSpeed: 6
+  pitchLimit: 60
+  fieldOfView: 70
+  interactRange: 2.5
+  killDepthBelowSpawn: 40
+  emoteCameraOffset: {x: 0, y: 0.6, z: -2.6}
+  emoteCameraLerp: 8
+  emoteCooldown: 0.3
+  emoteCancelOnMove: 1
+  placeMinDistance: 1
+  placeMaxDistance: 25
+  placeDefaultDistance: 6
+  placeDistanceSpeed: 6
+  placeMaxRayDistance: 40
+  stickRotateThreshold: 0.7
+  inventoryRadius: 0.42
+  inventoryWaistRatio: 0.58
+  inventoryArcHalfAngle: 80
+  capsuleSize: 0.13
+  miniatureSize: 0.08
+  inventoryYawFollow: 4
+  statusDistance: 1.1
+  statusDown: 0.45
+  statusFollowSpeed: 3
+  statusFontSize: 0.32
+  messageSeconds: 4
+  placementTouchMargin: 0.05
+  playerRadius: 0.45
+  playerHeight: 1.9
+  risingFloorColor: {r: 1, g: 0.35, b: 0.1, a: 0.55}
+  risingFloorVisualSize: 300
+  risingFloorGrace: 2
+  risingFloorWarnDistance: 10
+  risingFloorDangerDistance: 5

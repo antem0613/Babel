@@ -27,9 +27,16 @@ namespace Babel.EditorTools
         }
 
         /// <summary>既存アセットがあればそれを返し（GUID を保つ）、無ければ作る。</summary>
-        public static T LoadOrCreate<T>(string path) where T : ScriptableObject
+        public static T LoadOrCreate<T>(string path) where T : ScriptableObject => LoadOrCreate<T>(path, out _);
+
+        /// <summary>
+        /// created が true のときだけ初期値を書き込むこと。既存アセットの調整値（Babel/Tuning ウィンドウで変えた値）を
+        /// ビルダーの再実行で上書きしないため。
+        /// </summary>
+        public static T LoadOrCreate<T>(string path, out bool created) where T : ScriptableObject
         {
             var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            created = asset == null;
             if (asset != null) return asset;
             EnsureFolder(Path.GetDirectoryName(path));
             asset = ScriptableObject.CreateInstance<T>();

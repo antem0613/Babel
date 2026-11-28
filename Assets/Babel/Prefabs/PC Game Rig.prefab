@@ -247,9 +247,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PCPlayerPOV
   neck: {fileID: 1815714476396985791}
-  sensitivity: 0.12
-  minVertical: -60
-  maxVertical: 60
 --- !u!114 &9126002052883729595
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -262,12 +259,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c21b5d737bd44dd4da04a1eb4036c87f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PCPlayerController
-  speed: 3
-  jumpSpeed: 7
-  gravity: 15
-  fallSpeed: 10
-  initFallSpeed: 2
-  coyoteTime: 0.12
   targetCamera: {fileID: 4772515502921170975}
   playerPOV: {fileID: 8129250898705308629}
   canMove: 1
@@ -283,8 +274,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2256293c2c7e2864ba1fa404e2ade8c5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCInputRouter
-  m_MouseSensitivity: 1
-  m_StickLookSpeed: 6
 --- !u!114 &3533346626065142151
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -297,7 +286,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c01c10b4df767b9468c9aaf5e85f937c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCInteractor
-  m_Range: 2.5
 --- !u!114 &6436275193353901515
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -310,7 +298,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: af17528900347db4d9174baa09c90e2a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCRespawner
-  m_KillDepthBelowSpawn: 40
 --- !u!114 &8519382653591664139
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -323,9 +310,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 73cc6d7666ec6e9428088619ecf867dd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCEmoteInput
-  m_ThirdPersonOffset: {x: 0, y: 0.6, z: -2.6}
-  m_CameraLerp: 8
-  m_CancelOnMove: 1
 --- !u!114 &873613784098358686
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -338,4 +322,3 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35294b1b392095e4e975d390ff475d6f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCHud
-  m_MessageSeconds: 4
