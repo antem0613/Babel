@@ -418,6 +418,7 @@ namespace Babel.EditorTools
             sandbox.mode = GameMode.Story;
             sandbox.stuckTimeout = 99999f;
             sandbox.checkpointsToClear = 99;
+            sandbox.risingFloorEnabled = false;
             EditorUtility.SetDirty(sandbox);
         }
 

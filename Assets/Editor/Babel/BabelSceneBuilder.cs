@@ -50,8 +50,8 @@ namespace Babel.EditorTools
             BuildT01();
             BuildT02();
             BuildT03();
-            BuildCourseScene(T04, BabelContentBuilder.StoryConfigPath, "T04 ストーリー通し", true, "vr-place", "story-flow", "story-gameover-retry");
-            BuildCourseScene(T05, BabelContentBuilder.EndlessConfigPath, "T05 エンドレス", true, "endless-generate");
+            BuildCourseScene(T04, BabelContentBuilder.StoryConfigPath, "T04 ストーリー通し", true, "vr-place", "story-flow", "story-gameover-retry", "rising-floor");
+            BuildCourseScene(T05, BabelContentBuilder.EndlessConfigPath, "T05 エンドレス", true, "endless-generate", "rising-floor");
             EditorSceneManager.OpenScene(T04);
         }
 
@@ -409,6 +409,7 @@ namespace Babel.EditorTools
             go.AddComponent<PlacedPieceRegistry>();
             go.AddComponent<PuzzleStateStore>();
             go.AddComponent<ColorSignalHub>();
+            go.AddComponent<RisingFloor>();
         }
 
         static void AddRigSpawner(CourseTrack track)

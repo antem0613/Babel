@@ -27,6 +27,7 @@ namespace Babel.Gameplay
         Restart,
         ClearInventory,
         GiveDestroyer,
+        RaiseFloor,
     }
 
     /// <summary>
@@ -203,6 +204,7 @@ namespace Babel.Gameplay
 
             PlacedPieceRegistry.Instance?.AuthorityClear();
             PuzzleStateStore.Instance?.AuthorityClear();
+            RisingFloor.Instance?.AuthorityReset();
             ColorSignalHub.Instance?.AuthorityReleaseAll();
             VRInventory.Instance?.AuthorityClear();
 
@@ -275,9 +277,22 @@ namespace Babel.Gameplay
             if (Track != null)
             {
                 var pose = Track.RespawnPose(m_CurrentCheckpoint.Value, m_Config);
+                RisingFloor.Instance?.AuthorityOnRetry(pose.position.y);
                 RespawnPCRpc(pose.position, pose.rotation);
             }
             AnnounceRpc("リトライ！");
+        }
+
+        /// <summary>権限者用。他のシステム（せり上がる床など）からゲームオーバーにする。</summary>
+        public void AuthorityTriggerGameOver(string reason)
+        {
+            if (IsOwner) AuthorityGameOver(reason);
+        }
+
+        /// <summary>権限者用。全員にお知らせを出す。</summary>
+        public void AuthorityAnnounce(string message)
+        {
+            if (IsOwner) AnnounceRpc(message);
         }
 
         /// <summary>インベントリを使った（配置・破壊）。詰み判定のタイマーを戻す。</summary>
@@ -399,6 +414,9 @@ namespace Babel.Gameplay
                     }
                 case DebugCommand.Restart:
                     AuthorityStartGame(true);
+                    break;
+                case DebugCommand.RaiseFloor:
+                    RisingFloor.Instance?.AuthorityDebugRaiseToPC();
                     break;
                 case DebugCommand.GiveDestroyer:
                     {

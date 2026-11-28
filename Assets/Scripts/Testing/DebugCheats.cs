@@ -42,6 +42,7 @@ namespace Babel.Testing
             if (kb.f6Key.wasPressedThisFrame) game.SendDebugCommand(DebugCommand.Restart);
             if (kb.f7Key.wasPressedThisFrame) game.SendDebugCommand(DebugCommand.ClearInventory);
             if (kb.f9Key.wasPressedThisFrame) game.SendDebugCommand(DebugCommand.GiveDestroyer);
+            if (kb.f11Key.wasPressedThisFrame) game.SendDebugCommand(DebugCommand.RaiseFloor);
 
             var hub = ColorSignalHub.Instance;
             if (hub != null)
@@ -90,7 +91,7 @@ namespace Babel.Testing
             string text =
                 $"<b>TEST</b>  ロール <b>{RoleResolver.Current}</b>  {net}  {auth}\n" +
                 $"状態 {state}\n" +
-                "F1 開始  F2 目の前に配置  F3 補充  F4 ギブアップ  F5 次のCP  F6 最初から  F7 空にする  F8 表示  F9 破壊アイテム\n" +
+                "F1 開始  F2 目の前に配置  F3 補充  F4 ギブアップ  F5 次のCP  F6 最初から  F7 空にする  F8 表示  F9 破壊アイテム  F11 床を足元へ\n" +
                 "F10 自動検証  Z X C V = 色ボタン 赤 青 黄 緑（押している間）";
             GUI.Box(new Rect(Screen.width - 560, 12, 548, 82), text, m_Style);
         }

@@ -51,6 +51,7 @@ namespace Babel.Testing
             ["story-flow"] = r => r.StoryFlow(),
             ["story-gameover-retry"] = r => r.GameOverRetry(),
             ["endless-generate"] = r => r.EndlessGenerate(),
+            ["rising-floor"] = r => r.RisingFloorScenario(),
         };
 
         public static IEnumerable<string> Names => Scenarios.Keys;
@@ -522,6 +523,51 @@ namespace Babel.Testing
                 while (Game.State == GameState.Playing && t < Game.Config.stuckTimeout + 3f) { t += Time.deltaTime; yield return null; }
                 Check(Game.State == GameState.GameOver, $"アイテム切れで {Game.Config.stuckTimeout} 秒動けないとゲームオーバー（{t:0.0}s）");
                 yield return new WaitForSeconds(Game.Config.gameOverDelay + 0.6f);
+            }
+        }
+
+        IEnumerator RisingFloorScenario()
+        {
+            var floor = RisingFloor.Instance;
+            if (floor == null || !Game.Config.risingFloorEnabled) { Check(false, "せり上がる床が無効（T04/T05 で実行）"); yield break; }
+            Game.SendDebugCommand(DebugCommand.Restart);
+            yield return new WaitForSeconds(0.6f);
+            Check(!floor.IsActive, "開始直後は床が動いていない");
+
+            // 開始高さより上の足場（ゴールの台）に立つ
+            var high = Game.Track.goal != null ? Game.Track.goal.transform.position : Game.Track.GetCheckpoint(Game.Track.checkpoints.Count - 1, Game.Config).transform.position;
+            PC.Teleport(high + Vector3.up * 0.2f, Quaternion.identity);
+            float t = 0;
+            while (!floor.IsActive && t < 4f) { t += Time.deltaTime; yield return null; }
+            Check(floor.IsActive, $"最高到達高さ {Game.Config.risingStartHeight}m 超えで上昇開始（高さ {Game.MaxHeight:0.0}m）");
+            Check(floor.Height < PC.transform.position.y - Game.Config.risingStartDepth + 1f, $"開始位置は {Game.Config.risingStartDepth}m 下（{PC.transform.position.y - floor.Height:0.0}m 下）");
+
+            float h1 = floor.Height;
+            yield return new WaitForSeconds(2f);
+            float rise = floor.Height - h1;
+            Check(rise > Game.Config.risingSpeed * 1.5f, $"上昇している（2 秒で {rise:0.00}m）");
+
+            // 足元まで上げる → ゲームオーバー
+            Game.SendDebugCommand(DebugCommand.RaiseFloor);
+            t = 0;
+            while (Game.State == GameState.Playing && t < 4f) { t += Time.deltaTime; yield return null; }
+            Check(Game.State == GameState.GameOver, "床に触れるとゲームオーバー");
+            float frozen = floor.Height;
+            yield return new WaitForSeconds(1f);
+            Check(Mathf.Abs(floor.Height - frozen) < 0.01f, "ゲームオーバー中は止まる");
+
+            if (Game.Mode == GameMode.Story)
+            {
+                t = 0;
+                while (Game.State != GameState.Playing && t < Game.Config.gameOverDelay + 3f) { t += Time.deltaTime; yield return null; }
+                yield return new WaitForSeconds(1f);
+                Check(Game.State == GameState.Playing, "リトライで再開（すぐ再ゲームオーバーにならない）");
+                Check(PC.transform.position.y - floor.Height > Game.Config.risingRetryMargin - 1f, $"リトライ時は床が復帰位置の下まで戻る（{PC.transform.position.y - floor.Height:0.0}m 下）");
+            }
+            else
+            {
+                yield return new WaitForSeconds(Game.Config.gameOverDelay + 0.6f);
+                Check(Game.State == GameState.Ended, "エンドレスでは結果表示へ");
             }
         }
 

@@ -129,6 +129,15 @@ namespace Babel.Gameplay
             }
 
             string line = $"{progress}   アイテム {count}/{cap}   {FormatTime(game.ElapsedSeconds)}";
+            var rising = RisingFloor.Instance;
+            if (rising != null && rising.IsActive)
+            {
+                float pcY = float.NaN;
+                foreach (var p in FindObjectsByType<PCNetworkPlayer>(FindObjectsSortMode.None))
+                    if (p.IsSpawned) { pcY = p.transform.position.y; break; }
+                if (!float.IsNaN(pcY))
+                    line += $"\n<color=#ff9040>床が PC の足元まで {Mathf.Max(0f, pcY - rising.Height):0} m</color>";
+            }
             if (count == 0) line += $"\n<color=#ff8080>アイテム切れ: あと {Mathf.Max(0, (float)game.StuckRemaining):0} 秒で詰み</color>";
             else if (m_Placer != null && m_Placer.IsActive) line += $"\n<size=70%>{m_Placer.CurrentItemName}: トリガーで確定 / スティックで回転・距離</size>";
             return line;

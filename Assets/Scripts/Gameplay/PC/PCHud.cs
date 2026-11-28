@@ -63,7 +63,7 @@ namespace Babel.Gameplay
             float w = Screen.width, h = Screen.height;
 
             // 左上: 進行状況
-            GUI.Box(new Rect(12, 12, 520, 100), StatusText(game), m_Box);
+            GUI.Box(new Rect(12, 12, 520, 124), StatusText(game), m_Box);
 
             // 中央: 照準と「使う」の案内
             GUI.Label(new Rect(w / 2 - 10, h / 2 - 12, 20, 24), "+", m_Center);
@@ -126,7 +126,15 @@ namespace Babel.Gameplay
             string items = $"VR のアイテム {count}/{(inv != null ? inv.Capacity : 0)}";
             if (game.State == GameState.Playing && count == 0)
                 items += $"  <color=#ff8080>詰みまで {Mathf.Max(0, (float)game.StuckRemaining):0} 秒</color>";
-            return $"<b>{mode}</b>  {state}  {VRStatusDisplay.FormatTime(game.ElapsedSeconds)}\n{cp}  高さ {game.MaxHeight:0.0} m\n{items}";
+            string floor = "";
+            var rising = RisingFloor.Instance;
+            if (rising != null && rising.IsActive && game.State == GameState.Playing)
+            {
+                float d = rising.DistanceBelowLocalPC;
+                string color = d < 5f ? "#ff5050" : d < 10f ? "#ffb040" : "#ffe680";
+                floor = $"\n<color={color}>床がせり上がっている: 足元まで {Mathf.Max(0f, d):0.0} m</color>";
+            }
+            return $"<b>{mode}</b>  {state}  {VRStatusDisplay.FormatTime(game.ElapsedSeconds)}\n{cp}  高さ {game.MaxHeight:0.0} m\n{items}{floor}";
         }
 
         static void Shadowed(Rect r, string text, GUIStyle style)

@@ -35,6 +35,20 @@ namespace Babel.Gameplay
         [Tooltip("次のチェックポイントまでの水平距離 (m)")]
         public float endlessHorizontal = 12f;
 
+        [Header("Rising Floor (time limit)")]
+        [Tooltip("下からせり上がる平面を使うか")]
+        public bool risingFloorEnabled = true;
+        [Tooltip("PC の最高到達高さ（スポーン基準, m）がこれを超えたら上昇を始める")]
+        public float risingStartHeight = 15f;
+        [Tooltip("上昇速度 (m/s)")]
+        public float risingSpeed = 0.1f;
+        [Tooltip("PC の最高到達高さからこれ以上は離れない（追い上げる）距離 (m)")]
+        public float risingMaxLag = 15f;
+        [Tooltip("上昇開始時の平面の位置（最高到達高さからの下方距離, m）")]
+        public float risingStartDepth = 15f;
+        [Tooltip("ストーリーのリトライ時、復帰位置からこれだけ下まで平面を戻す (m)")]
+        public float risingRetryMargin = 6f;
+
         [Header("Placement")]
         public float gridSize = 0.5f;
 

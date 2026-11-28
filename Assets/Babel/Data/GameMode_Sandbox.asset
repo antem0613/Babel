@@ -21,5 +21,11 @@ MonoBehaviour:
   gameOverDelay: 3
   endlessRise: 15
   endlessHorizontal: 12
+  risingFloorEnabled: 0
+  risingStartHeight: 15
+  risingSpeed: 0.1
+  risingMaxLag: 15
+  risingStartDepth: 15
+  risingRetryMargin: 6
   gridSize: 0.5
   fallRespawnDistance: 30
