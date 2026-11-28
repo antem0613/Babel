@@ -63,6 +63,7 @@ namespace Babel.EditorTools
             PatchPCNetworkPlayer(emoteSet);
             PatchLobbyPrefabs();
             BuildPCRig();
+            SharedPrefabs.EnsureAll();
             AssetDatabase.SaveAssets();
         }
 
@@ -526,8 +527,10 @@ namespace Babel.EditorTools
         // PC rig
         // ------------------------------------------------------------------
 
+        /// <summary>PC のリグ。既にあれば作らない（プレハブで調整した値を残すため）。</summary>
         static void BuildPCRig()
         {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(PCRigPath) != null) return;
             EnsureFolder(PrefabsDir);
             var root = new GameObject("PC Game Rig");
             try

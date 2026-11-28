@@ -1,0 +1,193 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4541621356080403144
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5928999735875114404}
+  - component: {fileID: 4403479200952684089}
+  - component: {fileID: 4508055654872966011}
+  - component: {fileID: 2292264291519294780}
+  - component: {fileID: 3151331035223136214}
+  - component: {fileID: 3286592515389547256}
+  - component: {fileID: 4375592284313654425}
+  - component: {fileID: 2572686715590931907}
+  m_Layer: 0
+  m_Name: Game Systems
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5928999735875114404
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4541621356080403144}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4403479200952684089
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4541621356080403144}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 562671696
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  DeferredDespawnTick: 0
+  Ownership: 8
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &4508055654872966011
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4541621356080403144}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 32e12e4e3bdd1c344bc8589d6ff8972e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.GameManager
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_Catalog: {fileID: 11400000, guid: bc830653c6c70e8468782620f523727b, type: 2}
+  m_Rules:
+    mode: 0
+    inventoryCapacity: 5
+    initialFill: 5
+    refillPerCheckpoint: 3
+    unlocks:
+    - minHeight: 0
+      maxDifficulty: 1
+    - minHeight: 15
+      maxDifficulty: 2
+    - minHeight: 30
+      maxDifficulty: 3
+    - minHeight: 50
+      maxDifficulty: 4
+    - minHeight: 75
+      maxDifficulty: 5
+    latestDifficultyWeightMultiplier: 2
+    destroyerChancePerRefill: 0.15
+    checkpointsToClear: 4
+    stuckTimeout: 30
+    gameOverDelay: 3
+    endlessRise: 15
+    endlessHorizontal: 12
+    risingFloorEnabled: 1
+    risingStartHeight: 15
+    risingSpeed: 0.1
+    risingMaxLag: 15
+    risingStartDepth: 15
+    risingRetryMargin: 6
+    gridSize: 0.5
+    placementTouchMargin: 0.05
+    playerRadius: 0.45
+    playerHeight: 1.9
+    fallRespawnDistance: 30
+  m_Track: {fileID: 0}
+  m_Visuals:
+    transparent: {fileID: 2100000, guid: fd7caaa634906ee4db9c3acfbc7b5a27, type: 2}
+    opaque: {fileID: 2100000, guid: 46fc38e53255d6e4499be1234fe78bd8, type: 2}
+    font: {fileID: 11400000, guid: ea2e161aed484864886ae060b3828dab, type: 2}
+    ghostValid: {r: 1, g: 1, b: 1, a: 0.45}
+    ghostInvalid: {r: 1, g: 0.2, b: 0.2, a: 0.45}
+    destroyTarget: {r: 1, g: 0.15, b: 0.1, a: 0.35}
+    capsuleEmpty: {r: 1, g: 1, b: 1, a: 0.08}
+    capsuleAlpha: 0.25
+  m_RequireBothRoles: 1
+  m_StartDelay: 1.5
+  m_PartnerLeftReturnDelay: 3
+--- !u!114 &2292264291519294780
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4541621356080403144}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8876a828b4688dc41b30855af0ac26fd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRInventory
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &3151331035223136214
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4541621356080403144}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 87fbaacbe413ce248993097357de155f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PlacedPieceRegistry
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &3286592515389547256
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4541621356080403144}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e18ab8a68fe3c344939e888c5029b48, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PuzzleStateStore
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &4375592284313654425
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4541621356080403144}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e79aa9ec11bf5444dbe1800329aeb18f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.ColorSignalHub
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &2572686715590931907
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4541621356080403144}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0dee2ad818f18d54b868b0d60b716183, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.RisingFloor
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_VisualSize: 300
+  m_Color: {r: 1, g: 0.35, b: 0.1, a: 0.55}

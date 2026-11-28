@@ -111,6 +111,19 @@ namespace Babel.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>リフレクションで値を入れる（SerializedObject で扱いにくい [Serializable] クラスのフィールド用）。</summary>
+        public static void SetFieldValue(Object target, string field, object value)
+        {
+            var f = target.GetType().GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            if (f == null)
+            {
+                Debug.LogError($"[Builder] field '{field}' not found on {target.GetType().Name}");
+                return;
+            }
+            f.SetValue(target, value);
+            EditorUtility.SetDirty(target);
+        }
+
         public static void SetPrivate(Object target, string field, bool value)
         {
             var so = new SerializedObject(target);

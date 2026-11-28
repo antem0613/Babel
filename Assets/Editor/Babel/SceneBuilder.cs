@@ -83,7 +83,7 @@ namespace Babel.EditorTools
         [MenuItem("Babel/Setup/Recreate GameScene (overwrite)", priority = 121)]
         public static void RecreateGameScene() => PopulateGameSceneInternal(overwrite: true);
 
-        static readonly string[] k_GeneratedRoots = { "Course", "Ground", "Game Systems", "Local Rig Spawner", "PC Rig", "VR Rig" };
+        static readonly string[] k_GeneratedRoots = { "Course", "Ground", "Game Systems", "Player Rigs", "Local Rig Spawner", "PC Rig", "VR Rig" };
 
         static void PopulateGameSceneInternal(bool overwrite)
         {
@@ -105,8 +105,8 @@ namespace Babel.EditorTools
             if (Object.FindFirstObjectByType<Light>() == null) AddLight();
             AddGround();
             var track = BuildStoryCourse(out _);
-            AddSystems(GameRules.Story(), track, requireBothRoles: true);
-            AddRigs(track);
+            AddSystems(GameRules.Story(), requireBothRoles: true);
+            AddRigs();
             FinishScene(scene, GameScenePath);
         }
 
@@ -143,8 +143,8 @@ namespace Babel.EditorTools
 
             Label(course, "T01 PC 移動 / 1〜4: エモート（三人称で確認）", new Vector3(0, 4.5f, 10), 1.4f);
 
-            AddSystems(GameRules.Sandbox(), track, requireBothRoles: false);
-            AddRigs(track);
+            AddSystems(GameRules.Sandbox(), requireBothRoles: false);
+            AddRigs();
             AddTestHarness(PlayerRole.PC, requireBothRoles: false, "pc-jump", "pc-ledge-jump", "pc-fall-respawn", "emote");
             FinishScene(scene, T01);
         }
@@ -173,8 +173,8 @@ namespace Babel.EditorTools
 
             Label(course, "T02 VR 配置: カプセルを握る→トリガーで確定 / スティック左右で回転\nF9 破壊アイテム / F3 補充", new Vector3(0, 9, 22), 1.2f);
 
-            AddSystems(GameRules.Sandbox(), track, requireBothRoles: false);
-            AddRigs(track);
+            AddSystems(GameRules.Sandbox(), requireBothRoles: false);
+            AddRigs();
             AddTestHarness(PlayerRole.VR, requireBothRoles: false, "vr-place", "vr-destroy", "vr-placer-ui");
             FinishScene(scene, T02);
         }
@@ -199,8 +199,8 @@ namespace Babel.EditorTools
             }
             Label(course, "T03 パズル: E ボタン / Z 赤 X 青 C 黄 V 緑（押している間）", new Vector3(0, 6f, 8), 1.2f);
 
-            AddSystems(GameRules.Sandbox(), track, requireBothRoles: false);
-            AddRigs(track);
+            AddSystems(GameRules.Sandbox(), requireBothRoles: false);
+            AddRigs();
             AddTestHarness(PlayerRole.PC, requireBothRoles: false, "puzzle-button-door", "puzzle-red-bridge", "puzzle-combo-door");
             FinishScene(scene, T03);
         }
@@ -213,8 +213,8 @@ namespace Babel.EditorTools
             AddGround();
             var track = BuildStoryCourse(out var course);
             Label(course, $"{title}\nF2 目の前に配置 / F5 次のチェックポイント", new Vector3(0, 5, -8), 1.2f);
-            AddSystems(rules, track, requireBothRoles: false);
-            AddRigs(track);
+            AddSystems(rules, requireBothRoles: false);
+            AddRigs();
             if (test) AddTestHarness(PlayerRole.PC, requireBothRoles: false, scenarios);
             FinishScene(scene, path);
         }
@@ -407,100 +407,40 @@ namespace Babel.EditorTools
             go.transform.rotation = Quaternion.LookRotation(Vector3.forward);
         }
 
-        static void AddSystems(GameRules rules, CourseTrack track, bool requireBothRoles)
+        /// <summary>
+        /// ゲームシステム（プレハブ）を置く。調整値はプレハブで持ち、シーンにはルールと「両ロール必須」だけを上書きとして残す。
+        /// コースは GameManager が実行時に探す。
+        /// </summary>
+        static void AddSystems(GameRules rules, bool requireBothRoles)
         {
-            var go = new GameObject("Game Systems");
-            var no = go.AddComponent<NetworkObject>();
-            // DA ではセッションオーナーが常に持つ（オーナー交代で引き継ぐ）
-            var so = new SerializedObject(no);
-            var ownership = so.FindProperty("Ownership");
-            if (ownership != null)
-            {
-                ownership.intValue = (int)NetworkObject.OwnershipStatus.SessionOwner;
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
-
-            var gm = go.AddComponent<GameManager>();
-            SetPrivate(gm, "m_Catalog", AssetDatabase.LoadAssetAtPath<ItemCatalog>(ContentBuilder.CatalogPath));
-            SetPrivate(gm, "m_Track", track);
+            var go = SharedPrefabs.Place(SharedPrefabs.GameSystemsPath);
+            var gm = go.GetComponent<GameManager>();
+            SharedPrefabs.Override(gm, () => SetFieldValue(gm, "m_Rules", rules));
             SetPrivate(gm, "m_RequireBothRoles", requireBothRoles);
-            // ルールと見た目はシーンに直接持たせる（インスペクターで調整）
-            SetField(gm, "m_Rules", rules);
-            SetField(gm, "m_Visuals", ContentBuilder.CreateVisualSettings());
-            go.AddComponent<VRInventory>();
-            go.AddComponent<PlacedPieceRegistry>();
-            go.AddComponent<PuzzleStateStore>();
-            go.AddComponent<ColorSignalHub>();
-            go.AddComponent<RisingFloor>();
-        }
-
-        static void SetField(Object target, string field, object value)
-        {
-            var f = target.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-            f.SetValue(target, value);
-            EditorUtility.SetDirty(target);
         }
 
         /// <summary>
-        /// PC リグと VR リグをシーンに置く（どちらも非アクティブ）。再生時に LocalRigSpawner がロールに合う方を有効にする。
-        /// 操作の数値は各リグのコンポーネントをインスペクターで調整する。
+        /// PC リグと VR リグ（とスポナー）のプレハブを置く。再生時に LocalRigSpawner がロールに合う方を有効にし、
+        /// コースのスポーン位置へ動かす。操作の数値はプレハブ（PC Game Rig / VR Game Rig）で調整する。
         /// </summary>
-        static void AddRigs(CourseTrack track)
+        static void AddRigs()
         {
-            var spawnPose = track.SpawnPose;
-            var pc = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ContentBuilder.PCRigPath));
-            pc.name = "PC Rig";
-            pc.transform.SetPositionAndRotation(spawnPose.position, spawnPose.rotation);
-            pc.SetActive(false);
-
-            var vr = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ContentBuilder.VRRigPath));
-            vr.name = "VR Rig";
-            if (track.stations.Count > 0) vr.transform.SetPositionAndRotation(track.stations[0].StandPose.position, track.stations[0].StandPose.rotation);
-            // VR のゲーム用コンポーネントは XR Origin に付ける（シーン上の上書きとして持つ）
-            var origin = vr.GetComponentInChildren<Unity.XR.CoreUtils.XROrigin>(true);
-            var target = origin != null ? origin.gameObject : vr;
-            target.AddComponent<VRPathPlacer>();
-            target.AddComponent<VRInventoryView>();
-            target.AddComponent<VRColorButtons>();
-            target.AddComponent<VRStationFollower>();
-            target.AddComponent<VRStatusDisplay>();
-            vr.SetActive(false);
-
-            var go = new GameObject("Local Rig Spawner");
-            var spawner = go.AddComponent<LocalRigSpawner>();
-            SetPrivate(spawner, "m_PCRig", pc);
-            SetPrivate(spawner, "m_VRRig", vr);
-            SetPrivate(spawner, "m_XRSimulatorPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(ContentBuilder.XRSimulatorPath));
-            SetPrivate(spawner, "m_Track", track);
+            SharedPrefabs.Place(SharedPrefabs.PlayerRigsPath);
         }
 
+        /// <summary>テスト用の接続とシナリオ（プレハブ）を置く。ロールとシナリオだけをシーンの上書きにする。</summary>
         static void AddTestHarness(PlayerRole defaultRole, bool requireBothRoles, params string[] scenarios)
         {
-            // テスト専用の NetworkManager（クライアント・サーバー型、127.0.0.1）
-            var nmGo = new GameObject("Test NetworkManager");
-            var nm = nmGo.AddComponent<NetworkManager>();
-            var utp = nmGo.AddComponent<UnityTransport>();
-            utp.SetConnectionData("127.0.0.1", 7777, "0.0.0.0");
-            nm.NetworkConfig = new NetworkConfig
+            SharedPrefabs.Place(SharedPrefabs.TestNetworkManagerPath);
+            var boot = SharedPrefabs.Place(SharedPrefabs.TestSessionPath);
+            var bootstrap = boot.GetComponent<TestSessionBootstrap>();
+            SharedPrefabs.Override(bootstrap, () =>
             {
-                NetworkTransport = utp,
-                EnableSceneManagement = true,
-                ConnectionApproval = true,
-                TickRate = 30,
-                ForceSamePrefabs = true,
-            };
-            var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(ContentBuilder.PlayerPrefabsListPath);
-            if (list != null) nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(list);
-
-            var boot = new GameObject("Test Session");
-            var bootstrap = boot.AddComponent<TestSessionBootstrap>();
-            bootstrap.defaultRole = defaultRole;
-            bootstrap.requireBothRoles = requireBothRoles;
-            bootstrap.pcNetworkPlayerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ContentBuilder.PCNetworkPlayerPath);
-            bootstrap.vrNetworkPlayerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ContentBuilder.VRNetworkPlayerPath);
-            boot.AddComponent<DebugCheats>();
-            var runner = boot.AddComponent<ScenarioRunner>();
-            runner.sceneScenarios = scenarios;
+                bootstrap.defaultRole = defaultRole;
+                bootstrap.requireBothRoles = requireBothRoles;
+            });
+            var runner = boot.GetComponent<ScenarioRunner>();
+            SharedPrefabs.Override(runner, () => runner.sceneScenarios = scenarios);
         }
 
         static void FinishScene(Scene scene, string path)
