@@ -49,7 +49,17 @@ public class GameStartButton : MonoBehaviour
     {
         m_Selectable = GetComponent<UnityEngine.UI.Selectable>();
         m_ButtonLabel = GetComponentInChildren<TMP_Text>(true);
-        if (m_ButtonLabel != null) m_OriginalLabel = m_ButtonLabel.text;
+        if (m_ButtonLabel != null)
+        {
+            m_OriginalLabel = m_ButtonLabel.text;
+            // 待ち理由は元の「開始」より長いので、ボタンからはみ出さないよう縮めて収める
+            if (m_StatusLabel == null && !m_ButtonLabel.enableAutoSizing)
+            {
+                m_ButtonLabel.fontSizeMax = m_ButtonLabel.fontSize;
+                m_ButtonLabel.fontSizeMin = Mathf.Min(10f, m_ButtonLabel.fontSize);
+                m_ButtonLabel.enableAutoSizing = true;
+            }
+        }
     }
 
     void OnEnable()
