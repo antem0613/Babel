@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// 待機画面の開始ボタン。PC 1 人と VR 1 人がそろい、自分がセッションオーナー（LAN ではホスト）のときだけ押せる。
-/// 押せないときは理由をラベルに出す。
+/// 押せないときは理由をラベルに出す。開始できるかの判定と開始の処理は <see cref="LobbyController"/> が持つ。
 /// </summary>
 public class GameStartButton : MonoBehaviour
 {
@@ -23,27 +23,6 @@ public class GameStartButton : MonoBehaviour
     TMP_Text m_ButtonLabel;
     string m_OriginalLabel;
     float m_NextPoll;
-
-    /// <summary>今の開始可否と理由（テストや他の UI からも使う）。</summary>
-    public static (bool ready, string reason) Evaluate()
-    {
-        var nm = NetworkManager.Singleton;
-        if (nm == null || !nm.IsListening) return (false, "未接続");
-
-        int pc = 0, vr = 0;
-        foreach (var p in FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None))
-        {
-            if (!p.IsSpawned) continue;
-            if (p.playerRole == PlayerRole.VR) vr++; else pc++;
-        }
-
-        if (pc > 1) return (false, "PC のプレイヤーが 2 人います");
-        if (vr > 1) return (false, "VR のプレイヤーが 2 人います");
-        if (pc == 0) return (false, "PC プレイヤーを待っています");
-        if (vr == 0) return (false, "VR プレイヤーを待っています");
-        if (!NetworkGameManager.HasGameAuthority) return (false, "部屋を作った人が開始します");
-        return (true, "");
-    }
 
     void Awake()
     {
@@ -77,7 +56,7 @@ public class GameStartButton : MonoBehaviour
 
     void Refresh()
     {
-        var (ready, reason) = Evaluate();
+        var (ready, reason) = LobbyController.EvaluateStart();
         SetButtonActive(ready);
 
         if (m_StatusLabel != null)
@@ -104,17 +83,6 @@ public class GameStartButton : MonoBehaviour
 
     public void StartGame()
     {
-        var (ready, reason) = Evaluate();
-        if (!ready)
-        {
-            UtilTools.Log($"GameStartButton: cannot start ({reason}).", 1);
-            return;
-        }
-        if (string.IsNullOrEmpty(GemeScene))
-        {
-            UtilTools.LogError("GameStartButton: game scene name is not set.");
-            return;
-        }
-        NetworkManager.Singleton.SceneManager.LoadScene(GemeScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
+        LobbyController.Instance.StartGame(GemeScene);
     }
 }

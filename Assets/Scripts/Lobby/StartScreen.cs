@@ -1,8 +1,4 @@
-using System.Linq;
-using System.Net;
 using TMPro;
-using Unity.Netcode;
-using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -83,9 +79,7 @@ public class StartScreen : MonoBehaviour
     {
         var name = string.IsNullOrWhiteSpace(m_NameField.text) ? "Player" : m_NameField.text.Trim();
         PlayerPrefs.SetString(k_NameKey, name);
-        if (LocalPlayerData.Instance != null) LocalPlayerData.Instance.SetPlayerName(name);
-        NetworkGameManager.LocalPlayerName.Value = name;
-        foreach (var list in ActiveLobbyLists()) list.SetRoomName($"{name}'s Room");
+        LobbyController.Instance.SetPlayerName(name);
     }
 
     void ConfirmOnline()
@@ -98,10 +92,8 @@ public class StartScreen : MonoBehaviour
     {
         ApplyName();
         if (!SwitchToLan()) return;
-        var list = ActiveLobbyLists().FirstOrDefault();
         Close();
-        if (list != null) list.HostLocalRoom();
-        else NetworkGameManager.Instance.HostLocalConnection();
+        LobbyController.Instance.HostLan();
     }
 
     void JoinLan()
@@ -110,38 +102,22 @@ public class StartScreen : MonoBehaviour
         if (!SwitchToLan()) return;
 
         var address = string.IsNullOrWhiteSpace(m_AddressField.text) ? m_DefaultAddress : m_AddressField.text.Trim();
-        if (!IPAddress.TryParse(address, out _))
+        var error = LobbyController.Instance.SetLanAddress(address, out var resolved);
+        if (error != null)
         {
-            try
-            {
-                var entry = Dns.GetHostEntry(address);
-                address = entry.AddressList.First(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).ToString();
-            }
-            catch (System.Exception)
-            {
-                SetStatus($"アドレス「{address}」が見つかりません");
-                return;
-            }
+            SetStatus(error);
+            return;
         }
-        PlayerPrefs.SetString(k_IpKey, address);
-        var transport = NetworkManager.Singleton.NetworkConfig.NetworkTransport as UnityTransport;
-        if (transport != null) transport.SetConnectionData(address, transport.ConnectionData.Port);
-
-        var list = ActiveLobbyLists().FirstOrDefault();
+        PlayerPrefs.SetString(k_IpKey, resolved);
         Close();
-        if (list != null) list.JoinLocalRoom();
-        else NetworkGameManager.Instance.JoinLocalConnection();
+        LobbyController.Instance.JoinLan();
     }
 
     bool SwitchToLan()
     {
-        var session = NetworkGameManager.Instance != null ? NetworkGameManager.Instance.sessionManager : null;
-        if (session == null || !session.UseLocalOnly())
-        {
-            SetStatus("LAN に切り替えられませんでした（接続中は切り替えられません）");
-            return false;
-        }
-        return true;
+        if (LobbyController.Instance.UseLan()) return true;
+        SetStatus("LAN に切り替えられませんでした（接続中は切り替えられません）");
+        return false;
     }
 
     void Close()
@@ -151,9 +127,6 @@ public class StartScreen : MonoBehaviour
         PlayerPrefs.Save();
         if (m_Canvas != null) m_Canvas.gameObject.SetActive(false);
     }
-
-    static LobbyList[] ActiveLobbyLists() =>
-        FindObjectsByType<LobbyList>(FindObjectsSortMode.None).Where(l => l.isActiveAndEnabled).ToArray();
 
     // ------------------------------------------------------------------
     // ロール

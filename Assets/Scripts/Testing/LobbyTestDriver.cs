@@ -116,14 +116,8 @@ namespace Babel.Testing
         IEnumerator Host()
         {
             var roomName = k_RoomPrefix + UnityEngine.Random.Range(1000, 9999);
-            var list = ActiveLobbyList();
-            if (list != null)
-            {
-                // 画面の「部屋を作る」と同じ経路
-                list.SetRoomName(roomName);
-                list.CreateLobby();
-            }
-            else NetworkGameManager.Instance.CreateNewLobby(roomName);
+            // 画面の「部屋を作る」と同じ経路
+            LobbyController.Instance.CreateRoom(roomName, "");
             yield return WaitUntil(() => NetworkGameManager.Connected.Value, 60f);
             Check(NetworkGameManager.Connected.Value, $"部屋を作って接続できた（{roomName}）");
             if (!NetworkGameManager.Connected.Value) yield break;
@@ -134,8 +128,8 @@ namespace Babel.Testing
         /// <summary>LAN（直接接続）でホストになる。起動画面の「ホストになる」と同じ処理。</summary>
         IEnumerator LanHost()
         {
-            Check(NetworkGameManager.Instance.sessionManager.UseLocalOnly(), "LAN に切り替えられた");
-            Check(NetworkGameManager.Instance.HostLocalConnection(), "LAN のホストを開始できた");
+            Check(LobbyController.Instance.UseLan(), "LAN に切り替えられた");
+            Check(LobbyController.Instance.HostLan(), "LAN のホストを開始できた");
             yield return WaitUntil(() => NetworkGameManager.Connected.Value, 30f);
             Check(NetworkGameManager.Connected.Value, "ホストとして接続できた");
             if (!NetworkGameManager.Connected.Value) yield break;
@@ -145,7 +139,7 @@ namespace Babel.Testing
         /// <summary>LAN（直接接続）で参加する。起動画面の「このアドレスに参加」と同じ処理。</summary>
         IEnumerator LanJoin(string address)
         {
-            Check(NetworkGameManager.Instance.sessionManager.UseLocalOnly(), "LAN に切り替えられた");
+            Check(LobbyController.Instance.UseLan(), "LAN に切り替えられた");
             var transport = NetworkManager.Singleton.NetworkConfig.NetworkTransport as Unity.Netcode.Transports.UTP.UnityTransport;
             float t = 0;
             while (!NetworkGameManager.Connected.Value && t < 90f)
@@ -169,18 +163,16 @@ namespace Babel.Testing
         IEnumerator HostAfterConnected()
         {
 
-            var (ready, reason) = GameStartButton.Evaluate();
+            var (ready, reason) = LobbyController.EvaluateStart();
             Check(!ready, $"1 人のうちは開始できない（{reason}）");
 
-            yield return WaitUntil(() => GameStartButton.Evaluate().ready, 180f);
-            (ready, reason) = GameStartButton.Evaluate();
+            yield return WaitUntil(() => LobbyController.EvaluateStart().ready, 180f);
+            (ready, reason) = LobbyController.EvaluateStart();
             Check(ready, $"相手が入ったら開始できる（{(ready ? "OK" : reason)}）");
             if (!ready) yield break;
 
             // 開始ボタンと同じ処理
-            var button = FindObjectsByType<GameStartButton>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault();
-            if (button != null) button.StartGame();
-            else NetworkManager.Singleton.SceneManager.LoadScene("GameScene", LoadSceneMode.Single);
+            LobbyController.Instance.StartGame("GameScene");
 
             yield return WaitUntil(() => InScene("GameScene") && Babel.Gameplay.GameManager.Instance != null && Babel.Gameplay.GameManager.Instance.IsSpawned, 30f);
             Check(InScene("GameScene"), "GameScene に移った");
@@ -212,9 +204,7 @@ namespace Babel.Testing
             Check(target != null, $"一覧にテスト用の部屋が出る{(target != null ? $"（{target.Name}）" : "")}");
             if (target == null) yield break;
 
-            var lobbyList = ActiveLobbyList();
-            if (lobbyList != null) lobbyList.JoinLobby(target); // 一覧の「参加」と同じ経路
-            else NetworkGameManager.Instance.JoinLobbySpecific(target);
+            LobbyController.Instance.JoinSession(target); // 一覧の「参加」と同じ経路
             yield return WaitUntil(() => NetworkGameManager.Connected.Value, 60f);
             Check(NetworkGameManager.Connected.Value, "部屋に参加できた");
             if (!NetworkGameManager.Connected.Value) yield break;
@@ -248,6 +238,7 @@ namespace Babel.Testing
             yield return new WaitForSecondsRealtime(1.5f);
             Check(NetworkGameManager.Connected.Value, "部屋に入ったまま戻った（切断されていない）");
             Check(FindObjectsByType<NetworkManager>(FindObjectsSortMode.None).Length == 1, "Network Manager は 1 つだけ（複製は捨てられた）");
+            Check(LobbyController.Instance.Phase == LobbyPhase.Connected, $"ロビーの状態が待機（{LobbyController.Instance.Phase}）");
             if (ActiveLobbyList() == null)
             {
                 // シーンでこのロールのロビー UI が無効にされている（作業中の UI など）ので、画面の確認は省く
@@ -260,18 +251,19 @@ namespace Babel.Testing
                 int slots = FindObjectsByType<PlayerSlot>(FindObjectsSortMode.None).Count(s => s.isActiveAndEnabled);
                 Check(slots >= 2, $"参加者一覧に 2 人いる（{slots}）");
             }
-            Check(GameStartButton.Evaluate().ready || !NetworkGameManager.HasGameAuthority, "もう一度開始できる状態");
+            Check(LobbyController.EvaluateStart().ready || !NetworkGameManager.HasGameAuthority, "もう一度開始できる状態");
         }
 
         IEnumerator JoinByCodeExpectRejected(string code)
         {
-            string failure = null;
-            Action<string> onFail = r => failure = r;
-            NetworkGameManager.Instance.OnConnectionFailedAction += onFail;
-            NetworkGameManager.Instance.JoinLobbyByCode(code, null);
-            yield return WaitUntil(() => failure != null || NetworkGameManager.Connected.Value, 60f);
-            NetworkGameManager.Instance.OnConnectionFailedAction -= onFail;
-            Check(failure != null && !NetworkGameManager.Connected.Value, $"同じロールの部屋にはコードでも入れない（{failure ?? "接続してしまった"}）");
+            // 画面の「コードで参加」と同じ経路
+            var lobby = LobbyController.Instance;
+            lobby.JoinByCode(code, null);
+            yield return WaitUntil(() => lobby.Phase == LobbyPhase.Failed || NetworkGameManager.Connected.Value, 60f);
+            Check(lobby.Phase == LobbyPhase.Failed && !NetworkGameManager.Connected.Value,
+                $"同じロールの部屋にはコードでも入れない（{(lobby.Phase == LobbyPhase.Failed ? lobby.FailureText : "失敗にならなかった")}）");
+            lobby.DismissFailure();
+            Check(lobby.Phase == LobbyPhase.Browsing, "失敗を閉じると一覧に戻る");
         }
     }
 }
