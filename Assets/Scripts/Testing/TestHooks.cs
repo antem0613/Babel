@@ -182,6 +182,24 @@ namespace Babel.Testing
             return $"aimed at '{text}' offset={offset} phase={lobby.Phase} errorBefore={Vector3.Angle(origin.forward, point - origin.position):0.0}deg origin={origin.name}@{Fmt(origin.position)} controller={controller.name}@{Fmt(controller.position)} [{drivers}]";
         }
 
+        /// <summary>poses — 各 TrackedPoseDriver の位置・回転の入力（アクションとバインド）と、いま値を出しているデバイス。</summary>
+        public static string Poses(string[] args)
+        {
+            var sb = new StringBuilder();
+            foreach (var tpd in Object.FindObjectsByType<UnityEngine.InputSystem.XR.TrackedPoseDriver>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                var rot = tpd.rotationInput.action;
+                sb.AppendLine($"{tpd.transform.parent?.name}/{tpd.name} active={tpd.isActiveAndEnabled} type={tpd.trackingType} rot={tpd.transform.localRotation.eulerAngles}");
+                if (rot == null) continue;
+                sb.AppendLine($"  rotation action '{rot.actionMap?.name}/{rot.name}' active control={(rot.activeControl != null ? rot.activeControl.path : "-")}");
+                foreach (var b in rot.bindings) sb.AppendLine($"    binding {b.effectivePath}");
+            }
+            foreach (var d in UnityEngine.InputSystem.InputSystem.devices)
+                if (d is UnityEngine.InputSystem.TrackedDevice)
+                    sb.AppendLine($"device {d.layout} '{d.name}' usages=[{string.Join(",", d.usages)}]");
+            return sb.ToString();
+        }
+
         /// <summary>uiclick &lt;ボタンの文字&gt; — 表示中のボタンを文字で探して押す（画面の移動用）。</summary>
         public static string UIClick(string[] args)
         {

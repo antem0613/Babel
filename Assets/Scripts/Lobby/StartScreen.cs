@@ -24,6 +24,8 @@ public class StartScreen : MonoBehaviour
     [SerializeField] float m_VRDistance = 1.4f;
     [SerializeField] float m_VRHeightOffset = -0.15f;
     [SerializeField] float m_VRScale = 0.0016f;
+    [Tooltip("VR で起動画面がこの角度（度）より視線から外れたら、目の前に置き直す")]
+    [SerializeField] float m_VRRecenterAngle = 50f;
 
     [Header("Colors")]
     [SerializeField] Color m_Background = new Color(0.08f, 0.09f, 0.12f, 0.94f);
@@ -157,6 +159,21 @@ public class StartScreen : MonoBehaviour
     }
 
     void OnRoleChanged(PlayerRole role) => PlaceCanvas();
+
+    void Update()
+    {
+        // VR では、起動画面を作った瞬間のヘッドセットの向きに置くので、かぶる前に作られると視界の外に出てしまう。
+        // 視線から大きく外れたり離れたりしたら目の前に置き直す。
+        if (!IsOpen || m_Canvas == null || !RoleResolver.IsVR) return;
+        var cam = m_Canvas.worldCamera;
+        if (cam == null) return;
+        var toCanvas = m_Canvas.transform.position - cam.transform.position;
+        var flatForward = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
+        var flatToCanvas = Vector3.ProjectOnPlane(toCanvas, Vector3.up);
+        bool outOfView = flatForward.sqrMagnitude > 0.01f && Vector3.Angle(flatForward, flatToCanvas) > m_VRRecenterAngle;
+        bool tooFar = toCanvas.magnitude > m_VRDistance * 2f || toCanvas.magnitude < m_VRDistance * 0.4f;
+        if (outOfView || tooFar) PlaceCanvas();
+    }
 
     void SetLan(bool lan)
     {
