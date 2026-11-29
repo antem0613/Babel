@@ -199,6 +199,7 @@ namespace Babel.Testing
                 if (d is not UnityEngine.InputSystem.TrackedDevice) continue;
                 sb.AppendLine($"device {d.layout} '{d.name}' usages=[{string.Join(",", d.usages)}]");
             }
+            sb.AppendLine($"openxr runtime='{UnityEngine.XR.OpenXR.OpenXRRuntime.name}' version={UnityEngine.XR.OpenXR.OpenXRRuntime.version} api={UnityEngine.XR.OpenXR.OpenXRRuntime.apiVersion} plugin={UnityEngine.XR.OpenXR.OpenXRRuntime.pluginVersion}");
             foreach (var cvo in Object.FindObjectsByType<ControllerVisualOrientation>(FindObjectsSortMode.None))
             {
                 var visual = cvo.transform.Find(cvo.name + " Visual");
