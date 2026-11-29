@@ -195,8 +195,26 @@ namespace Babel.Testing
                 foreach (var b in rot.bindings) sb.AppendLine($"    binding {b.effectivePath}");
             }
             foreach (var d in UnityEngine.InputSystem.InputSystem.devices)
-                if (d is UnityEngine.InputSystem.TrackedDevice)
-                    sb.AppendLine($"device {d.layout} '{d.name}' usages=[{string.Join(",", d.usages)}]");
+            {
+                if (d is not UnityEngine.InputSystem.TrackedDevice) continue;
+                sb.AppendLine($"device {d.layout} '{d.name}' usages=[{string.Join(",", d.usages)}]");
+            }
+            foreach (var cvo in Object.FindObjectsByType<ControllerVisualOrientation>(FindObjectsSortMode.None))
+            {
+                var visual = cvo.transform.Find(cvo.name + " Visual");
+                sb.AppendLine($"visual {cvo.name}: rolled={cvo.Rolled} visualLocalRot={(visual != null ? visual.localEulerAngles.ToString() : "-")}");
+            }
+            // XR の入力（Input System を介さない）での握り（device）と先端（pointer）の向き。頭の向きと比べる
+            var cam = Camera.main != null ? Camera.main.transform : null;
+            foreach (var node in new[] { UnityEngine.XR.XRNode.Head, UnityEngine.XR.XRNode.LeftHand, UnityEngine.XR.XRNode.RightHand })
+            {
+                var dev = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(node);
+                if (!dev.isValid) { sb.AppendLine($"xr {node}: invalid"); continue; }
+                sb.Append($"xr {node} '{dev.name}'");
+                if (dev.TryGetFeatureValue(UnityEngine.XR.CommonUsages.deviceRotation, out var grip)) sb.Append($" device={grip.eulerAngles}");
+                if (dev.TryGetFeatureValue(new UnityEngine.XR.InputFeatureUsage<Quaternion>("PointerRotation"), out var aim)) sb.Append($" pointer={aim.eulerAngles}");
+                sb.AppendLine();
+            }
             return sb.ToString();
         }
 
