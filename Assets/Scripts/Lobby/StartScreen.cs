@@ -60,9 +60,12 @@ public class StartScreen : MonoBehaviour
 
         m_Role = (RoleChoice)PlayerPrefs.GetInt(k_RoleKey, 0);
         Build();
-        ApplyRole(m_Role, initial: true);
-        SetLan(NetworkGameManager.CurrentSessionType == SessionType.LocalOnly);
+        // 保存されたロールを当てるとロールが変わることがある（自動判定は VR、保存は PC など）ので、
+        // 先に購読し、当てたあとにも置き直す（Build 時の置き方のままだと PC で見えない / VR で見えない）
         RoleResolver.RoleChanged += OnRoleChanged;
+        ApplyRole(m_Role, initial: true);
+        PlaceCanvas();
+        SetLan(NetworkGameManager.CurrentSessionType == SessionType.LocalOnly);
         IsOpen = true;
     }
 
