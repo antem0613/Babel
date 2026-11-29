@@ -83,6 +83,15 @@ namespace Babel.Testing
             var systems = Object.FindObjectsByType<UnityEngine.EventSystems.EventSystem>(FindObjectsSortMode.None);
             var es = UnityEngine.EventSystems.EventSystem.current;
             sb.AppendLine($"role={RoleResolver.Current} eventSystems={systems.Length} current={(es != null ? es.name : "-")} module={(es != null && es.currentInputModule != null ? es.currentInputModule.GetType().Name : "-")}");
+            foreach (var canvas in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            {
+                if (!canvas.isRootCanvas) continue;
+                var raycasters = string.Join(",", System.Linq.Enumerable.Select(canvas.GetComponents<UnityEngine.EventSystems.BaseRaycaster>(), r => r.GetType().Name + (r.enabled ? "" : "(off)")));
+                var groups = string.Join(",", System.Linq.Enumerable.Select(
+                    System.Linq.Enumerable.Where(canvas.GetComponentsInChildren<CanvasGroup>(), g => !g.blocksRaycasts || !g.interactable),
+                    g => $"{g.name}(blocks={g.blocksRaycasts},interactable={g.interactable})"));
+                sb.AppendLine($"canvas {canvas.name} mode={canvas.renderMode} raycasters=[{raycasters}] cam={(canvas.worldCamera != null ? canvas.worldCamera.name : "-")} groups=[{groups}]");
+            }
             var module = es != null ? es.GetComponent<UnityEngine.XR.Interaction.Toolkit.UI.XRUIInputModule>() : null;
             foreach (var mb in Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
@@ -95,6 +104,94 @@ namespace Babel.Testing
                 sb.AppendLine($"  {mb.GetType().Name} {mb.transform.parent?.name}/{mb.name} registered={registered} pointing={target}");
             }
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// uiprobe — 表示中のボタン・入力欄それぞれに、右手のレイの位置から XR のレイを飛ばし、最初に当たる UI を調べる。
+        /// 当たったのがそのボタン（か子）でなければ、前にある何かに遮られている。
+        /// </summary>
+        public static string UIProbe(string[] args)
+        {
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            if (es == null) return "no EventSystem";
+            Vector3 origin = Camera.main != null ? Camera.main.transform.position : Vector3.zero;
+            foreach (var nf in Object.FindObjectsByType<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>(FindObjectsSortMode.None))
+                if (nf.transform.parent.name.Contains("Right")) origin = nf.transform.position;
+            var sb = new StringBuilder($"origin={Fmt(origin)}\n");
+            var results = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+            foreach (var sel in Object.FindObjectsByType<UnityEngine.UI.Selectable>(FindObjectsSortMode.None))
+            {
+                if (!sel.IsActive() || sel.GetComponentInParent<Canvas>().renderMode != RenderMode.WorldSpace) continue;
+                var rt = (RectTransform)sel.transform;
+                var target = rt.TransformPoint(rt.rect.center);
+                var data = new UnityEngine.XR.Interaction.Toolkit.UI.TrackedDeviceEventData(es)
+                {
+                    rayPoints = new System.Collections.Generic.List<Vector3> { origin, target + (target - origin).normalized * 0.5f },
+                    layerMask = ~0,
+                };
+                results.Clear();
+                es.RaycastAll(data, results);
+                var hit = results.Count > 0 ? results[0].gameObject : null;
+                bool ok = hit != null && hit.transform.IsChildOf(sel.transform);
+                var label = sel.GetComponentInChildren<TMPro.TMP_Text>();
+                if (!ok && hit != null) sb.AppendLine($"  blocker full path: {PathOf(hit.transform, 20)} / target: {PathOf(sel.transform, 20)}");
+                sb.Append($"[{Vector3.Distance(origin, target):0.00}m] ");
+                sb.AppendLine($"{(ok ? "OK  " : "BLOCKED")} {sel.GetType().Name} '{(label != null ? label.text : sel.name)}' ({PathOf(sel.transform)}) hit={(hit != null ? PathOf(hit.transform) + (results[0].module != null ? " via " + results[0].module.GetType().Name : "") : "-")} interactable={sel.IsInteractable()}");
+            }
+            return sb.ToString();
+        }
+
+        static string PathOf(Transform t, int depth = 3)
+        {
+            var s = t.name;
+            for (int i = 0; i < depth && t.parent != null; i++) { t = t.parent; s = t.name + "/" + s; }
+            return s;
+        }
+
+        /// <summary>
+        /// uiaim &lt;ボタンの文字&gt; [ずらす角度] — 右手のコントローラーをボタンへ向ける（トラッキングを止めて直接回す）。
+        /// 角度を渡すと、そこから横にずらす（押している間の手ぶれの再現）。
+        /// </summary>
+        public static string UIAim(string[] args)
+        {
+            string text = args.Length > 0 ? args[0] : "";
+            float offset = args.Length > 1 ? F(args[1]) : 0f;
+            UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor nf = null;
+            foreach (var n in Object.FindObjectsByType<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>(FindObjectsSortMode.None))
+                if (n.transform.parent.name.Contains("Right")) nf = n;
+            if (nf == null) return "no right Near-Far interactor";
+            UnityEngine.UI.Selectable target = null;
+            foreach (var s in Object.FindObjectsByType<UnityEngine.UI.Selectable>(FindObjectsSortMode.None))
+            {
+                var label = s.GetComponentInChildren<TMPro.TMP_Text>();
+                if (s.IsActive() && label != null && label.text.Contains(text)) { target = s; break; }
+            }
+            if (target == null) return $"no selectable '{text}'";
+
+            var controller = nf.transform.parent;
+            foreach (var mb in controller.GetComponents<MonoBehaviour>())
+                if (mb.GetType().Name.Contains("TrackedPoseDriver")) mb.enabled = false;
+            var origin = nf.curveOrigin;
+            var rt = (RectTransform)target.transform;
+            var point = rt.TransformPoint(rt.rect.center);
+            var turn = Quaternion.FromToRotation(origin.forward, point - origin.position);
+            turn = Quaternion.AngleAxis(offset, Vector3.up) * turn;
+            controller.rotation = turn * controller.rotation;
+            var lobby = LobbyController.Instance;
+            var drivers = string.Join(",", System.Linq.Enumerable.Select(controller.GetComponents<MonoBehaviour>(), m => m.GetType().Name + (m.enabled ? "" : "(off)")));
+            return $"aimed at '{text}' offset={offset} phase={lobby.Phase} errorBefore={Vector3.Angle(origin.forward, point - origin.position):0.0}deg origin={origin.name}@{Fmt(origin.position)} controller={controller.name}@{Fmt(controller.position)} [{drivers}]";
+        }
+
+        /// <summary>uiclick &lt;ボタンの文字&gt; — 表示中のボタンを文字で探して押す（画面の移動用）。</summary>
+        public static string UIClick(string[] args)
+        {
+            var text = string.Join(" ", args);
+            foreach (var b in Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None))
+            {
+                var label = b.GetComponentInChildren<TMPro.TMP_Text>();
+                if (b.IsActive() && label != null && label.text.Contains(text)) { b.onClick.Invoke(); return $"clicked '{label.text}'"; }
+            }
+            return $"no button '{text}'";
         }
 
         /// <summary>
