@@ -62,6 +62,60 @@ namespace Babel.Testing
 
         static string Fmt(Vector3 v) => $"({v.x:0.00},{v.y:0.00},{v.z:0.00})";
 
+        /// <summary>
+        /// ui [vr|pc] — UI の入力の状態。EventSystem が使っている入力モジュールと、
+        /// UI を操作できるレイ（XRI のインタラクター）が XRUIInputModule に登録されているか、何を指しているか。
+        /// 引数を渡すとそのロールに切り替えてから調べる。
+        /// </summary>
+        public static string UI(string[] args)
+        {
+            if (args.Length > 0) RoleResolver.SetOverride(args[0] == "vr" ? PlayerRole.VR : PlayerRole.PC);
+#if UNITY_EDITOR
+            // ui vr sim — 実機が無いときに XR Interaction Simulator を出してコントローラーを動かす
+            if (args.Length > 1 && args[1] == "sim" && GameObject.Find("XR Interaction Simulator") == null)
+            {
+                var sim = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/Samples/XR Interaction Toolkit/3.2.0/XR Interaction Simulator/XR Interaction Simulator.prefab");
+                if (sim != null) Object.Instantiate(sim).name = sim.name;
+            }
+#endif
+            var sb = new StringBuilder();
+            var systems = Object.FindObjectsByType<UnityEngine.EventSystems.EventSystem>(FindObjectsSortMode.None);
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            sb.AppendLine($"role={RoleResolver.Current} eventSystems={systems.Length} current={(es != null ? es.name : "-")} module={(es != null && es.currentInputModule != null ? es.currentInputModule.GetType().Name : "-")}");
+            var module = es != null ? es.GetComponent<UnityEngine.XR.Interaction.Toolkit.UI.XRUIInputModule>() : null;
+            foreach (var mb in Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (mb is not UnityEngine.XR.Interaction.Toolkit.UI.IUIInteractor ui) continue;
+                if (!mb.isActiveAndEnabled) { sb.AppendLine($"  {mb.GetType().Name} {mb.transform.parent?.name}/{mb.name} inactive"); continue; }
+                bool registered = module != null && module.GetTrackedDeviceModel(ui, out _);
+                string target = "-";
+                if (registered && module.GetTrackedDeviceModel(ui, out var model) && model.currentRaycast.gameObject != null)
+                    target = model.currentRaycast.gameObject.name;
+                sb.AppendLine($"  {mb.GetType().Name} {mb.transform.parent?.name}/{mb.name} registered={registered} pointing={target}");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// uipress &lt;left|right&gt; &lt;down|up&gt; — コントローラーのレイの「UI を押す」入力を直接入れる（実機の無い環境で UI を押す確認用）。
+        /// down で押し、up で離すとクリックになる。
+        /// </summary>
+        public static string UIPress(string[] args)
+        {
+            string hand = args.Length > 0 ? args[0] : "right";
+            bool down = args.Length < 2 || args[1] == "down";
+            foreach (var nf in Object.FindObjectsByType<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>(FindObjectsSortMode.None))
+            {
+                if (!nf.transform.parent.name.ToLowerInvariant().Contains(hand)) continue;
+                var press = nf.uiPressInput;
+                press.inputSourceMode = UnityEngine.XR.Interaction.Toolkit.Inputs.Readers.XRInputButtonReader.InputSourceMode.ManualValue;
+                press.QueueManualState(down, down ? 1f : 0f);
+                return $"{nf.transform.parent.name} ui press {(down ? "down" : "up")}";
+            }
+            return $"no active Near-Far interactor for {hand}";
+        }
+
         /// <summary>run &lt;シナリオ名|all&gt; — <see cref="ScenarioRunner"/> を実行。</summary>
         public static string Run(string[] args)
         {
