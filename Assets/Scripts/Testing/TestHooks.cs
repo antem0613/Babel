@@ -69,7 +69,7 @@ namespace Babel.Testing
         /// </summary>
         public static string UI(string[] args)
         {
-            if (args.Length > 0) RoleResolver.SetOverride(args[0] == "vr" ? PlayerRole.VR : PlayerRole.PC);
+            if (args.Length > 0 && (args[0] == "vr" || args[0] == "pc")) RoleResolver.SetOverride(args[0] == "vr" ? PlayerRole.VR : PlayerRole.PC);
 #if UNITY_EDITOR
             // ui vr sim — 実機が無いときに XR Interaction Simulator を出してコントローラーを動かす
             if (args.Length > 1 && args[1] == "sim" && GameObject.Find("XR Interaction Simulator") == null)
@@ -93,6 +93,15 @@ namespace Babel.Testing
                 sb.AppendLine($"canvas {canvas.name} mode={canvas.renderMode} raycasters=[{raycasters}] cam={(canvas.worldCamera != null ? canvas.worldCamera.name : "-")} groups=[{groups}]");
             }
             var module = es != null ? es.GetComponent<UnityEngine.XR.Interaction.Toolkit.UI.XRUIInputModule>() : null;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (es != null && mouse != null)
+            {
+                // マウスのカーソルが指している UI（Game ビューのカーソル位置を、UI のカメラ（VR ではヘッドセット）で見たもの）
+                var pd = new UnityEngine.EventSystems.PointerEventData(es) { position = mouse.position.ReadValue() };
+                var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+                es.RaycastAll(pd, hits);
+                sb.AppendLine($"mouse enabled={(module != null && module.enableMouseInput)} pos={pd.position} over={(hits.Count > 0 ? PathOf(hits[0].gameObject.transform) : "-")}");
+            }
             foreach (var mb in Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (mb is not UnityEngine.XR.Interaction.Toolkit.UI.IUIInteractor ui) continue;
