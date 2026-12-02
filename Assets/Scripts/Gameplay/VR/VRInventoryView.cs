@@ -8,7 +8,8 @@ namespace Babel.Gameplay
 {
     /// <summary>
     /// VR プレイヤーの腰回りに、インベントリを半円状のカプセルで並べる。
-    /// カプセルを掴む（グリップ）と <see cref="VRPathPlacer"/> の配置が始まり、トリガーで確定する。
+    /// カプセルを掴む（グリップ）と <see cref="VRPathPlacer"/> の配置が始まり、離すと確定する。
+    /// 掴んでいる間はカプセルの中身を隠し、手をカプセルに戻して（またはレイでカプセルを指して）離すと中身を戻す。
     /// </summary>
     public class VRInventoryView : MonoBehaviour
     {
@@ -21,6 +22,10 @@ namespace Babel.Gameplay
         [SerializeField] float m_MiniatureSize = 0.08f;
         [Tooltip("体の向きが頭の向きに追いつく速さ")]
         [SerializeField] float m_YawFollowSpeed = 4f;
+        [Tooltip("掴んだカプセルにこの距離（m）まで手を戻して離すと、置かずにカプセルに戻す")]
+        [SerializeField] float m_ReturnRadius = 0.2f;
+        [Tooltip("レイでカプセルを指して離しても戻す。そのときのレイの長さ（m）")]
+        [SerializeField] float m_ReturnRayDistance = 3f;
 
         class Slot
         {
@@ -29,6 +34,7 @@ namespace Babel.Gameplay
             public GameObject miniature;
             public int itemId = -1;
             public XRSimpleInteractable interactable;
+            public Collider collider;
         }
 
         readonly List<Slot> m_Slots = new();
@@ -39,6 +45,8 @@ namespace Babel.Gameplay
         float m_BodyYaw;
         bool m_YawInitialized;
         VRInventory m_BoundInventory;
+        int m_HeldSlot = -1;
+        bool m_HandLeftCapsule;
 
         void Start()
         {
@@ -72,7 +80,39 @@ namespace Babel.Gameplay
                 Rebuild(inventory.Capacity);
 
             Layout();
+            UpdateHeldSlot();
         }
+
+        /// <summary>
+        /// 掴んでいるカプセルの中身を隠す。手がカプセルに戻ったら中身を見せ、離すとカプセルに戻ることを示す。
+        /// </summary>
+        void UpdateHeldSlot()
+        {
+            int active = m_Placer != null ? m_Placer.ActiveSlot : -1;
+            if (active != m_HeldSlot) { m_HeldSlot = active; m_HandLeftCapsule = false; }
+            bool returning = false;
+            if (active >= 0 && active < m_Slots.Count)
+            {
+                var slot = m_Slots[active];
+                var interactor = slot.interactable.firstInteractorSelecting;
+                returning = interactor != null && IsReturning(slot, interactor.transform.position);
+                if (!returning) m_HandLeftCapsule = true;
+            }
+            if (m_Placer != null) m_Placer.SetReturning(returning);
+
+            for (int i = 0; i < m_Slots.Count; i++)
+            {
+                var mini = m_Slots[i].miniature;
+                if (mini == null) continue;
+                // 掴んだ直後は手がカプセルの位置にあるが、中身はすぐ隠す。一度離れてから戻ったときだけ見せる
+                bool show = i != active || (returning && m_HandLeftCapsule);
+                if (mini.activeSelf != show) mini.SetActive(show);
+            }
+        }
+
+        bool IsReturning(Slot slot, Vector3 handPosition) =>
+            Vector3.Distance(handPosition, slot.root.transform.position) <= m_ReturnRadius ||
+            m_Placer.IsAimingAt(slot.collider, m_ReturnRayDistance);
 
         void Rebuild(int capacity)
         {
@@ -103,13 +143,13 @@ namespace Babel.Gameplay
             var interactable = go.AddComponent<XRSimpleInteractable>();
             int captured = index;
             interactable.selectEntered.AddListener(args => OnGrab(captured, args));
-            interactable.selectExited.AddListener(args => OnRelease(captured));
-            interactable.activated.AddListener(args => OnTrigger(captured));
+            interactable.selectExited.AddListener(args => OnRelease(captured, args));
 
             go.SetActive(true);
             slot.root = go;
             slot.shell = shell.GetComponent<Renderer>();
             slot.interactable = interactable;
+            slot.collider = col;
             return slot;
         }
 
@@ -210,11 +250,12 @@ namespace Babel.Gameplay
             m_Placer.Begin(index, id, args.interactorObject);
         }
 
-        void OnRelease(int index) => m_Placer.Release(index);
-
-        void OnTrigger(int index)
+        void OnRelease(int index, SelectExitEventArgs args)
         {
-            if (m_Placer.ActiveSlot == index) m_Placer.Confirm();
+            if (index >= m_Slots.Count || m_Placer.ActiveSlot != index) return;
+            // 離した瞬間の位置で判定し直す（直前のフレームの判定に頼らない）
+            m_Placer.SetReturning(IsReturning(m_Slots[index], args.interactorObject.transform.position));
+            m_Placer.Release(index, args.isCanceled);
         }
     }
 }

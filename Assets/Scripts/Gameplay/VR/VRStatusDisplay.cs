@@ -139,7 +139,10 @@ namespace Babel.Gameplay
                     line += $"\n<color=#ff9040>床が PC の足元まで {Mathf.Max(0f, pcY - rising.Height):0} m</color>";
             }
             if (count == 0) line += $"\n<color=#ff8080>アイテム切れ: あと {Mathf.Max(0, (float)game.StuckRemaining):0} 秒で詰み</color>";
-            else if (m_Placer != null && m_Placer.IsActive) line += $"\n<size=70%>{m_Placer.CurrentItemName}: トリガーで確定 / スティックで回転・距離</size>";
+            else if (m_Placer != null && m_Placer.IsActive)
+                line += m_Placer.IsReturning
+                    ? $"\n<size=70%>{m_Placer.CurrentItemName}: 離すとカプセルに戻す</size>"
+                    : $"\n<size=70%>{m_Placer.CurrentItemName}: 離して確定 / カプセルに戻すと取り消し / スティックで回転・距離</size>";
             return line;
         }
 

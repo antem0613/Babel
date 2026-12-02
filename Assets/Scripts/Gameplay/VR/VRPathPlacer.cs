@@ -9,10 +9,11 @@ using UnityEngine.XR.Interaction.Toolkit.Locomotion.Turning;
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// VR の配置操作。カプセルを掴んでいる間、手のレイの先にプレビューを出し、トリガーで確定する。
-    /// 破壊アイテムを掴んでいるときは、狙った道を赤く示してトリガーで壊す。
+    /// VR の配置操作。カプセルを掴んでいる間、手のレイの先にプレビューを出し、グリップを離すと確定する。
+    /// 破壊アイテムを掴んでいるときは、狙った道を赤く示し、離すと壊す。
+    /// 手をカプセルに戻して（またはレイでカプセルを指して）離すと、何もせずカプセルに戻す。
     ///
-    /// 操作: グリップ = 掴む（離すとキャンセル） / トリガー = 確定 / スティック左右 = 90° 回転 / スティック上下 = 距離
+    /// 操作: グリップ = 掴む / 離す = 確定 / スティック左右 = 90° 回転 / スティック上下 = 距離
     /// </summary>
     public class VRPathPlacer : MonoBehaviour
     {
@@ -32,6 +33,7 @@ namespace Babel.Gameplay
         float m_Distance;
         byte m_RotationStep;
         bool m_StickLatched;
+        bool m_Returning;
 
         GameObject m_Ghost;
         GameObject m_TargetMarker;
@@ -47,6 +49,8 @@ namespace Babel.Gameplay
         public int ActiveSlot => m_Slot;
         public PlacementResult LastResult => m_LastResult;
         public string CurrentItemName => m_Item != null ? m_Item.displayName : "";
+        /// <summary>いま離すとカプセルに戻るか（プレビューを隠している）。</summary>
+        public bool IsReturning => m_Returning;
 
         /// <summary>ローカルで分かる理由（範囲外など）を通知する。</summary>
         public event System.Action<string> Feedback;
@@ -120,10 +124,31 @@ namespace Babel.Gameplay
             SetLocomotionEnabled(false);
         }
 
-        /// <summary>カプセルを離した。確定していなければキャンセル。</summary>
-        public void Release(int slot)
+        /// <summary>手がカプセルに戻っているか。戻っている間はプレビューを隠し、離すとカプセルに戻す。</summary>
+        public void SetReturning(bool returning) => m_Returning = returning && m_Mode != Mode.None;
+
+        /// <summary>カプセルを離した。カプセルに戻すか、取り消されたのでなければ確定する。</summary>
+        /// <param name="canceled">掴みが操作以外の理由で終わった（コントローラーを見失った等）</param>
+        public void Release(int slot, bool canceled)
         {
-            if (slot == m_Slot) Cancel();
+            if (slot != m_Slot || m_Mode == Mode.None) return;
+            if (canceled) { Cancel(); return; }
+            if (m_Returning)
+            {
+                Haptic(0.15f, 0.04f);
+                Cancel();
+                return;
+            }
+            Confirm();
+            Cancel();
+        }
+
+        /// <summary>レイがコライダーを指しているか。</summary>
+        public bool IsAimingAt(Collider collider, float maxDistance)
+        {
+            if (collider == null || m_Mode == Mode.None) return false;
+            GetRay(out var origin, out var direction);
+            return collider.Raycast(new Ray(origin, direction), out _, maxDistance);
         }
 
         public void Cancel()
@@ -133,6 +158,7 @@ namespace Babel.Gameplay
             m_Item = null;
             m_Interactor = null;
             m_Target = null;
+            m_Returning = false;
             if (m_Ghost != null) Destroy(m_Ghost);
             if (m_TargetMarker != null) Destroy(m_TargetMarker);
             m_Ghost = null;
@@ -140,8 +166,8 @@ namespace Babel.Gameplay
             SetLocomotionEnabled(true);
         }
 
-        /// <summary>トリガーを引いた。</summary>
-        public void Confirm()
+        /// <summary>確定する。置けない・壊せないときは理由を知らせる。</summary>
+        void Confirm()
         {
             var inventory = VRInventory.Instance;
             if (inventory == null) return;
@@ -156,7 +182,6 @@ namespace Babel.Gameplay
                 }
                 inventory.RequestPlace(m_Slot, m_ItemId, m_GhostPosition, m_RotationStep);
                 Haptic(0.3f, 0.08f);
-                Cancel();
             }
             else if (m_Mode == Mode.Destroy)
             {
@@ -168,7 +193,6 @@ namespace Babel.Gameplay
                 }
                 inventory.RequestDestroy(m_Slot, m_ItemId, m_Target.Uid);
                 Haptic(0.5f, 0.12f);
-                Cancel();
             }
         }
 
@@ -186,6 +210,14 @@ namespace Babel.Gameplay
 
             GetRay(out var origin, out var direction);
             ReadStick();
+
+            if (m_Ghost != null) m_Ghost.SetActive(!m_Returning);
+            if (m_Returning)
+            {
+                if (m_TargetMarker != null) m_TargetMarker.SetActive(false);
+                m_Target = null;
+                return;
+            }
 
             if (m_Mode == Mode.Place) UpdatePlace(origin, direction);
             else UpdateDestroy(origin, direction);

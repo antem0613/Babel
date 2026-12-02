@@ -79,6 +79,7 @@ namespace Babel.Testing
             ["vr-place"] = r => r.VRPlace(),
             ["vr-destroy"] = r => r.VRDestroy(),
             ["vr-placer-ui"] = r => r.VRPlacerUI(),
+            ["vr-grab-release"] = r => r.VRGrabRelease(),
             ["story-flow"] = r => r.StoryFlow(),
             ["story-gameover-retry"] = r => r.GameOverRetry(),
             ["endless-generate"] = r => r.EndlessGenerate(),
