@@ -110,7 +110,8 @@ namespace Babel.Gameplay
                 var visuals = VisualSettings.Current;
                 m_Ghost = PieceVisualFactory.CreateStripped(path.prefab, null, $"Ghost {path.displayName}");
                 m_Ghost.AddComponent<PlacementIgnore>();
-                PieceVisualFactory.ApplyMaterial(m_Ghost, visuals.Transparent, visuals.ghostValid);
+                // マス目より手前に描く（マス目の線がプレビューの上に出ない）
+                PieceVisualFactory.ApplyMaterial(m_Ghost, visuals.TransparentFront, visuals.ghostValid);
                 if (m_Grid == null) m_Grid = PlacementGrid.Create();
             }
             else if (item is DestroyerDefinition)
@@ -313,7 +314,8 @@ namespace Babel.Gameplay
                 var volume = station != null ? station.placementVolume : null;
                 // 無効なコライダーの bounds は空になるので、そのときは範囲で切らない
                 Bounds? area = volume != null && volume.enabled && volume.gameObject.activeInHierarchy ? volume.bounds : null;
-                m_Grid.Show(PieceVisualFactory.RendererBounds(m_Ghost), grid, area, Scale);
+                var viewer = Camera.main != null ? Camera.main.transform.position : origin;
+                m_Grid.Show(PieceVisualFactory.RendererBounds(m_Ghost), grid, area, viewer, Scale);
             }
         }
 

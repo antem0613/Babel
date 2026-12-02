@@ -27,6 +27,28 @@ namespace Babel.Gameplay
 
         static VisualSettings s_Fallback;
 
+        [NonSerialized] Material m_TransparentFront, m_GridLines;
+
+        /// <summary>
+        /// 手前に描く半透明（配置プレビュー用）。奥行きを書き込み、<see cref="GridLines"/> より先に描くので、
+        /// 補助のマス目がプレビューに重なってもプレビューの上には線が出ない。
+        /// </summary>
+        public Material TransparentFront => m_TransparentFront != null ? m_TransparentFront
+            : (m_TransparentFront = Variant("Transparent Front (runtime)", zWrite: true, queueOffset: -10, cullOff: false));
+
+        /// <summary>補助のマス目の線。半透明のあとに描き、奥行きを書き込まない。縦の面もどちらからでも見えるよう両面。</summary>
+        public Material GridLines => m_GridLines != null ? m_GridLines
+            : (m_GridLines = Variant("Grid Lines (runtime)", zWrite: false, queueOffset: 10, cullOff: true));
+
+        Material Variant(string name, bool zWrite, int queueOffset, bool cullOff)
+        {
+            var m = new Material(Transparent) { name = name, hideFlags = HideFlags.DontSave };
+            m.SetFloat("_ZWrite", zWrite ? 1f : 0f);
+            if (cullOff) m.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + queueOffset;
+            return m;
+        }
+
         /// <summary>シーンの GameManager から引く。無ければ既定値（エディタ用の保険）。</summary>
         public static VisualSettings Current
         {
