@@ -45,6 +45,19 @@ namespace Babel.Gameplay
             if (Instance == this) Instance = null;
         }
 
+        /// <summary>
+        /// PC プレイヤーが立つ足元の高さ。lastCheckpoint = -1 ならスポーン地点、それ以外はそのチェックポイントの復帰位置。
+        /// </summary>
+        public float FootHeight(int lastCheckpoint, GameRules rules)
+        {
+            if (lastCheckpoint >= 0)
+            {
+                var cp = GetCheckpoint(lastCheckpoint, rules);
+                if (cp != null) return (cp.respawnPoint != null ? cp.respawnPoint : cp.transform).position.y;
+            }
+            return SpawnHeight;
+        }
+
         public float SpawnHeight => pcSpawn != null ? pcSpawn.position.y : 0f;
 
         public Pose SpawnPose => pcSpawn != null

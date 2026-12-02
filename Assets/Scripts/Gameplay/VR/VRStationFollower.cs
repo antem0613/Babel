@@ -4,13 +4,19 @@ using UnityEngine;
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// 区間が変わったら、VR プレイヤー（XR Origin）を区間の立ち位置へ瞬間移動させる。
+    /// 開始時とチェックポイントが更新されたとき、VR プレイヤー（XR Origin）を区間の立ち位置へ瞬間移動させる。
+    /// 床の高さは PC プレイヤーの足元（スポーン地点・最後のチェックポイントの復帰位置）に合わせるので、
+    /// しゃがむと PC プレイヤーの足元の高さに手が届く。水平の位置と向きは立ち位置のもの。
     /// 酔い対策で連続移動はしない。
     /// </summary>
     public class VRStationFollower : MonoBehaviour
     {
+        [Tooltip("床の高さを PC プレイヤーの足元に合わせる。オフなら立ち位置の高さのまま")]
+        [SerializeField] bool m_MatchPCFootHeight = true;
+
         XROrigin m_Origin;
         VRStation m_Current;
+        int m_CurrentCheckpoint = int.MinValue;
 
         void Start()
         {
@@ -25,9 +31,15 @@ namespace Babel.Gameplay
 
             // 接続前（Waiting）でも区間 0 の立ち位置に立たせる
             var station = game.IsSpawned ? game.CurrentStation : (game.Track != null ? game.Track.GetStation(0, game.Rules) : null);
-            if (station == null || station == m_Current) return;
+            int checkpoint = game.IsSpawned ? game.CurrentCheckpoint : -1;
+            if (station == null || (station == m_Current && checkpoint == m_CurrentCheckpoint)) return;
             m_Current = station;
-            MoveTo(station.StandPose);
+            m_CurrentCheckpoint = checkpoint;
+
+            var pose = station.StandPose;
+            if (m_MatchPCFootHeight && game.Track != null)
+                pose.position.y = game.Track.FootHeight(checkpoint, game.Rules);
+            MoveTo(pose);
         }
 
         public void MoveTo(Pose pose)
