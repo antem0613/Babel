@@ -101,11 +101,20 @@ namespace Babel.Testing
             Check(placer.IsReturning && Miniature().activeSelf && !Ghost().activeSelf, "手をカプセルに戻すと中身が見え、プレビューが消える");
             Check(grid == null || !grid.gameObject.activeSelf, "戻す位置ではマス目も消える");
 
-            // 配置範囲の外でもマス目は出る（以前は範囲で切っていて消えていた）
+            // 目安の範囲の外でも置けて、マス目も出る
             AimAt(station.placementVolume.bounds.max + new Vector3(8f, 2f, 8f));
             yield return new WaitForSeconds(0.2f);
-            Check(grid != null && grid.gameObject.activeSelf && gridMesh.bounds.size.x > 0.1f && gridMesh.bounds.size.y > 0.1f && placer.LastResult != PlacementResult.Ok,
-                $"配置範囲の外でもマス目が出る（{placer.LastResult}、大きさ {(gridMesh != null ? gridMesh.bounds.size : Vector3.zero)}）");
+            Check(grid != null && grid.gameObject.activeSelf && gridMesh.bounds.size.x > 0.1f && gridMesh.bounds.size.y > 0.1f,
+                $"範囲の外でもマス目が出る（大きさ {(gridMesh != null ? gridMesh.bounds.size : Vector3.zero)}）");
+            Check(placer.LastResult == PlacementResult.Ok, $"範囲の外でも置ける判定（{placer.LastResult}）");
+
+            // 掴んでいる間もカプセルは体についてくる
+            var before = capsule.position;
+            origin.transform.position += new Vector3(3f, 0f, 0f);
+            yield return new WaitForSeconds(0.2f);
+            Check(Vector3.Distance(capsule.position, before + new Vector3(3f, 0f, 0f)) < 0.3f, $"掴んでいる間もカプセルが体についてくる（{Vector3.Distance(capsule.position, before):0.00} m 動いた）");
+            origin.transform.position -= new Vector3(3f, 0f, 0f);
+            yield return new WaitForSeconds(0.2f);
             hand.position = capsule.position;
             yield return new WaitForSeconds(0.2f);
             yield return Release();

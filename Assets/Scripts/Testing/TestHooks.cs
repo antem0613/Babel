@@ -465,7 +465,7 @@ namespace Babel.Testing
             int slot = I(args[0]);
             var def = game.Catalog.Get(inv[slot]) as PathPieceDefinition;
             var pos = PlacementRules.Snap(new Vector3(F(args[1]), F(args[2]), F(args[3])), game.Rules.gridSize);
-            return PlacementRules.Validate(def, pos, PlacementRules.RotationFromStep((byte)I(args[4])), game.CurrentStation).ToString();
+            return PlacementRules.Validate(def, pos, PlacementRules.RotationFromStep((byte)I(args[4]))).ToString();
         }
 
         /// <summary>destroy slot uid — 破壊アイテムを使う。</summary>

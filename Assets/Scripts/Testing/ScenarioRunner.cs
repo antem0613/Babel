@@ -389,14 +389,16 @@ namespace Babel.Testing
             Action<PlacementResult> onAnswer = r => answered = (int)r;
             inv.RequestAnswered += onAnswer;
 
-            // 範囲外
+            // 目安の範囲の外（制限は無いので置ける）
             int slot = FirstPathSlot();
             int before = registry.Count;
             answered = -1;
             RequestPlace(slot, station.placementVolume.bounds.max + Vector3.one * 20f, 0);
             yield return new WaitForSeconds(0.4f);
-            Check(answered == (int)PlacementResult.OutOfArea, $"範囲外は OutOfArea で断られる ({(PlacementResult)answered})");
-            Check(registry.Count == before, "断られたら道は増えない");
+            Check(answered == (int)PlacementResult.Ok, $"範囲の外にも置ける ({(PlacementResult)answered})");
+            Check(registry.Count == before + 1, "範囲の外に置いた道も増える");
+            before = registry.Count;
+            slot = FirstPathSlot();
 
             // 範囲内の空中（何とも重ならない場所）
             var center = station.placementVolume.bounds.center;
