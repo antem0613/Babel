@@ -102,10 +102,26 @@ public class VRNetworkPlayer : NetworkPlayer
 
             if (!BindToActiveOrigin())
                 UtilTools.Log("No XR Rig Available", 1);
+            HideFromOwnCamera();
 
             SetupLocalPlayer();
         }
         CompleteSetup();
+    }
+
+    /// <summary>自分のアバターを置くレイヤー。自分の VR カメラはこれを映さない（相手のカメラには映る）。</summary>
+    const string k_HiddenFromOwnerLayer = "Mirror";
+
+    /// <summary>
+    /// 自分のアバター（頭・手）を、自分のカメラに映らないレイヤーへ移す。
+    /// 頭は VRAvatarVisuals が移していたが、手は残っていて自分のコントローラーに重なって見えていた。
+    /// </summary>
+    void HideFromOwnCamera()
+    {
+        int hidden = LayerMask.NameToLayer(k_HiddenFromOwnerLayer);
+        if (hidden < 0) return;
+        foreach (var r in GetComponentsInChildren<Renderer>(true))
+            r.gameObject.layer = hidden;
     }
 
     /// <summary>
@@ -117,6 +133,9 @@ public class VRNetworkPlayer : NetworkPlayer
         if (origin == null) return false;
         m_XROrigin = origin;
         m_HeadOrigin = origin.Camera != null ? origin.Camera.transform : null;
+        // 自分のアバターは自分のカメラに映さない（シーンごとにリグが替わるので毎回）
+        int hidden = LayerMask.NameToLayer(k_HiddenFromOwnerLayer);
+        if (origin.Camera != null && hidden >= 0) origin.Camera.cullingMask &= ~(1 << hidden);
         var modality = origin.GetComponentInChildren<XRInputModalityManager>(true);
         if (modality != null)
             SetHandOrigins(modality.leftController != null ? modality.leftController.transform : null,
