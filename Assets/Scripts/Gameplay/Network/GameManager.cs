@@ -123,6 +123,8 @@ namespace Babel.Gameplay
         {
             m_State.OnValueChanged += OnStateChanged;
             m_CurrentCheckpoint.OnValueChanged += OnCheckpointChanged;
+            m_Seed.OnValueChanged += OnSeedChanged;
+            OnSeedChanged(0, m_Seed.Value);
             if (m_Catalog == null)
                 Debug.LogError("[GameManager] Catalog が未設定です。", this);
         }
@@ -131,6 +133,13 @@ namespace Babel.Gameplay
         {
             m_State.OnValueChanged -= OnStateChanged;
             m_CurrentCheckpoint.OnValueChanged -= OnCheckpointChanged;
+            m_Seed.OnValueChanged -= OnSeedChanged;
+        }
+
+        /// <summary>ゲームごとの種で、チェックポイントの並びを全員同じにランダムに決め直す。</summary>
+        void OnSeedChanged(int previous, int current)
+        {
+            if (Track != null) Track.SetLayoutSeed(current);
         }
 
         public override void OnDestroy()

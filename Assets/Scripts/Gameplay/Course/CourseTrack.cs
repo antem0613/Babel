@@ -9,8 +9,10 @@ namespace Babel.Gameplay
     /// VR プレイヤーはコースの中心（この Transform の位置）に立ち、PC プレイヤーはそのまわりをらせん状に回りながら登る。
     /// らせんの半径は VR プレイヤーが腕を伸ばした長さ、1 周で登る高さは VR プレイヤーの目線の高さ
     /// （<see cref="GameRules.SpiralRadius"/> / <see cref="GameRules.SpiralRisePerTurn"/>）。
-    /// <see cref="spiralLayout"/> がオンなら、起動時にスポーン・チェックポイント・ゴールをらせん上に並べ直す
-    /// （大きさや半径を調整してもコースが合う）。
+    /// <see cref="spiralLayout"/> がオンなら、スポーン・チェックポイント・ゴールをらせん上に並べ直す
+    /// （大きさや半径を調整してもコースが合う）。チェックポイントの間隔（角度）と中心からの距離は、ゲームごとの乱数の種
+    /// （<see cref="SetLayoutSeed"/>、GameManager が全員に配る）からランダムに決まる。高さは角度で決まるので、
+    /// 1 周で目線の高さだけ登るのは変わらない。
     ///
     /// 区間 s は「チェックポイント s-1（s=0 はスポーン）からチェックポイント s まで」。
     /// エンドレスで事前配置を使い切ったら、同じらせんの続きに全クライアントが同じ位置で次を生成する。
@@ -34,6 +36,8 @@ namespace Babel.Gameplay
         public Checkpoint endlessCheckpointTemplate;
 
         readonly Dictionary<int, Checkpoint> m_GeneratedCheckpoints = new();
+        readonly List<float> m_Angles = new();
+        int m_LayoutSeed;
         static GameRules s_DefaultRules;
 
         void Awake()
@@ -65,12 +69,12 @@ namespace Babel.Gameplay
         /// <summary>VR プレイヤーが立つ中心（水平位置）。高さはスポーンの高さ。</summary>
         public Vector3 Center => transform.position;
 
-        /// <summary>スポーンから angle 度回った位置のらせん上の点（PC の足元）。</summary>
-        public Vector3 SpiralPoint(float angle, GameRules rules)
+        /// <summary>スポーンから angle 度回った位置のらせん上の点（PC の足元）。radiusRatio は半径に対する中心からの距離。</summary>
+        public Vector3 SpiralPoint(float angle, GameRules rules, float radiusRatio = 1f)
         {
             rules ??= Rules;
             float a = (startAngle + angle) * Mathf.Deg2Rad;
-            var offset = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * rules.SpiralRadius;
+            var offset = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (rules.SpiralRadius * radiusRatio);
             return Center + offset + Vector3.up * (angle / 360f * rules.SpiralRisePerTurn);
         }
 
@@ -82,14 +86,70 @@ namespace Babel.Gameplay
             return new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a));
         }
 
-        /// <summary>チェックポイント index（-1 = スポーン）の、らせん上の角度。</summary>
-        static float CheckpointAngle(int index, GameRules rules) => (index + 1) * rules.checkpointAngle;
+        /// <summary>
+        /// コースの並びを決める乱数の種を変え、チェックポイントとゴールを並べ直す（エンドレスで生成したものは作り直す）。
+        /// GameManager がゲーム開始ごとに全員へ配る。
+        /// </summary>
+        public void SetLayoutSeed(int seed)
+        {
+            if (seed == m_LayoutSeed) return;
+            m_LayoutSeed = seed;
+            m_Angles.Clear();
+            foreach (var cp in m_GeneratedCheckpoints.Values) if (cp != null) Destroy(cp.gameObject);
+            m_GeneratedCheckpoints.Clear();
+            if (spiralLayout) ApplySpiralLayout(Rules);
+        }
 
-        /// <summary>区間 section の途中（t = 0 で始点、1 で終点）のらせん上の点。</summary>
+        public int LayoutSeed => m_LayoutSeed;
+
+        /// <summary>チェックポイント index（-1 = スポーン）の、らせん上の角度。間隔は種から決まる乱数。</summary>
+        public float CheckpointAngle(int index, GameRules rules)
+        {
+            if (index < 0) return 0f;
+            rules ??= Rules;
+            var range = rules.checkpointAngleRange;
+            while (m_Angles.Count <= index)
+            {
+                int k = m_Angles.Count;
+                float step = Mathf.Lerp(Mathf.Min(range.x, range.y), Mathf.Max(range.x, range.y), Hash01(m_LayoutSeed, k, 0));
+                m_Angles.Add((k == 0 ? 0f : m_Angles[k - 1]) + step);
+            }
+            return m_Angles[index];
+        }
+
+        /// <summary>チェックポイント index（-1 = スポーン）の、半径に対する中心からの距離。</summary>
+        public float CheckpointRadiusRatio(int index, GameRules rules)
+        {
+            if (index < 0) return 1f;
+            rules ??= Rules;
+            var range = rules.checkpointRadiusRange;
+            return Mathf.Lerp(Mathf.Min(range.x, range.y), Mathf.Max(range.x, range.y), Hash01(m_LayoutSeed, index, 1));
+        }
+
+        /// <summary>チェックポイント index（-1 = スポーン）の位置（PC の足元）。</summary>
+        public Vector3 CheckpointPoint(int index, GameRules rules) =>
+            SpiralPoint(CheckpointAngle(index, rules), rules, CheckpointRadiusRatio(index, rules));
+
+        /// <summary>区間 section の途中（t = 0 で始点、1 で終点）のコース上の点。</summary>
         public Vector3 SectionPoint(int section, float t, GameRules rules)
         {
             rules ??= Rules;
-            return SpiralPoint(Mathf.Lerp(CheckpointAngle(section - 1, rules), CheckpointAngle(section, rules), t), rules);
+            float angle = Mathf.Lerp(CheckpointAngle(section - 1, rules), CheckpointAngle(section, rules), t);
+            float ratio = Mathf.Lerp(CheckpointRadiusRatio(section - 1, rules), CheckpointRadiusRatio(section, rules), t);
+            return SpiralPoint(angle, rules, ratio);
+        }
+
+        /// <summary>種と番号から決まる 0〜1 の値（全クライアントで同じになるよう、自前のハッシュで作る）。</summary>
+        static float Hash01(int seed, int index, int salt)
+        {
+            unchecked
+            {
+                uint h = (uint)seed * 0x9E3779B1u ^ (uint)index * 0x85EBCA77u ^ (uint)salt * 0xC2B2AE3Du;
+                h ^= h >> 16; h *= 0x7FEB352Du;
+                h ^= h >> 15; h *= 0x846CA68Bu;
+                h ^= h >> 16;
+                return (h & 0xFFFFFF) / 16777216f;
+            }
         }
 
         /// <summary>スポーン・チェックポイント・ゴールをらせん上に並べる（起動時。エディタでコースを作るときにも使う）。</summary>
@@ -98,12 +158,12 @@ namespace Babel.Gameplay
             if (pcSpawn != null)
                 pcSpawn.SetPositionAndRotation(SpiralPoint(0f, rules), Quaternion.LookRotation(SpiralForward(0f), Vector3.up));
             for (int i = 0; i < checkpoints.Count; i++)
-                if (checkpoints[i] != null) Place(checkpoints[i].transform, CheckpointAngle(i, rules), rules);
-            if (goal != null) Place(goal.transform, CheckpointAngle(checkpoints.Count, rules), rules);
+                if (checkpoints[i] != null) Place(checkpoints[i].transform, i, rules);
+            if (goal != null) Place(goal.transform, checkpoints.Count, rules);
         }
 
-        void Place(Transform t, float angle, GameRules rules) =>
-            t.SetPositionAndRotation(SpiralPoint(angle, rules), Quaternion.LookRotation(SpiralForward(angle), Vector3.up));
+        void Place(Transform t, int index, GameRules rules) =>
+            t.SetPositionAndRotation(CheckpointPoint(index, rules), Quaternion.LookRotation(SpiralForward(CheckpointAngle(index, rules)), Vector3.up));
 
         // ---- 位置 ----
 
@@ -163,7 +223,7 @@ namespace Babel.Gameplay
             if (template == null) return null;
 
             float angle = CheckpointAngle(index, rules);
-            cp = Instantiate(template, SpiralPoint(angle, rules), Quaternion.LookRotation(SpiralForward(angle), Vector3.up), transform);
+            cp = Instantiate(template, CheckpointPoint(index, rules), Quaternion.LookRotation(SpiralForward(angle), Vector3.up), transform);
             cp.name = $"Checkpoint (generated {index})";
             cp.Index = index;
             m_GeneratedCheckpoints[index] = cp;

@@ -18,6 +18,9 @@ namespace Babel.Gameplay
 
         protected override bool IsNextTarget(GameManager gm) => gm.State == GameState.Playing && gm.IsGoalActive;
 
+        protected override Visibility GetVisibility(GameManager gm) =>
+            gm.IsGoalActive || gm.State == GameState.Cleared ? Visibility.Next : Visibility.Ahead;
+
         protected override void OnReached(GameManager gm) => gm.ReportGoal();
     }
 }

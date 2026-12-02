@@ -65,8 +65,10 @@ namespace Babel.Gameplay
         [Min(0.1f)] public float armReach = 0.7f;
         [Tooltip("らせんが 1 周で登る高さ＝目線の高さ（等倍の m）。VR プレイヤーの倍率を掛ける")]
         [Min(0.1f)] public float eyeHeight = 1.5f;
-        [Tooltip("チェックポイントの間隔（らせんを回る角度、度）")]
-        [Range(10f, 360f)] public float checkpointAngle = 120f;
+        [Tooltip("チェックポイントの間隔（らせんを回る角度、度）の最小と最大。ゲームごとにこの範囲でランダムに決まる")]
+        public Vector2 checkpointAngleRange = new(80f, 160f);
+        [Tooltip("チェックポイントの中心からの距離（らせんの半径に対する割合）の最小と最大。この範囲でランダム")]
+        public Vector2 checkpointRadiusRange = new(0.75f, 1f);
 
         /// <summary>ワールドでのらせんの半径（m）。</summary>
         public float SpiralRadius => armReach * vrPlayerScale;

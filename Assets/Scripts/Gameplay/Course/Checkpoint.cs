@@ -18,6 +18,11 @@ namespace Babel.Gameplay
         [Tooltip("状態で色を変える見た目（任意）")]
         public Renderer indicator;
 
+        [Tooltip("次の目標のときだけ見せるもの（目印・旗など）")]
+        public GameObject[] markers;
+        [Tooltip("通過済みか次の目標のときだけ出す足場。それより先のものは隠す（当たり判定も）")]
+        public GameObject platform;
+
         public Color lockedColor = new Color(0.4f, 0.4f, 0.45f);
         public Color nextColor = new Color(1f, 0.85f, 0.2f);
         public Color passedColor = new Color(0.3f, 0.9f, 0.45f);
@@ -37,10 +42,18 @@ namespace Babel.Gameplay
             }
         }
 
+        /// <summary>見え方の状態。</summary>
+        protected enum Visibility { Passed, Next, Ahead }
+
+        protected virtual Visibility GetVisibility(GameManager gm) =>
+            gm.CurrentCheckpoint >= Index ? Visibility.Passed : gm.CurrentCheckpoint + 1 == Index ? Visibility.Next : Visibility.Ahead;
+
         protected virtual void Update()
         {
             var gm = GameManager.Instance;
-            if (gm == null || !gm.IsSpawned) return;
+            if (gm == null) return;
+            UpdateVisibility(gm);
+            if (!gm.IsSpawned) return;
 
             UpdateVisual(gm);
 
@@ -63,6 +76,16 @@ namespace Babel.Gameplay
             var local = transform.InverseTransformPoint(worldPoint) - triggerCenter;
             var half = triggerSize * 0.5f;
             return Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.y) <= half.y && Mathf.Abs(local.z) <= half.z;
+        }
+
+        /// <summary>目印は次の目標だけ、足場は通過済みと次の目標だけに出す（その先は見せない）。</summary>
+        void UpdateVisibility(GameManager gm)
+        {
+            var v = GetVisibility(gm);
+            if (markers != null)
+                foreach (var m in markers)
+                    if (m != null && m.activeSelf != (v == Visibility.Next)) m.SetActive(v == Visibility.Next);
+            if (platform != null && platform.activeSelf != (v != Visibility.Ahead)) platform.SetActive(v != Visibility.Ahead);
         }
 
         void UpdateVisual(GameManager gm)

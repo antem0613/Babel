@@ -509,9 +509,11 @@ namespace Babel.Testing
             Game.SendDebugCommand(DebugCommand.ClearInventory);
             yield return new WaitForSeconds(0.3f);
             var cp0 = Game.Track.GetCheckpoint(0, Game.Rules);
+            CheckVisibility(0, "開始時");
             PC.Teleport(cp0.transform.position + Vector3.up * 0.2f, Quaternion.identity);
             yield return new WaitForSeconds(1f);
             Check(Game.CurrentCheckpoint == 0, "チェックポイント 0 に触れると通過になる");
+            CheckVisibility(1, "チェックポイント 0 の通過後");
             Check(inv.Count == Game.Rules.refillPerCheckpoint, $"通過で {Game.Rules.refillPerCheckpoint} 個補充される（{inv.Count}）");
             Check(Game.Section == 1, "区間が進む");
 
@@ -538,6 +540,28 @@ namespace Babel.Testing
             Check(Game.State == GameState.Playing && Game.CurrentCheckpoint == -1, "リスタートで最初から");
         }
 
+        /// <summary>目印が出ているのは次の目標（next）だけで、その先の足場は隠れている。</summary>
+        void CheckVisibility(int next, string when)
+        {
+            var track = Game.Track;
+            bool ok = true;
+            string detail = "";
+            for (int i = 0; i < track.checkpoints.Count; i++)
+            {
+                var cp = track.checkpoints[i];
+                bool marker = cp.markers != null && cp.markers.Length > 0 && cp.markers[0].activeSelf;
+                bool platform = cp.platform == null || cp.platform.activeSelf;
+                ok &= marker == (i == next) && platform == (i <= next);
+                detail += $" CP{i}:{(marker ? "目印" : "-")}/{(platform ? "足場" : "-")}";
+            }
+            if (track.goal != null && track.goal.platform != null)
+            {
+                ok &= track.goal.platform.activeSelf == (next >= track.checkpoints.Count);
+                detail += $" ゴール:{(track.goal.platform.activeSelf ? "足場" : "-")}";
+            }
+            Check(ok, $"{when}は次のチェックポイントだけ目印が出て、その先は隠れる{detail}");
+        }
+
         /// <summary>スポーン・チェックポイント・ゴールが、中心のまわりのらせん上に並んでいる。</summary>
         void CheckSpiral()
         {
@@ -547,15 +571,31 @@ namespace Babel.Testing
             Check(Mathf.Abs(Radius(track.SpawnPose.position) - rules.SpiralRadius) < 0.05f, $"スポーンはらせんの上（半径 {Radius(track.SpawnPose.position):0.00} / 腕の長さ×倍率 {rules.SpiralRadius:0.00}）");
             bool ok = true;
             float prevY = track.SpawnHeight;
-            for (int i = 0; i < track.checkpoints.Count; i++)
+            float minStep = Mathf.Min(rules.checkpointAngleRange.x, rules.checkpointAngleRange.y) / 360f * rules.SpiralRisePerTurn;
+            float maxStep = Mathf.Max(rules.checkpointAngleRange.x, rules.checkpointAngleRange.y) / 360f * rules.SpiralRisePerTurn;
+            float minR = Mathf.Min(rules.checkpointRadiusRange.x, rules.checkpointRadiusRange.y) * rules.SpiralRadius - 0.05f;
+            float maxR = Mathf.Max(rules.checkpointRadiusRange.x, rules.checkpointRadiusRange.y) * rules.SpiralRadius + 0.05f;
+            var points = new List<Vector3>();
+            foreach (var cp in track.checkpoints) points.Add(cp.transform.position);
+            if (track.goal != null) points.Add(track.goal.transform.position);
+            string detail = "";
+            foreach (var p in points)
             {
-                var p = track.checkpoints[i].transform.position;
-                float expectedY = track.SpawnHeight + (i + 1) * rules.checkpointAngle / 360f * rules.SpiralRisePerTurn;
-                ok &= Mathf.Abs(Radius(p) - rules.SpiralRadius) < 0.05f && Mathf.Abs(p.y - expectedY) < 0.05f && p.y > prevY;
+                float step = p.y - prevY, r = Radius(p);
+                ok &= step >= minStep - 0.05f && step <= maxStep + 0.05f && r >= minR && r <= maxR;
+                detail += $" (+{step:0.0}m, r{r:0.0})";
                 prevY = p.y;
             }
-            Check(ok, $"チェックポイントはらせんの上を登る（1 周で {rules.SpiralRisePerTurn:0.0} m = 目線の高さ×倍率）");
-            if (track.goal != null) Check(Mathf.Abs(Radius(track.goal.transform.position) - rules.SpiralRadius) < 0.05f && track.goal.transform.position.y > prevY, "ゴールはらせんの続き");
+            Check(ok, $"チェックポイントとゴールは中心のまわりを登る（間隔・距離が範囲内）{detail}");
+
+            // 種を変えると並びが変わる（ゲームごとにランダム）
+            int seed = track.LayoutSeed;
+            var before = track.checkpoints[0].transform.position;
+            track.SetLayoutSeed(seed + 12345);
+            var after = track.checkpoints[0].transform.position;
+            track.SetLayoutSeed(seed);
+            Check(Vector3.Distance(before, after) > 0.1f && Vector3.Distance(before, track.checkpoints[0].transform.position) < 0.001f,
+                $"種でチェックポイントの位置が変わる（{before} → {after}）");
         }
 
         IEnumerator GameOverRetry()
@@ -599,11 +639,14 @@ namespace Babel.Testing
             yield return new WaitForSeconds(0.6f);
             Check(!floor.IsActive, "開始直後は床が動いていない");
 
-            // 開始高さより上の足場（ゴールの台）に立つ
-            var high = Game.Track.goal != null ? Game.Track.goal.transform.position : Game.Track.GetCheckpoint(Game.Track.checkpoints.Count - 1, Game.Rules).transform.position;
-            // エンドレスで足りなければ、らせんの先に生成されるチェックポイントの台を使う
-            for (int k = 0; Game.Mode == GameMode.Endless && high.y - Game.Track.SpawnHeight <= Game.Rules.risingStartHeight + 0.5f && k < 50; k++)
-                high = Game.Track.GetCheckpoint(Game.Track.checkpoints.Count + k, Game.Rules).transform.position;
+            // 開始高さより上に仮の足場を作って立つ（先のチェックポイントの台は隠れているので使えない）
+            var high = Game.Track.SectionPoint(0, 0.5f, Game.Rules);
+            high.y = Game.Track.SpawnHeight + Game.Rules.risingStartHeight + 2f;
+            var deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            deck.name = "Test High Deck";
+            deck.transform.position = high + Vector3.down * 0.25f;
+            deck.transform.localScale = new Vector3(4f, 0.5f, 4f);
+            Destroy(deck, 30f);
             PC.Teleport(high + Vector3.up * 0.2f, Quaternion.identity);
             float t = 0;
             while (!floor.IsActive && t < 4f) { t += Time.deltaTime; yield return null; }
@@ -779,7 +822,8 @@ namespace Babel.Testing
             if (generated != null)
             {
                 float r = Vector3.ProjectOnPlane(generated.transform.position - Game.Track.Center, Vector3.up).magnitude;
-                Check(Mathf.Abs(r - Game.Rules.SpiralRadius) < 0.05f, $"生成されたチェックポイントも同じらせんの上（半径 {r:0.00} / {Game.Rules.SpiralRadius:0.00}）");
+                var range = Game.Rules.checkpointRadiusRange * Game.Rules.SpiralRadius;
+                Check(r >= Mathf.Min(range.x, range.y) - 0.05f && r <= Mathf.Max(range.x, range.y) + 0.05f, $"生成されたチェックポイントも中心のまわり（距離 {r:0.00} / 範囲 {range.x:0.0}〜{range.y:0.0}）");
             }
             Check(Game.State == GameState.Playing, "ゴールが無いので続く");
             Game.GiveUp();

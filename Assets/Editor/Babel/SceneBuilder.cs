@@ -220,13 +220,13 @@ namespace Babel.EditorTools
             for (int i = 0; i < checkpointCount; i++)
             {
                 var cp = AddCheckpoint(course, $"Checkpoint {i}", Vector3.zero);
-                Box(cp.transform, "Deck", new Vector3(0, -0.25f, 0), new Vector3(4, 0.5f, 4), ContentBuilder.PathMaterial);
+                cp.platform = Box(cp.transform, "Deck", new Vector3(0, -0.25f, 0), new Vector3(4, 0.5f, 4), ContentBuilder.PathMaterial);
                 track.checkpoints.Add(cp);
             }
             if (goal)
             {
                 track.goal = AddGoal(course, "Goal", Vector3.zero);
-                Box(track.goal.transform, "Deck", new Vector3(0, -0.25f, 0), new Vector3(4, 0.5f, 4), ContentBuilder.PathMaterial);
+                track.goal.platform = Box(track.goal.transform, "Deck", new Vector3(0, -0.25f, 0), new Vector3(4, 0.5f, 4), ContentBuilder.PathMaterial);
             }
             track.ApplySpiralLayout(rules);
             return track;
@@ -300,6 +300,7 @@ namespace Babel.EditorTools
             flag.transform.localPosition = new Vector3(1.6f, 1.25f, 0);
             flag.transform.localScale = new Vector3(0.1f, 1.25f, 0.1f);
             flag.GetComponent<Renderer>().sharedMaterial = ContentBuilder.CheckpointMaterial;
+            cp.markers = new[] { ring, flag };
             return cp;
         }
 
