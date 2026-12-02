@@ -81,8 +81,8 @@ namespace Babel.Testing
             ["vr-placer-ui"] = r => r.VRPlacerUI(),
             ["vr-grab-release"] = r => r.VRGrabRelease(),
             ["vr-foot-height"] = r => r.VRFootHeight(),
-            ["story-flow"] = r => r.StoryFlow(),
-            ["story-gameover-retry"] = r => r.GameOverRetry(),
+            ["course-flow"] = r => r.CourseFlow(),
+            ["gameover-retry"] = r => r.GameOverRetry(),
             ["endless-generate"] = r => r.EndlessGenerate(),
             ["net-pc"] = r => r.NetPC(),
             ["net-vr"] = r => r.NetVR(),
@@ -370,6 +370,9 @@ namespace Babel.Testing
             else inv.DebugRequestPlace(slot, inv[slot], pos, rot);
         }
 
+        /// <summary>今の区間のらせんの途中（チェックポイントの足場から離れた空中）。道を試しに置く場所。</summary>
+        Vector3 FreeSpot(float t = 0.5f) => Game.Track.SectionPoint(Game.Section, t, Game.Rules) + Vector3.up * 1f;
+
         int FirstPathSlot()
         {
             var inv = VRInventory.Instance;
@@ -381,32 +384,31 @@ namespace Babel.Testing
         {
             var inv = VRInventory.Instance;
             var registry = PlacedPieceRegistry.Instance;
-            var station = Game.CurrentStation;
-            if (inv == null || station == null || station.placementVolume == null) { Check(false, "配置範囲が無い（T02/T04 で実行）"); yield break; }
+            if (inv == null || Game.Track == null) { Check(false, "コースが無い（T02/T04 で実行）"); yield break; }
             yield return EnsureItems();
 
             int answered = -1;
             Action<PlacementResult> onAnswer = r => answered = (int)r;
             inv.RequestAnswered += onAnswer;
 
-            // 目安の範囲の外（制限は無いので置ける）
+            // コースから離れた場所（置ける場所に制限は無い）
             int slot = FirstPathSlot();
             int before = registry.Count;
             answered = -1;
-            RequestPlace(slot, station.placementVolume.bounds.max + Vector3.one * 20f, 0);
+            RequestPlace(slot, Game.Track.Center + new Vector3(30f, 10f, 30f), 0);
             yield return new WaitForSeconds(0.4f);
-            Check(answered == (int)PlacementResult.Ok, $"範囲の外にも置ける ({(PlacementResult)answered})");
-            Check(registry.Count == before + 1, "範囲の外に置いた道も増える");
+            Check(answered == (int)PlacementResult.Ok, $"コースから離れた場所にも置ける ({(PlacementResult)answered})");
+            Check(registry.Count == before + 1, "離れた場所に置いた道も増える");
             before = registry.Count;
             slot = FirstPathSlot();
 
-            // 範囲内の空中（何とも重ならない場所）
-            var center = station.placementVolume.bounds.center;
+            // コースの途中の空中（何とも重ならない場所）
+            var center = FreeSpot();
             int countBefore = inv.Count;
             answered = -1;
             RequestPlace(slot, center, 1);
             yield return new WaitForSeconds(0.4f);
-            Check(answered == (int)PlacementResult.Ok, $"範囲内なら置ける ({(PlacementResult)answered})");
+            Check(answered == (int)PlacementResult.Ok, $"コースの途中に置ける ({(PlacementResult)answered})");
             Check(registry.Count == before + 1, "道が 1 つ増える");
             Check(inv.Count == countBefore - 1, "インベントリが 1 つ減る");
             var placed = registry.Instances.Values.LastOrDefault();
@@ -493,9 +495,10 @@ namespace Babel.Testing
 
         // ---------------- Flow ----------------
 
-        IEnumerator StoryFlow()
+        IEnumerator CourseFlow()
         {
-            if (Game.Mode != GameMode.Story) { Check(false, "ストーリーのシーンで実行"); yield break; }
+            if (Game.Mode != GameMode.Normal) { Check(false, "通常モードのシーンで実行"); yield break; }
+            CheckSpiral();
             Game.SendDebugCommand(DebugCommand.Restart);
             yield return new WaitForSeconds(0.5f);
             var inv = VRInventory.Instance;
@@ -505,23 +508,22 @@ namespace Babel.Testing
             // 2 個使ってからチェックポイント
             Game.SendDebugCommand(DebugCommand.ClearInventory);
             yield return new WaitForSeconds(0.3f);
-            var stationBefore = Game.CurrentStation;
             var cp0 = Game.Track.GetCheckpoint(0, Game.Rules);
             PC.Teleport(cp0.transform.position + Vector3.up * 0.2f, Quaternion.identity);
             yield return new WaitForSeconds(1f);
             Check(Game.CurrentCheckpoint == 0, "チェックポイント 0 に触れると通過になる");
             Check(inv.Count == Game.Rules.refillPerCheckpoint, $"通過で {Game.Rules.refillPerCheckpoint} 個補充される（{inv.Count}）");
-            Check(Game.CurrentStation != stationBefore, "VR の立ち位置（区間）が切り替わる");
+            Check(Game.Section == 1, "区間が進む");
 
             // 順番を飛ばしたゴールは無効
-            if (Game.StoryCheckpointCount > 1)
+            if (Game.CheckpointsToClear > 1)
             {
                 PC.Teleport(Game.Track.goal.transform.position + Vector3.up * 0.2f, Quaternion.identity);
                 yield return new WaitForSeconds(0.8f);
                 Check(Game.State == GameState.Playing, "最後のチェックポイント前のゴールは無効");
             }
 
-            for (int i = Game.CurrentCheckpoint + 1; i < Game.StoryCheckpointCount; i++)
+            for (int i = Game.CurrentCheckpoint + 1; i < Game.CheckpointsToClear; i++)
             {
                 var cp = Game.Track.GetCheckpoint(i, Game.Rules);
                 PC.Teleport(cp.transform.position + Vector3.up * 0.2f, Quaternion.identity);
@@ -536,9 +538,29 @@ namespace Babel.Testing
             Check(Game.State == GameState.Playing && Game.CurrentCheckpoint == -1, "リスタートで最初から");
         }
 
+        /// <summary>スポーン・チェックポイント・ゴールが、中心のまわりのらせん上に並んでいる。</summary>
+        void CheckSpiral()
+        {
+            var track = Game.Track;
+            var rules = Game.Rules;
+            float Radius(Vector3 p) => Vector3.ProjectOnPlane(p - track.Center, Vector3.up).magnitude;
+            Check(Mathf.Abs(Radius(track.SpawnPose.position) - rules.SpiralRadius) < 0.05f, $"スポーンはらせんの上（半径 {Radius(track.SpawnPose.position):0.00} / 腕の長さ×倍率 {rules.SpiralRadius:0.00}）");
+            bool ok = true;
+            float prevY = track.SpawnHeight;
+            for (int i = 0; i < track.checkpoints.Count; i++)
+            {
+                var p = track.checkpoints[i].transform.position;
+                float expectedY = track.SpawnHeight + (i + 1) * rules.checkpointAngle / 360f * rules.SpiralRisePerTurn;
+                ok &= Mathf.Abs(Radius(p) - rules.SpiralRadius) < 0.05f && Mathf.Abs(p.y - expectedY) < 0.05f && p.y > prevY;
+                prevY = p.y;
+            }
+            Check(ok, $"チェックポイントはらせんの上を登る（1 周で {rules.SpiralRisePerTurn:0.0} m = 目線の高さ×倍率）");
+            if (track.goal != null) Check(Mathf.Abs(Radius(track.goal.transform.position) - rules.SpiralRadius) < 0.05f && track.goal.transform.position.y > prevY, "ゴールはらせんの続き");
+        }
+
         IEnumerator GameOverRetry()
         {
-            if (Game.Mode != GameMode.Story) { Check(false, "ストーリーのシーンで実行"); yield break; }
+            if (Game.Mode != GameMode.Normal) { Check(false, "通常モードのシーンで実行"); yield break; }
             Game.SendDebugCommand(DebugCommand.Restart);
             yield return new WaitForSeconds(0.5f);
             var inv = VRInventory.Instance;
@@ -547,8 +569,7 @@ namespace Babel.Testing
 
             // 1 個置いてからギブアップ
             int slot = FirstPathSlot();
-            var center = Game.CurrentStation.placementVolume.bounds.center;
-            RequestPlace(slot, center, 0);
+            RequestPlace(slot, FreeSpot(), 0);
             yield return new WaitForSeconds(0.4f);
             Check(registry.Count == 1, "道を 1 つ置いた");
             Game.GiveUp();
@@ -580,6 +601,9 @@ namespace Babel.Testing
 
             // 開始高さより上の足場（ゴールの台）に立つ
             var high = Game.Track.goal != null ? Game.Track.goal.transform.position : Game.Track.GetCheckpoint(Game.Track.checkpoints.Count - 1, Game.Rules).transform.position;
+            // エンドレスで足りなければ、らせんの先に生成されるチェックポイントの台を使う
+            for (int k = 0; Game.Mode == GameMode.Endless && high.y - Game.Track.SpawnHeight <= Game.Rules.risingStartHeight + 0.5f && k < 50; k++)
+                high = Game.Track.GetCheckpoint(Game.Track.checkpoints.Count + k, Game.Rules).transform.position;
             PC.Teleport(high + Vector3.up * 0.2f, Quaternion.identity);
             float t = 0;
             while (!floor.IsActive && t < 4f) { t += Time.deltaTime; yield return null; }
@@ -600,7 +624,7 @@ namespace Babel.Testing
             yield return new WaitForSeconds(1f);
             Check(Mathf.Abs(floor.Height - frozen) < 0.01f, "ゲームオーバー中は止まる");
 
-            if (Game.Mode == GameMode.Story)
+            if (Game.Mode == GameMode.Normal)
             {
                 t = 0;
                 while (Game.State != GameState.Playing && t < Game.Rules.gameOverDelay + 3f) { t += Time.deltaTime; yield return null; }
@@ -699,8 +723,7 @@ namespace Babel.Testing
             inv.RequestAnswered += onAnswer;
             int slot = FirstPathSlot();
             int countBefore = inv.Count, piecesBefore = registry.Count;
-            var center = Game.CurrentStation.placementVolume.bounds.center;
-            inv.RequestPlace(slot, inv[slot], center, 0);
+            inv.RequestPlace(slot, inv[slot], FreeSpot(), 0);
             yield return WaitUntil(() => answered >= 0, 5f);
             inv.RequestAnswered -= onAnswer;
             Check(answered == (int)PlacementResult.Ok, $"配置要求が権限者に通る（{(PlacementResult)answered}）");
@@ -718,16 +741,20 @@ namespace Babel.Testing
             yield return WaitUntil(() => !hub.IsHeld(ColorId.Red), 5f);
             Check(!hub.IsHeld(ColorId.Red), "離すと解除される");
 
-            // PC のチェックポイント通過 → 自分の立ち位置が変わる
-            // PC の到達が先に済んでいることもあるので、比較は区間 0 の立ち位置と行う
-            var station0 = Game.Track.GetStation(0, Game.Rules);
+            // PC のチェックポイント通過 → 自分（VR）の床が PC の足元の高さへ上がる（中心に立ったまま）
             yield return WaitUntil(() => Game.CurrentCheckpoint >= 0, 60f);
             Check(Game.CurrentCheckpoint == 0, "PC のチェックポイント通過が見える");
             var cp0 = Game.Track.GetCheckpoint(0, Game.Rules);
             yield return new WaitForSeconds(0.5f);
             Check(Vector3.Distance(pc.transform.position, cp0.transform.position) < 3f, $"PC の位置が同期されている（CP まで {Vector3.Distance(pc.transform.position, cp0.transform.position):0.0}m）");
-            Check(Game.CurrentStation != station0, "区間が進む");
-            Check(origin != null && Vector3.Distance(origin.transform.position, Game.CurrentStation.StandPose.position) < 1.5f, "自分（VR）の立ち位置が次の区間へ移る");
+            Check(Game.Section >= 1, "区間が進む");
+            if (origin != null)
+            {
+                var flat = Vector3.ProjectOnPlane(origin.Camera.transform.position - Game.Track.Center, Vector3.up);
+                Check(flat.magnitude < 0.5f, $"自分（VR）はコースの中心に立ったまま（中心から {flat.magnitude:0.00} m）");
+                float foot = Game.Track.FootHeight(Game.CurrentCheckpoint, Game.Rules);
+                Check(Mathf.Abs(origin.transform.position.y - foot) < 0.05f, $"自分（VR）の床が PC の足元の高さへ上がる（{origin.transform.position.y:0.00} / {foot:0.00}）");
+            }
 
             // PC のエモート
             var emote = pc.GetComponent<PCEmoteController>();
@@ -749,7 +776,11 @@ namespace Babel.Testing
             Check(Game.CurrentCheckpoint == placedCount + 1, $"事前配置を越えてチェックポイントが続く（{Game.CurrentCheckpoint}）");
             var generated = Game.Track.GetCheckpoint(placedCount + 1, Game.Rules);
             Check(generated != null && generated.transform.position.y > Game.Track.checkpoints[placedCount - 1].transform.position.y, "生成されたチェックポイントは上にある");
-            Check(Game.CurrentStation != null && Game.CurrentStation.placementVolume != null, "生成区間にも VR の立ち位置と配置範囲がある");
+            if (generated != null)
+            {
+                float r = Vector3.ProjectOnPlane(generated.transform.position - Game.Track.Center, Vector3.up).magnitude;
+                Check(Mathf.Abs(r - Game.Rules.SpiralRadius) < 0.05f, $"生成されたチェックポイントも同じらせんの上（半径 {r:0.00} / {Game.Rules.SpiralRadius:0.00}）");
+            }
             Check(Game.State == GameState.Playing, "ゴールが無いので続く");
             Game.GiveUp();
             yield return new WaitForSeconds(Game.Rules.gameOverDelay + 0.6f);

@@ -6,7 +6,9 @@ namespace Babel.Gameplay
 {
     public enum GameMode
     {
-        Story,
+        /// <summary>決まった数のチェックポイントを通ってゴールする</summary>
+        Normal,
+        /// <summary>チェックポイントが続く限り登る</summary>
         Endless,
     }
 
@@ -26,7 +28,7 @@ namespace Babel.Gameplay
             [Range(1, 5)] public int maxDifficulty;
         }
 
-        public GameMode mode = GameMode.Story;
+        public GameMode mode = GameMode.Normal;
 
         [Header("Inventory")]
         [Min(1)] public int inventoryCapacity = 5;
@@ -48,21 +50,28 @@ namespace Babel.Gameplay
         [Tooltip("補充 1 回ごとに、そのうち 1 個が破壊アイテムになる確率")]
         [Range(0f, 1f)] public float destroyerChancePerRefill = 0.15f;
 
-        [Header("Story")]
+        [Header("Normal")]
         [Tooltip("クリアに必要なチェックポイント数。コースに置かれた数より大きい場合はコース側の数になる。")]
         [Min(0)] public int checkpointsToClear = 4;
 
         [Header("Game Over")]
         [Tooltip("インベントリが空で、PC の到達高さがこの秒数更新されなければゲームオーバー。")]
         [Min(1f)] public float stuckTimeout = 30f;
-        [Tooltip("ゲームオーバー表示からリトライ（ストーリー）/ 結果表示（エンドレス）までの秒数。")]
+        [Tooltip("ゲームオーバー表示からリトライ（通常）/ 結果表示（エンドレス）までの秒数。")]
         [Min(0f)] public float gameOverDelay = 3f;
 
-        [Header("Endless")]
-        [Tooltip("事前配置を使い切ったあと、次のチェックポイントをどれだけ上に作るか (m)")]
-        public float endlessRise = 15f;
-        [Tooltip("次のチェックポイントまでの水平距離 (m)")]
-        public float endlessHorizontal = 12f;
+        [Header("Course (spiral around the VR player)")]
+        [Tooltip("らせんの半径＝腕を伸ばしたときの長さ（等倍の m）。VR プレイヤーの倍率を掛けた値がワールドでの半径になる")]
+        [Min(0.1f)] public float armReach = 0.7f;
+        [Tooltip("らせんが 1 周で登る高さ＝目線の高さ（等倍の m）。VR プレイヤーの倍率を掛ける")]
+        [Min(0.1f)] public float eyeHeight = 1.5f;
+        [Tooltip("チェックポイントの間隔（らせんを回る角度、度）")]
+        [Range(10f, 360f)] public float checkpointAngle = 120f;
+
+        /// <summary>ワールドでのらせんの半径（m）。</summary>
+        public float SpiralRadius => armReach * vrPlayerScale;
+        /// <summary>ワールドでのらせんの 1 周あたりの高さ（m）。</summary>
+        public float SpiralRisePerTurn => eyeHeight * vrPlayerScale;
 
         [Header("Rising Floor (time limit)")]
         [Tooltip("下からせり上がる平面を使うか")]
@@ -75,7 +84,7 @@ namespace Babel.Gameplay
         public float risingMaxLag = 15f;
         [Tooltip("上昇開始時の平面の位置（最高到達高さからの下方距離, m）")]
         public float risingStartDepth = 15f;
-        [Tooltip("ストーリーのリトライ時、復帰位置からこれだけ下まで平面を戻す (m)")]
+        [Tooltip("通常モードのリトライ時、復帰位置からこれだけ下まで平面を戻す (m)")]
         public float risingRetryMargin = 6f;
 
         [Header("Placement")]
@@ -94,14 +103,14 @@ namespace Babel.Gameplay
         [Tooltip("最後に接地した高さからこれ以上落ちたら復帰 (m)")]
         public float fallRespawnDistance = 30f;
 
-        public static GameRules Story() => new GameRules { mode = GameMode.Story };
+        public static GameRules Normal() => new GameRules { mode = GameMode.Normal };
 
         public static GameRules Endless() => new GameRules { mode = GameMode.Endless };
 
         /// <summary>機能テスト用: 詰みにならない・床も上がらない。</summary>
         public static GameRules Sandbox() => new GameRules
         {
-            mode = GameMode.Story,
+            mode = GameMode.Normal,
             stuckTimeout = 99999f,
             checkpointsToClear = 99,
             risingFloorEnabled = false,

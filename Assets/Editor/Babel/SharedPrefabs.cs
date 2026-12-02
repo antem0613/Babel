@@ -35,7 +35,7 @@ namespace Babel.EditorTools
 
         static readonly System.Type[] k_VRGameComponents =
         {
-            typeof(VRPlayerScale), typeof(VRPathPlacer), typeof(VRInventoryView), typeof(VRColorButtons), typeof(VRStationFollower), typeof(VRStatusDisplay),
+            typeof(VRPlayerScale), typeof(VRPathPlacer), typeof(VRInventoryView), typeof(VRColorButtons), typeof(VRCourseFollower), typeof(VRStatusDisplay),
         };
 
         public static void EnsureAll()
@@ -79,7 +79,7 @@ namespace Babel.EditorTools
             SetPrivate(gm, "m_Catalog", AssetDatabase.LoadAssetAtPath<ItemCatalog>(ContentBuilder.CatalogPath));
             SetPrivate(gm, "m_RequireBothRoles", true);
             // コースは m_Track が空なら CourseTrack.Instance を使うので、プレハブでは空のまま
-            SetFieldValue(gm, "m_Rules", GameRules.Story());
+            SetFieldValue(gm, "m_Rules", GameRules.Normal());
             SetFieldValue(gm, "m_Visuals", ContentBuilder.CreateVisualSettings());
             go.AddComponent<VRInventory>();
             go.AddComponent<PlacedPieceRegistry>();

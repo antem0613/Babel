@@ -22,7 +22,7 @@ namespace Babel.EditorTools
         public const string T01 = TestScenesDir + "/T01_PCMovement.unity";
         public const string T02 = TestScenesDir + "/T02_VRPlacement.unity";
         public const string T03 = TestScenesDir + "/T03_Puzzles.unity";
-        public const string T04 = TestScenesDir + "/T04_StoryFlow.unity";
+        public const string T04 = TestScenesDir + "/T04_CourseFlow.unity";
         public const string T05 = TestScenesDir + "/T05_Endless.unity";
         public const string GameScenePath = "Assets/Scenes/GameScene.unity";
 
@@ -56,7 +56,7 @@ namespace Babel.EditorTools
             if (Need(T01)) BuildT01();
             if (Need(T02)) BuildT02();
             if (Need(T03)) BuildT03();
-            if (Need(T04)) BuildCourseScene(T04, GameRules.Story(), "T04 ストーリー通し", true, "vr-place", "story-flow", "story-gameover-retry", "rising-floor");
+            if (Need(T04)) BuildCourseScene(T04, GameRules.Normal(), "T04 通し", true, "vr-place", "course-flow", "gameover-retry", "rising-floor");
             if (Need(T05)) BuildCourseScene(T05, GameRules.Endless(), "T05 エンドレス", true, "endless-generate", "rising-floor");
             EditorSceneManager.OpenScene(T04);
         }
@@ -64,7 +64,7 @@ namespace Babel.EditorTools
         [MenuItem("Babel/Tests/Open T01 PC Movement", priority = 220)] static void OpenT01() => Open(T01);
         [MenuItem("Babel/Tests/Open T02 VR Placement", priority = 221)] static void OpenT02() => Open(T02);
         [MenuItem("Babel/Tests/Open T03 Puzzles", priority = 222)] static void OpenT03() => Open(T03);
-        [MenuItem("Babel/Tests/Open T04 Story Flow", priority = 223)] static void OpenT04() => Open(T04);
+        [MenuItem("Babel/Tests/Open T04 Course Flow", priority = 223)] static void OpenT04() => Open(T04);
         [MenuItem("Babel/Tests/Open T05 Endless", priority = 224)] static void OpenT05() => Open(T05);
 
         static void Open(string path)
@@ -104,8 +104,9 @@ namespace Babel.EditorTools
                 if (go.GetComponent<Camera>() != null) Object.DestroyImmediate(go);
             if (Object.FindFirstObjectByType<Light>() == null) AddLight();
             AddGround();
-            var track = BuildStoryCourse(out _);
-            AddSystems(GameRules.Story(), requireBothRoles: true);
+            var rules = GameRules.Normal();
+            BuildSpiralCourse(out _, rules, rules.checkpointsToClear, goal: true);
+            AddSystems(rules, requireBothRoles: true);
             AddRigs();
             FinishScene(scene, GameScenePath);
         }
@@ -149,31 +150,18 @@ namespace Babel.EditorTools
             FinishScene(scene, T01);
         }
 
-        /// <summary>T02: VR のインベントリ・配置・回転・破壊。</summary>
+        /// <summary>T02: VR のインベントリ・配置・回転・破壊。中心に VR、まわりにらせんのコース（チェックポイント 1 つ）。</summary>
         static void BuildT02()
         {
             var scene = NewScene();
             AddLight();
             AddGround();
-            var course = new GameObject("Course").transform;
-            var track = AddTrack(course, new Vector3(0, 0, -2));
+            var rules = GameRules.Sandbox();
+            BuildSpiralCourse(out var course, rules, 1, goal: false);
 
-            // 配置範囲: スポーンの前方 20 m 四方、高さ 12 m
-            var station = AddStation(course, "Station 0", new Vector3(-12, 5, 8), new Vector3(1, 0, 0),
-                new Vector3(0, 6, 10), Quaternion.identity, new Vector3(20, 12, 20));
-            track.stations.Add(station);
+            Label(course, "T02 VR 配置: カプセルを握る→手元に出る→離して確定（カプセルで離すと戻す） / スティック左右で回転\nF9 破壊アイテム / F3 補充", new Vector3(0, 9, 12), 1.2f);
 
-            // 目標のチェックポイント（高台）
-            Box(course, "TargetDeck", new Vector3(4, 5.75f, 16), new Vector3(4, 0.5f, 4), ContentBuilder.PathMaterial);
-            var cp = AddCheckpoint(course, "Checkpoint 0", new Vector3(4, 6, 16));
-            track.checkpoints.Add(cp);
-            var station1 = AddStation(course, "Station 1", new Vector3(-8, 11, 20), new Vector3(1, 0, 0),
-                new Vector3(4, 12, 22), Quaternion.identity, new Vector3(16, 12, 12));
-            track.stations.Add(station1);
-
-            Label(course, "T02 VR 配置: カプセルを握る→離して確定（カプセルで離すと戻す） / スティック左右で回転\nF9 破壊アイテム / F3 補充", new Vector3(0, 9, 22), 1.2f);
-
-            AddSystems(GameRules.Sandbox(), requireBothRoles: false);
+            AddSystems(rules, requireBothRoles: false);
             AddRigs();
             AddTestHarness(PlayerRole.VR, requireBothRoles: false, "vr-place", "vr-destroy", "vr-placer-ui");
             FinishScene(scene, T02);
@@ -211,39 +199,36 @@ namespace Babel.EditorTools
             var scene = NewScene();
             AddLight();
             AddGround();
-            var track = BuildStoryCourse(out var course);
-            Label(course, $"{title}\nF2 目の前に配置 / F5 次のチェックポイント", new Vector3(0, 5, -8), 1.2f);
+            BuildSpiralCourse(out var course, rules, 2, goal: rules.mode == GameMode.Normal);
+            Label(course, $"{title}\nF2 目の前に配置 / F5 次のチェックポイント", new Vector3(0, 5, -12), 1.2f);
             AddSystems(rules, requireBothRoles: false);
             AddRigs();
             if (test) AddTestHarness(PlayerRole.PC, requireBothRoles: false, scenarios);
             FinishScene(scene, path);
         }
 
-        /// <summary>スポーン → CP0 → CP1 → ゴール。区間ごとに VR の立ち位置と配置範囲がある。</summary>
-        static CourseTrack BuildStoryCourse(out Transform course)
+        /// <summary>
+        /// 中心（原点）に VR が立ち、PC はまわりをらせん状に登るコース。スポーン → CP0 → … → ゴール。
+        /// 位置は CourseTrack がらせんの計算で決める（ここでは同じ計算でエディタ上にも並べておく）。
+        /// 足場はチェックポイント・ゴールの子にするので、一緒に動く。
+        /// </summary>
+        static CourseTrack BuildSpiralCourse(out Transform course, GameRules rules, int checkpointCount, bool goal)
         {
             course = new GameObject("Course").transform;
-            var track = AddTrack(course, new Vector3(0, 0, 0));
+            var track = AddTrack(course, Vector3.zero, spiral: true);
 
-            var points = new[]
+            for (int i = 0; i < checkpointCount; i++)
             {
-                new Vector3(0, 0, 0),      // spawn
-                new Vector3(0, 6, 14),     // CP0
-                new Vector3(14, 12, 14),   // CP1
-                new Vector3(14, 18, 0),    // goal
-            };
-
-            for (int i = 1; i < points.Length; i++)
-            {
-                var p = points[i];
-                Box(course, $"Deck{i}", p + new Vector3(0, -0.25f, 0), new Vector3(4, 0.5f, 4), ContentBuilder.PathMaterial);
-                if (i < points.Length - 1) track.checkpoints.Add(AddCheckpoint(course, $"Checkpoint {i - 1}", p));
-                else track.goal = AddGoal(course, "Goal", p);
+                var cp = AddCheckpoint(course, $"Checkpoint {i}", Vector3.zero);
+                Box(cp.transform, "Deck", new Vector3(0, -0.25f, 0), new Vector3(4, 0.5f, 4), ContentBuilder.PathMaterial);
+                track.checkpoints.Add(cp);
             }
-
-            for (int s = 0; s < points.Length - 1; s++)
-                track.stations.Add(AddSectionStation(course, s, points[s], points[s + 1]));
-
+            if (goal)
+            {
+                track.goal = AddGoal(course, "Goal", Vector3.zero);
+                Box(track.goal.transform, "Deck", new Vector3(0, -0.25f, 0), new Vector3(4, 0.5f, 4), ContentBuilder.PathMaterial);
+            }
+            track.ApplySpiralLayout(rules);
             return track;
         }
 
@@ -282,54 +267,16 @@ namespace Babel.EditorTools
             g.isStatic = true;
         }
 
-        static CourseTrack AddTrack(Transform course, Vector3 spawn)
+        /// <param name="spiral">らせんのコースにするか。オフならシーンに置いた位置のまま（機能テストの展示場用）</param>
+        static CourseTrack AddTrack(Transform course, Vector3 spawn, bool spiral = false)
         {
             var track = course.gameObject.AddComponent<CourseTrack>();
+            track.spiralLayout = spiral;
             var sp = new GameObject("PC Spawn").transform;
             sp.SetParent(course, false);
             sp.position = spawn;
             track.pcSpawn = sp;
             return track;
-        }
-
-        static VRStation AddStation(Transform course, string name, Vector3 position, Vector3 lookDir, Vector3 volumeCenter, Quaternion volumeRot, Vector3 volumeSize)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(course, false);
-            go.transform.position = position;
-            go.transform.rotation = Quaternion.LookRotation(lookDir, Vector3.up);
-            var st = go.AddComponent<VRStation>();
-            // 立ち位置の足場（見えるように）
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            floor.name = "StationFloor";
-            floor.transform.SetParent(go.transform, false);
-            floor.transform.localPosition = new Vector3(0, -0.05f, 0);
-            floor.transform.localScale = new Vector3(2f, 0.05f, 2f);
-            floor.GetComponent<Renderer>().sharedMaterial = ContentBuilder.CheckpointMaterial;
-            floor.AddComponent<PlacementIgnore>();
-
-            var vol = new GameObject($"{name} PlacementVolume");
-            vol.transform.SetParent(course, false);
-            vol.transform.SetPositionAndRotation(volumeCenter, volumeRot);
-            var box = vol.AddComponent<BoxCollider>();
-            box.isTrigger = true;
-            box.size = volumeSize;
-            st.placementVolume = box;
-            return st;
-        }
-
-        /// <summary>from → to の区間用。VR は区間の横・少し上から見下ろす。</summary>
-        static VRStation AddSectionStation(Transform course, int section, Vector3 from, Vector3 to)
-        {
-            var flat = Vector3.ProjectOnPlane(to - from, Vector3.up);
-            var dir = flat.normalized;
-            var side = Vector3.Cross(Vector3.up, dir);
-            var mid = (from + to) * 0.5f;
-            var pos = mid - side * 11f + Vector3.up * 5f;
-            var look = Vector3.ProjectOnPlane(mid - pos, Vector3.up);
-            float height = Mathf.Abs(to.y - from.y) + 10f;
-            var size = new Vector3(14f, height, flat.magnitude + 8f);
-            return AddStation(course, $"Station {section}", pos, look, mid + Vector3.up * 2f, Quaternion.LookRotation(dir, Vector3.up), size);
         }
 
         static Checkpoint AddCheckpoint(Transform course, string name, Vector3 position)

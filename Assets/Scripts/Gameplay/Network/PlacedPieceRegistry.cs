@@ -11,7 +11,7 @@ namespace Babel.Gameplay
         public int itemId;
         public Vector3 position;
         public byte rotationStep;
-        /// <summary>置いたときの区間。ストーリーのリトライでその区間の道だけ消すのに使う。</summary>
+        /// <summary>置いたときの区間。通常モードのリトライでその区間の道だけ消すのに使う。</summary>
         public int section;
 
         public Quaternion Rotation => PlacementRules.RotationFromStep(rotationStep);
@@ -177,7 +177,7 @@ namespace Babel.Gameplay
             return false;
         }
 
-        /// <summary>区間 fromSection 以降に置かれた道を消す（ストーリーのリトライ用）。</summary>
+        /// <summary>区間 fromSection 以降に置かれた道を消す（通常モードのリトライ用）。</summary>
         public void AuthorityRemoveFromSection(int fromSection)
         {
             if (!IsOwner) return;

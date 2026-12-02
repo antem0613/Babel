@@ -13,7 +13,7 @@ namespace Babel.Gameplay
         public static VRInventory Instance { get; private set; }
 
         readonly NetworkList<int> m_Items = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
-        /// <summary>チェックポイント通過時点の中身。ストーリーのリトライで戻す。</summary>
+        /// <summary>チェックポイント通過時点の中身。通常モードのリトライで戻す。</summary>
         readonly NetworkList<int> m_Snapshot = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         /// <summary>中身が変わったとき（全クライアント）。</summary>

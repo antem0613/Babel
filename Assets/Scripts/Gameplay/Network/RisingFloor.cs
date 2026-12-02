@@ -139,7 +139,7 @@ namespace Babel.Gameplay
             m_GraceUntil = Time.time + k_Grace;
         }
 
-        /// <summary>ストーリーのリトライ時。復帰位置の下まで平面を戻す。</summary>
+        /// <summary>通常モードのリトライ時。復帰位置の下まで平面を戻す。</summary>
         public void AuthorityOnRetry(float respawnY)
         {
             if (!IsOwner || !m_Active.Value || Config == null) return;

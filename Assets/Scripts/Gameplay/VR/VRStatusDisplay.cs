@@ -119,8 +119,8 @@ namespace Babel.Gameplay
             var inv = VRInventory.Instance;
             int count = inv != null ? inv.Count : 0;
             int cap = inv != null ? inv.Capacity : 0;
-            string progress = game.Mode == GameMode.Story
-                ? $"CP {game.CurrentCheckpoint + 1}/{game.StoryCheckpointCount}"
+            string progress = game.Mode == GameMode.Normal
+                ? $"CP {game.CurrentCheckpoint + 1}/{game.CheckpointsToClear}"
                 : $"CP {game.CurrentCheckpoint + 1}  高さ {game.MaxHeight:0}m";
 
             switch (game.State)

@@ -10,9 +10,9 @@ namespace Babel.Gameplay
         /// <summary>PC と VR がそろうのを待っている</summary>
         Waiting,
         Playing,
-        /// <summary>詰み。ストーリーはしばらくしてリトライ、エンドレスは Ended へ</summary>
+        /// <summary>詰み。通常はしばらくしてリトライ、エンドレスは Ended へ</summary>
         GameOver,
-        /// <summary>ストーリーをクリアした</summary>
+        /// <summary>通常モードをクリアした</summary>
         Cleared,
         /// <summary>エンドレスが終わって結果を出している</summary>
         Ended,
@@ -89,11 +89,10 @@ namespace Babel.Gameplay
         public int Attempt => m_Attempt.Value;
         public int PlacedTotal => m_PlacedTotal.Value;
         public GameMode Mode => m_Rules.mode;
-        public int StoryCheckpointCount => Track != null ? Track.StoryCheckpointCount(m_Rules) : 0;
+        public int CheckpointsToClear => Track != null ? Track.CheckpointsToClear(m_Rules) : 0;
 
-        public bool IsGoalActive => Mode == GameMode.Story && m_CurrentCheckpoint.Value >= StoryCheckpointCount - 1;
+        public bool IsGoalActive => Mode == GameMode.Normal && m_CurrentCheckpoint.Value >= CheckpointsToClear - 1;
 
-        public VRStation CurrentStation => Track != null ? Track.GetStation(Section, m_Rules) : null;
 
         public double Now => NetworkManager != null && NetworkManager.IsListening ? NetworkManager.ServerTime.Time : Time.timeAsDouble;
 
@@ -186,7 +185,7 @@ namespace Babel.Gameplay
                 case GameState.GameOver:
                     if (Now - m_GameOverTime.Value >= m_Rules.gameOverDelay)
                     {
-                        if (Mode == GameMode.Story) AuthorityRetry();
+                        if (Mode == GameMode.Normal) AuthorityRetry();
                         else
                         {
                             m_EndTime.Value = m_GameOverTime.Value;
@@ -291,15 +290,15 @@ namespace Babel.Gameplay
         void AuthorityReachCheckpoint(int index)
         {
             if (m_State.Value != GameState.Playing || index != m_CurrentCheckpoint.Value + 1) return;
-            if (Mode == GameMode.Story && index >= StoryCheckpointCount) return;
+            if (Mode == GameMode.Normal && index >= CheckpointsToClear) return;
 
             m_CurrentCheckpoint.Value = index;
             m_LastProgressTime.Value = Now;
             AuthorityRefill(m_Rules.refillPerCheckpoint);
             VRInventory.Instance?.AuthorityTakeSnapshot();
 
-            string msg = Mode == GameMode.Story
-                ? (IsGoalActive ? $"チェックポイント {index + 1}/{StoryCheckpointCount} 通過！ゴールが開きました" : $"チェックポイント {index + 1}/{StoryCheckpointCount} 通過！")
+            string msg = Mode == GameMode.Normal
+                ? (IsGoalActive ? $"チェックポイント {index + 1}/{CheckpointsToClear} 通過！ゴールが開きました" : $"チェックポイント {index + 1}/{CheckpointsToClear} 通過！")
                 : $"チェックポイント {index + 1} 通過！";
             AnnounceRpc(msg);
         }
@@ -317,10 +316,10 @@ namespace Babel.Gameplay
             if (m_State.Value != GameState.Playing) return;
             m_GameOverTime.Value = Now;
             m_State.Value = GameState.GameOver;
-            AnnounceRpc(Mode == GameMode.Story ? $"ゲームオーバー: {reason}（チェックポイントからやり直します）" : $"ゲームオーバー: {reason}");
+            AnnounceRpc(Mode == GameMode.Normal ? $"ゲームオーバー: {reason}（チェックポイントからやり直します）" : $"ゲームオーバー: {reason}");
         }
 
-        /// <summary>ストーリーのリトライ: 今の区間に置いた道を消し、インベントリをチェックポイント時点に戻す。</summary>
+        /// <summary>通常モードのリトライ: 今の区間に置いた道を消し、インベントリをチェックポイント時点に戻す。</summary>
         void AuthorityRetry()
         {
             PlacedPieceRegistry.Instance?.AuthorityRemoveFromSection(Section);
@@ -466,7 +465,7 @@ namespace Babel.Gameplay
                 case DebugCommand.NextCheckpoint:
                     {
                         int next = m_CurrentCheckpoint.Value + 1;
-                        if (Mode == GameMode.Story && next >= StoryCheckpointCount)
+                        if (Mode == GameMode.Normal && next >= CheckpointsToClear)
                         {
                             AuthorityReachGoal();
                             break;

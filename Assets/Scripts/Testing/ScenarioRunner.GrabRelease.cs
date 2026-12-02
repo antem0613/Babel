@@ -18,8 +18,7 @@ namespace Babel.Testing
         IEnumerator VRGrabRelease()
         {
             var origin = FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
-            var station = Game.CurrentStation;
-            if (origin == null || station == null || station.placementVolume == null) { Check(false, "VR ロールで配置範囲のあるシーン（T02）で実行"); yield break; }
+            if (origin == null || Game.Track == null) { Check(false, "VR ロールでコースのあるシーン（T02）で実行"); yield break; }
             yield return EnsureItems();
             yield return new WaitForSeconds(0.5f);
 
@@ -67,7 +66,7 @@ namespace Babel.Testing
             yield return Grab();
             Check(placer.IsActive && placer.ActiveSlot == slot, "手を当ててグリップするとカプセルを掴める");
             Check(Miniature() != null && !Miniature().activeSelf, "掴んだ直後からカプセルの中身が見えない");
-            AimAt(station.placementVolume.bounds.center);
+            AimAt(FreeSpot());
             yield return new WaitForSeconds(0.2f);
             Check(!Miniature().activeSelf, "手を動かしている間もカプセルの中身が見えない");
             Check(Ghost() != null && Ghost().activeSelf && !placer.IsReturning, "手をカプセルから離すとプレビューが出る");
@@ -101,12 +100,12 @@ namespace Babel.Testing
             Check(placer.IsReturning && Miniature().activeSelf && !Ghost().activeSelf, "手をカプセルに戻すと中身が見え、プレビューが消える");
             Check(grid == null || !grid.gameObject.activeSelf, "戻す位置ではマス目も消える");
 
-            // 目安の範囲の外でも置けて、マス目も出る
-            AimAt(station.placementVolume.bounds.max + new Vector3(8f, 2f, 8f));
+            // コースから離れた場所でも置けて、マス目も出る
+            AimAt(Game.Track.Center + new Vector3(20f, 8f, 20f));
             yield return new WaitForSeconds(0.2f);
             Check(grid != null && grid.gameObject.activeSelf && gridMesh.bounds.size.x > 0.1f && gridMesh.bounds.size.y > 0.1f,
-                $"範囲の外でもマス目が出る（大きさ {(gridMesh != null ? gridMesh.bounds.size : Vector3.zero)}）");
-            Check(placer.LastResult == PlacementResult.Ok, $"範囲の外でも置ける判定（{placer.LastResult}）");
+                $"離れた場所でもマス目が出る（大きさ {(gridMesh != null ? gridMesh.bounds.size : Vector3.zero)}）");
+            Check(placer.LastResult == PlacementResult.Ok, $"離れた場所でも置ける判定（{placer.LastResult}）");
 
             // 掴んでいる間もカプセルは体についてくる
             var before = capsule.position;
@@ -123,7 +122,7 @@ namespace Babel.Testing
 
             // --- 置く ---
             yield return Grab();
-            var center = station.placementVolume.bounds.center;
+            var center = FreeSpot();
             AimAt(center);
             yield return new WaitForSeconds(0.3f);
             Debug.Log($"[Scenario] info: 離す直前 判定 {placer.LastResult} プレビュー {(Ghost() != null ? Ghost().transform.position.ToString() : "-")}");
@@ -160,6 +159,8 @@ namespace Babel.Testing
                 Check(allHidden && (origin.Camera.cullingMask & (1 << hidden)) == 0, "自分のアバター（頭・手）は自分のカメラに映らない");
             }
             Debug.Log($"[Scenario] info: 目の高さ（床から） {origin.Camera.transform.position.y - origin.transform.position.y:0.00} m");
+            var flat = Vector3.ProjectOnPlane(origin.Camera.transform.position - Game.Track.Center, Vector3.up);
+            Check(flat.magnitude < 0.5f, $"VR はコースの中心に立つ（中心から {flat.magnitude:0.00} m）");
             float foot = Game.Track.FootHeight(Game.CurrentCheckpoint, Game.Rules);
             Check(Mathf.Abs(origin.transform.position.y - foot) < 0.01f, $"今の床の高さが PC の足元に合う（床 {origin.transform.position.y:0.00} / 足元 {foot:0.00} / cp {Game.CurrentCheckpoint}）");
 

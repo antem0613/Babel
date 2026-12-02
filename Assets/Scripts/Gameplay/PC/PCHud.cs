@@ -110,7 +110,7 @@ namespace Babel.Gameplay
             if (game == null) return "ゲーム未配置";
             if (!game.IsSpawned) return "接続待ち…";
 
-            string mode = game.Mode == GameMode.Story ? "ストーリー" : "エンドレス";
+            string mode = game.Mode == GameMode.Normal ? "通常" : "エンドレス";
             string state = game.State switch
             {
                 GameState.Waiting => "VR プレイヤーを待っています",
@@ -120,8 +120,8 @@ namespace Babel.Gameplay
                 GameState.Ended => "終了",
                 _ => "",
             };
-            string cp = game.Mode == GameMode.Story
-                ? $"チェックポイント {game.CurrentCheckpoint + 1}/{game.StoryCheckpointCount}{(game.IsGoalActive ? "（ゴールへ！）" : "")}"
+            string cp = game.Mode == GameMode.Normal
+                ? $"チェックポイント {game.CurrentCheckpoint + 1}/{game.CheckpointsToClear}{(game.IsGoalActive ? "（ゴールへ！）" : "")}"
                 : $"チェックポイント {game.CurrentCheckpoint + 1}";
             var inv = VRInventory.Instance;
             int count = inv != null ? inv.Count : 0;

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Babel.Gameplay
 {
-    /// <summary>ストーリーモードのゴール。最後のチェックポイントを通過したあとだけ有効。</summary>
+    /// <summary>通常モードのゴール。最後のチェックポイントを通過したあとだけ有効。</summary>
     public class Goal : Checkpoint
     {
         [Tooltip("ゴールが有効になったら表示するもの（任意）")]

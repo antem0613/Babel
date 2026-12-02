@@ -22,7 +22,7 @@ namespace Babel.Testing
             sb.AppendLine($"role={RoleResolver.Current} listening={nm != null && nm.IsListening} host={nm != null && nm.IsHost} authority={GameAuthority.HasAuthority} clients={(nm != null && nm.IsServer ? nm.ConnectedClientsIds.Count : -1)}");
             var game = GameManager.Instance;
             if (game != null && game.IsSpawned)
-                sb.AppendLine($"state={game.State} mode={game.Mode} cp={game.CurrentCheckpoint} section={game.Section} storyCps={game.StoryCheckpointCount} goalActive={game.IsGoalActive} maxHeight={game.MaxHeight:0.00} placedTotal={game.PlacedTotal} attempt={game.Attempt} elapsed={game.ElapsedSeconds:0.0} stuckIn={game.StuckRemaining:0.0}");
+                sb.AppendLine($"state={game.State} mode={game.Mode} cp={game.CurrentCheckpoint} section={game.Section} cpsToClear={game.CheckpointsToClear} goalActive={game.IsGoalActive} maxHeight={game.MaxHeight:0.00} placedTotal={game.PlacedTotal} attempt={game.Attempt} elapsed={game.ElapsedSeconds:0.0} stuckIn={game.StuckRemaining:0.0}");
             else sb.AppendLine("game=not spawned");
 
             var inv = VRInventory.Instance;
@@ -101,14 +101,14 @@ namespace Babel.Testing
             foreach (var n in origin.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>())
                 if (n.transform.parent.name.Contains("Right")) right = n;
             placer.Begin(slot, inv[slot], right);
-            var station = GameManager.Instance != null ? GameManager.Instance.CurrentStation : null;
-            if (args.Length > 1 && args[1] == "aim" && right != null && station != null && station.placementVolume != null)
+            var game = GameManager.Instance;
+            if (args.Length > 1 && args[1] == "aim" && right != null && game != null && game.Track != null)
             {
-                // 手のトラッキングを止め、手を配置範囲の中心へ動かす（道は手元に出る）
+                // 手のトラッキングを止め、手を今の区間のらせんの途中へ動かす（道は手元に出る）
                 var hand = right.transform.parent;
                 foreach (var mb in hand.GetComponents<MonoBehaviour>())
                     if (mb.GetType().Name.Contains("TrackedPoseDriver")) mb.enabled = false;
-                var point = station.placementVolume.bounds.center;
+                var point = game.Track.SectionPoint(game.Section, 0.5f, game.Rules) + Vector3.up;
                 hand.position += point - right.transform.position;
                 return $"holding slot {slot}, hand at {Fmt(right.transform.position)}";
             }

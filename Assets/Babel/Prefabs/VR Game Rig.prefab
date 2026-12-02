@@ -163,7 +163,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1117f05b92b3b954396abc58e75286c7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRStationFollower
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRCourseFollower
   m_MatchPCFootHeight: 1
 --- !u!114 &4506481778107616841
 MonoBehaviour:

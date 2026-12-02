@@ -4,11 +4,16 @@ using UnityEngine;
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// コース全体の配置（スポーン、チェックポイント、VR の立ち位置、ゴール）。
+    /// コース全体の配置（スポーン、チェックポイント、ゴール）。
+    ///
+    /// VR プレイヤーはコースの中心（この Transform の位置）に立ち、PC プレイヤーはそのまわりをらせん状に回りながら登る。
+    /// らせんの半径は VR プレイヤーが腕を伸ばした長さ、1 周で登る高さは VR プレイヤーの目線の高さ
+    /// （<see cref="GameRules.SpiralRadius"/> / <see cref="GameRules.SpiralRisePerTurn"/>）。
+    /// <see cref="spiralLayout"/> がオンなら、起動時にスポーン・チェックポイント・ゴールをらせん上に並べ直す
+    /// （大きさや半径を調整してもコースが合う）。
     ///
     /// 区間 s は「チェックポイント s-1（s=0 はスポーン）からチェックポイント s まで」。
-    /// VR は区間 s の間 <c>stations[s]</c> に立ち、その配置範囲に道を置く。
-    /// エンドレスで事前配置を使い切ったら、同じ計算で全クライアントが同じ位置に次を生成する。
+    /// エンドレスで事前配置を使い切ったら、同じらせんの続きに全クライアントが同じ位置で次を生成する。
     /// </summary>
     public class CourseTrack : MonoBehaviour
     {
@@ -16,21 +21,20 @@ namespace Babel.Gameplay
 
         public Transform pcSpawn;
         public List<Checkpoint> checkpoints = new();
-        [Tooltip("区間ごとの VR の立ち位置。要素数はチェックポイント数 + 1 が基本。足りなければ最後のものを使う。")]
-        public List<VRStation> stations = new();
         public Goal goal;
+
+        [Tooltip("起動時にスポーン・チェックポイント・ゴールを、中心（この位置）のまわりのらせん上に並べ直す。" +
+                 "オフならシーンに置いた位置のまま（機能テスト用の展示場など）")]
+        public bool spiralLayout = true;
+        [Tooltip("スポーンの向き（中心から見た角度、度）。0 で +X 方向")]
+        public float startAngle = 0f;
 
         [Header("Endless generation")]
         [Tooltip("生成するチェックポイントの見た目の元。未設定なら最後のチェックポイントを複製する。")]
         public Checkpoint endlessCheckpointTemplate;
-        [Tooltip("生成区間の配置範囲の大きさ（横, 縦の余白, 奥行きの余白）")]
-        public Vector3 endlessVolumePadding = new Vector3(16f, 10f, 10f);
-        [Tooltip("生成区間で VR が立つ位置の横方向の距離")]
-        public float endlessStationSideOffset = 10f;
-        public float endlessStationHeightOffset = 4f;
 
         readonly Dictionary<int, Checkpoint> m_GeneratedCheckpoints = new();
-        readonly Dictionary<int, VRStation> m_GeneratedStations = new();
+        static GameRules s_DefaultRules;
 
         void Awake()
         {
@@ -38,6 +42,7 @@ namespace Babel.Gameplay
             for (int i = 0; i < checkpoints.Count; i++)
                 if (checkpoints[i] != null) checkpoints[i].Index = i;
             if (goal != null) goal.Index = -1;
+            if (spiralLayout) ApplySpiralLayout(Rules);
         }
 
         void OnDestroy()
@@ -45,17 +50,77 @@ namespace Babel.Gameplay
             if (Instance == this) Instance = null;
         }
 
+        /// <summary>このコースのルール。GameManager の Awake より先に呼ばれてもよいよう、シーンから探す。</summary>
+        GameRules Rules
+        {
+            get
+            {
+                var gm = GameManager.Instance != null ? GameManager.Instance : FindFirstObjectByType<GameManager>(FindObjectsInactive.Include);
+                return gm != null && gm.Rules != null ? gm.Rules : s_DefaultRules ??= new GameRules();
+            }
+        }
+
+        // ---- らせん ----
+
+        /// <summary>VR プレイヤーが立つ中心（水平位置）。高さはスポーンの高さ。</summary>
+        public Vector3 Center => transform.position;
+
+        /// <summary>スポーンから angle 度回った位置のらせん上の点（PC の足元）。</summary>
+        public Vector3 SpiralPoint(float angle, GameRules rules)
+        {
+            rules ??= Rules;
+            float a = (startAngle + angle) * Mathf.Deg2Rad;
+            var offset = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * rules.SpiralRadius;
+            return Center + offset + Vector3.up * (angle / 360f * rules.SpiralRisePerTurn);
+        }
+
+        /// <summary>らせんの進む向き（その点での接線）。</summary>
+        public Vector3 SpiralForward(float angle)
+        {
+            float a = (startAngle + angle) * Mathf.Deg2Rad;
+            // 角度が増える向き（上から見て反時計回り）
+            return new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a));
+        }
+
+        /// <summary>チェックポイント index（-1 = スポーン）の、らせん上の角度。</summary>
+        static float CheckpointAngle(int index, GameRules rules) => (index + 1) * rules.checkpointAngle;
+
+        /// <summary>区間 section の途中（t = 0 で始点、1 で終点）のらせん上の点。</summary>
+        public Vector3 SectionPoint(int section, float t, GameRules rules)
+        {
+            rules ??= Rules;
+            return SpiralPoint(Mathf.Lerp(CheckpointAngle(section - 1, rules), CheckpointAngle(section, rules), t), rules);
+        }
+
+        /// <summary>スポーン・チェックポイント・ゴールをらせん上に並べる（起動時。エディタでコースを作るときにも使う）。</summary>
+        public void ApplySpiralLayout(GameRules rules)
+        {
+            if (pcSpawn != null)
+                pcSpawn.SetPositionAndRotation(SpiralPoint(0f, rules), Quaternion.LookRotation(SpiralForward(0f), Vector3.up));
+            for (int i = 0; i < checkpoints.Count; i++)
+                if (checkpoints[i] != null) Place(checkpoints[i].transform, CheckpointAngle(i, rules), rules);
+            if (goal != null) Place(goal.transform, CheckpointAngle(checkpoints.Count, rules), rules);
+        }
+
+        void Place(Transform t, float angle, GameRules rules) =>
+            t.SetPositionAndRotation(SpiralPoint(angle, rules), Quaternion.LookRotation(SpiralForward(angle), Vector3.up));
+
+        // ---- 位置 ----
+
         /// <summary>
         /// PC プレイヤーが立つ足元の高さ。lastCheckpoint = -1 ならスポーン地点、それ以外はそのチェックポイントの復帰位置。
         /// </summary>
-        public float FootHeight(int lastCheckpoint, GameRules rules)
+        public float FootHeight(int lastCheckpoint, GameRules rules) => RespawnPoint(lastCheckpoint, rules).y;
+
+        /// <summary>PC プレイヤーの復帰地点（足元）。lastCheckpoint = -1 ならスポーン地点。</summary>
+        public Vector3 RespawnPoint(int lastCheckpoint, GameRules rules)
         {
             if (lastCheckpoint >= 0)
             {
                 var cp = GetCheckpoint(lastCheckpoint, rules);
-                if (cp != null) return (cp.respawnPoint != null ? cp.respawnPoint : cp.transform).position.y;
+                if (cp != null) return (cp.respawnPoint != null ? cp.respawnPoint : cp.transform).position;
             }
-            return SpawnHeight;
+            return pcSpawn != null ? pcSpawn.position : Center;
         }
 
         public float SpawnHeight => pcSpawn != null ? pcSpawn.position.y : 0f;
@@ -64,8 +129,8 @@ namespace Babel.Gameplay
             ? new Pose(pcSpawn.position + Vector3.up * 0.1f, Quaternion.Euler(0f, pcSpawn.eulerAngles.y, 0f))
             : new Pose(Vector3.up, Quaternion.identity);
 
-        /// <summary>ストーリーでクリアに必要なチェックポイント数。</summary>
-        public int StoryCheckpointCount(GameRules rules)
+        /// <summary>通常モードでクリアに必要なチェックポイント数。</summary>
+        public int CheckpointsToClear(GameRules rules)
         {
             int n = checkpoints.Count;
             return rules != null ? Mathf.Clamp(rules.checkpointsToClear, 0, n) : n;
@@ -87,26 +152,7 @@ namespace Babel.Gameplay
             return GetOrGenerateCheckpoint(index, rules);
         }
 
-        public VRStation GetStation(int section, GameRules rules)
-        {
-            if (section < 0) section = 0;
-            if (section < stations.Count) return stations[section];
-            if (rules != null && rules.mode == GameMode.Endless && section > checkpoints.Count - 1 && checkpoints.Count > 0)
-                return GetOrGenerateStation(section, rules);
-            return stations.Count > 0 ? stations[stations.Count - 1] : null;
-        }
-
         // ---- エンドレス用の生成（決定的） ----
-
-        Vector3 CheckpointPosition(int index, GameRules rules)
-        {
-            if (index < checkpoints.Count) return checkpoints[index].transform.position;
-            if (index < 0) return SpawnPose.position;
-            var prev = CheckpointPosition(index - 1, rules);
-            return prev + Direction(index) * rules.endlessHorizontal + Vector3.up * rules.endlessRise;
-        }
-
-        static Vector3 Direction(int index) => Quaternion.Euler(0f, 72f * index, 0f) * Vector3.forward;
 
         Checkpoint GetOrGenerateCheckpoint(int index, GameRules rules)
         {
@@ -116,46 +162,12 @@ namespace Babel.Gameplay
                 : checkpoints.Count > 0 ? checkpoints[checkpoints.Count - 1] : null;
             if (template == null) return null;
 
-            var pos = CheckpointPosition(index, rules);
-            var rot = Quaternion.LookRotation(Direction(index), Vector3.up);
-            cp = Instantiate(template, pos, rot, transform);
+            float angle = CheckpointAngle(index, rules);
+            cp = Instantiate(template, SpiralPoint(angle, rules), Quaternion.LookRotation(SpiralForward(angle), Vector3.up), transform);
             cp.name = $"Checkpoint (generated {index})";
             cp.Index = index;
             m_GeneratedCheckpoints[index] = cp;
             return cp;
-        }
-
-        VRStation GetOrGenerateStation(int section, GameRules rules)
-        {
-            if (m_GeneratedStations.TryGetValue(section, out var st) && st != null) return st;
-
-            var from = CheckpointPosition(section - 1, rules);
-            var to = CheckpointPosition(section, rules);
-            var flat = Vector3.ProjectOnPlane(to - from, Vector3.up);
-            var dir = flat.sqrMagnitude > 0.01f ? flat.normalized : Vector3.forward;
-            var side = Vector3.Cross(Vector3.up, dir);
-            var mid = (from + to) * 0.5f;
-
-            var stationGo = new GameObject($"VRStation (generated {section})");
-            stationGo.transform.SetParent(transform, false);
-            stationGo.transform.position = mid + side * endlessStationSideOffset + Vector3.up * endlessStationHeightOffset;
-            var look = Vector3.ProjectOnPlane(mid - stationGo.transform.position, Vector3.up);
-            stationGo.transform.rotation = Quaternion.LookRotation(look.sqrMagnitude > 0.01f ? look : dir, Vector3.up);
-            st = stationGo.AddComponent<VRStation>();
-
-            var volumeGo = new GameObject("PlacementVolume");
-            volumeGo.transform.SetParent(transform, false);
-            volumeGo.transform.SetPositionAndRotation(mid, Quaternion.LookRotation(dir, Vector3.up));
-            var box = volumeGo.AddComponent<BoxCollider>();
-            box.isTrigger = true;
-            float length = flat.magnitude + endlessVolumePadding.z;
-            float height = Mathf.Abs(to.y - from.y) + endlessVolumePadding.y;
-            box.size = new Vector3(endlessVolumePadding.x, height, length);
-            box.center = Vector3.zero;
-            st.placementVolume = box;
-
-            m_GeneratedStations[section] = st;
-            return st;
         }
     }
 }

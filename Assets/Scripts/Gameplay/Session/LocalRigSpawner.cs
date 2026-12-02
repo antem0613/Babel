@@ -83,8 +83,8 @@ namespace Babel.Gameplay
                 foreach (var other in FindObjectsByType<XROrigin>(FindObjectsSortMode.None))
                     other.gameObject.SetActive(false);
 
-                var station = m_Track != null && m_Track.stations.Count > 0 ? m_Track.stations[0] : null;
-                if (station != null) m_VRRig.transform.SetPositionAndRotation(station.StandPose.position, station.StandPose.rotation);
+                // コースの中心（らせんの軸）に立つ。高さと向きは VRCourseFollower が PC に合わせる
+                if (m_Track != null) m_VRRig.transform.position = m_Track.Center;
                 m_VRRig.SetActive(true);
                 origin = m_VRRig.GetComponentInChildren<XROrigin>();
             }
@@ -104,7 +104,7 @@ namespace Babel.Gameplay
             Ensure<VRPathPlacer>(go);
             Ensure<VRInventoryView>(go);
             Ensure<VRColorButtons>(go);
-            Ensure<VRStationFollower>(go);
+            Ensure<VRCourseFollower>(go);
             Ensure<VRStatusDisplay>(go);
 
             // PC 用に置かれたカメラ等があれば止める
