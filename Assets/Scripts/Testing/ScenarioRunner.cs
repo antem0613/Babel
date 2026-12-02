@@ -714,6 +714,21 @@ namespace Babel.Testing
 
             yield return TeleportAndSettle(Game.Track.SpawnPose.position);
 
+            // VR が道を掴んでいる間、そのプレビューがこちらにも出る（マス目は出ない）
+            var vrPlayer = vr as VRNetworkPlayer;
+            GameObject remoteGhost = null;
+            yield return WaitUntil(() => vrPlayer != null && vrPlayer.RemotePreview != null && (remoteGhost = vrPlayer.RemotePreview.Ghost) != null, 60f);
+            Check(remoteGhost != null, "VR が掴んでいる道のプレビューがこちらにも出る");
+            if (remoteGhost != null)
+            {
+                yield return new WaitForSeconds(0.5f);
+                var sent = vrPlayer.PlacementPreview;
+                Check(Vector3.Distance(remoteGhost.transform.position, sent.position) < 0.01f, $"プレビューの位置が VR 側と同じ（{remoteGhost.transform.position} / {sent.position}）");
+                Check(FindObjectsByType<PlacementGrid>(FindObjectsInactive.Include, FindObjectsSortMode.None).All(g => !g.gameObject.activeInHierarchy), "こちらにはマス目は出ない");
+                yield return WaitUntil(() => vrPlayer.RemotePreview.Ghost == null, 20f);
+                Check(vrPlayer.RemotePreview.Ghost == null, "VR が離すとプレビューが消える");
+            }
+
             var registry = PlacedPieceRegistry.Instance;
             int before = registry.Count;
             yield return WaitUntil(() => registry.Count > before, 90f);
@@ -757,6 +772,21 @@ namespace Babel.Testing
             var origin = FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
             Check(origin != null, "VR リグがある");
             yield return new WaitForSeconds(2f); // PC 側がスポーンに戻るのを待つ
+
+            // 道を掴んでプレビューを相手に見せる（数秒持ってから戻す）
+            var placer = origin != null ? origin.GetComponent<VRPathPlacer>() : null;
+            var hand = origin != null ? origin.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>(true).FirstOrDefault() : null;
+            int holdSlot = FirstPathSlot();
+            if (placer != null && hand != null && holdSlot >= 0)
+            {
+                placer.Begin(holdSlot, VRInventory.Instance[holdSlot], hand);
+                yield return new WaitForSeconds(0.5f);
+                Check(placer.PreviewState.itemId > 0, "掴んだ道のプレビューを送っている");
+                yield return new WaitForSeconds(4f);
+                placer.Cancel();
+                yield return new WaitForSeconds(1f);
+            }
+            else Check(false, "配置の部品・手・道のアイテムがそろわない");
 
             // 配置（本物の VR ロールとして要求）
             var inv = VRInventory.Instance;

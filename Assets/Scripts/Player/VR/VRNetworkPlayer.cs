@@ -62,6 +62,17 @@ public class VRNetworkPlayer : NetworkPlayer
     /// </summary>
     protected Vector3 m_PrevHeadPos;
 
+    /// <summary>掴んでいる道のプレビュー。持ち主が書き、相手の画面に <see cref="Babel.Gameplay.RemotePlacementPreview"/> で出す。</summary>
+    readonly NetworkVariable<Babel.Gameplay.PlacementPreviewState> m_PlacementPreview =
+        new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+    Babel.Gameplay.VRPathPlacer m_Placer;
+    Babel.Gameplay.RemotePlacementPreview m_RemotePreview;
+
+    /// <summary>相手の画面に出しているプレビュー（テスト用）。</summary>
+    public Babel.Gameplay.RemotePlacementPreview RemotePreview => m_RemotePreview;
+    public Babel.Gameplay.PlacementPreviewState PlacementPreview => m_PlacementPreview.Value;
+
     ///<inheritdoc/>
     protected override void LateUpdate()
     {
@@ -75,6 +86,8 @@ public class VRNetworkPlayer : NetworkPlayer
         // 古いリグに追従したままだと、相手からはアバターが前のシーンの位置に取り残されて見える
         if (IsOwner && (m_XROrigin == null || !m_XROrigin.gameObject.activeInHierarchy))
             BindToActiveOrigin();
+
+        SyncPlacementPreview();
 
         if (m_HeadOrigin != null)
             head.SetPositionAndRotation(m_HeadOrigin.position, m_HeadOrigin.rotation);
@@ -109,6 +122,25 @@ public class VRNetworkPlayer : NetworkPlayer
         CompleteSetup();
     }
 
+    /// <summary>
+    /// 持ち主: 自分の配置プレビューを送る。相手: 受け取ったプレビューを出す。
+    /// </summary>
+    void SyncPlacementPreview()
+    {
+        if (!IsSpawned) return;
+        if (IsOwner)
+        {
+            if (m_Placer == null && m_XROrigin != null) m_Placer = m_XROrigin.GetComponentInChildren<Babel.Gameplay.VRPathPlacer>();
+            var state = m_Placer != null ? m_Placer.PreviewState : Babel.Gameplay.PlacementPreviewState.None;
+            if (!state.Equals(m_PlacementPreview.Value)) m_PlacementPreview.Value = state;
+        }
+        else
+        {
+            if (m_RemotePreview == null) m_RemotePreview = gameObject.AddComponent<Babel.Gameplay.RemotePlacementPreview>();
+            m_RemotePreview.Show(m_PlacementPreview.Value);
+        }
+    }
+
     /// <summary>自分のアバターを置くレイヤー。自分の VR カメラはこれを映さない（相手のカメラには映る）。</summary>
     const string k_HiddenFromOwnerLayer = "Mirror";
 
@@ -132,6 +164,7 @@ public class VRNetworkPlayer : NetworkPlayer
         var origin = FindFirstObjectByType<XROrigin>(FindObjectsInactive.Exclude);
         if (origin == null) return false;
         m_XROrigin = origin;
+        m_Placer = null;
         m_HeadOrigin = origin.Camera != null ? origin.Camera.transform : null;
         // 自分のアバターは自分のカメラに映さない（シーンごとにリグが替わるので毎回）
         int hidden = LayerMask.NameToLayer(k_HiddenFromOwnerLayer);

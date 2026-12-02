@@ -46,6 +46,12 @@ namespace Babel.Gameplay
         public int ActiveSlot => m_Slot;
         public PlacementResult LastResult => m_LastResult;
         public string CurrentItemName => m_Item != null ? m_Item.displayName : "";
+        /// <summary>相手に見せる今のプレビュー。道を掴んでいて、プレビューを出しているときだけ中身がある。</summary>
+        public PlacementPreviewState PreviewState =>
+            m_Mode == Mode.Place && m_Ghost != null && m_Ghost.activeSelf
+                ? new PlacementPreviewState { itemId = m_ItemId, position = m_GhostPosition, rotationStep = m_RotationStep, valid = m_LastResult == PlacementResult.Ok }
+                : PlacementPreviewState.None;
+
         /// <summary>いま離すとカプセルに戻るか（プレビューを隠している）。</summary>
         public bool IsReturning => m_Returning;
 
