@@ -20,6 +20,8 @@ namespace Babel.Gameplay
         public Color ghostValid = new Color(1f, 1f, 1f, 0.45f);
         public Color ghostInvalid = new Color(1f, 0.2f, 0.2f, 0.45f);
         public Color destroyTarget = new Color(1f, 0.15f, 0.1f, 0.35f);
+        [Tooltip("配置中に出す補助のマス目の色")]
+        public Color gridColor = new Color(1f, 1f, 1f, 0.35f);
         public Color capsuleEmpty = new Color(1f, 1f, 1f, 0.08f);
         public float capsuleAlpha = 0.25f;
 

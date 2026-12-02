@@ -37,6 +37,7 @@ namespace Babel.Gameplay
 
         GameObject m_Ghost;
         GameObject m_TargetMarker;
+        PlacementGrid m_Grid;
         Vector3 m_GhostPosition;
         PlacementResult m_LastResult = PlacementResult.Ok;
         PlacedPieceInstance m_Target;
@@ -76,6 +77,7 @@ namespace Babel.Gameplay
 
         void OnDestroy()
         {
+            if (m_Grid != null) Destroy(m_Grid.gameObject);
             m_LeftStick.Dispose();
             m_RightStick.Dispose();
         }
@@ -103,6 +105,7 @@ namespace Babel.Gameplay
                 m_Ghost = PieceVisualFactory.CreateStripped(path.prefab, null, $"Ghost {path.displayName}");
                 m_Ghost.AddComponent<PlacementIgnore>();
                 PieceVisualFactory.ApplyMaterial(m_Ghost, visuals.Transparent, visuals.ghostValid);
+                if (m_Grid == null) m_Grid = PlacementGrid.Create();
             }
             else if (item is DestroyerDefinition)
             {
@@ -161,6 +164,7 @@ namespace Babel.Gameplay
             m_Returning = false;
             if (m_Ghost != null) Destroy(m_Ghost);
             if (m_TargetMarker != null) Destroy(m_TargetMarker);
+            if (m_Grid != null) m_Grid.Hide();
             m_Ghost = null;
             m_TargetMarker = null;
             SetLocomotionEnabled(true);
@@ -212,6 +216,7 @@ namespace Babel.Gameplay
             ReadStick();
 
             if (m_Ghost != null) m_Ghost.SetActive(!m_Returning);
+            if (m_Returning && m_Grid != null) m_Grid.Hide();
             if (m_Returning)
             {
                 if (m_TargetMarker != null) m_TargetMarker.SetActive(false);
@@ -295,6 +300,15 @@ namespace Babel.Gameplay
 
             var visuals = VisualSettings.Current;
             PieceVisualFactory.SetColor(m_Ghost, m_LastResult == PlacementResult.Ok ? visuals.ghostValid : visuals.ghostInvalid);
+
+            if (m_Grid != null)
+            {
+                var station = game != null ? game.CurrentStation : null;
+                var volume = station != null ? station.placementVolume : null;
+                // 無効なコライダーの bounds は空になるので、そのときは範囲で切らない
+                Bounds? area = volume != null && volume.enabled && volume.gameObject.activeInHierarchy ? volume.bounds : null;
+                m_Grid.Show(PieceVisualFactory.RendererBounds(m_Ghost), grid, area);
+            }
         }
 
         void UpdateDestroy(Vector3 origin, Vector3 direction)
