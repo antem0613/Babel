@@ -171,7 +171,7 @@ namespace Babel.EditorTools
                 new Vector3(4, 12, 22), Quaternion.identity, new Vector3(16, 12, 12));
             track.stations.Add(station1);
 
-            Label(course, "T02 VR 配置: カプセルを握る→トリガーで確定 / スティック左右で回転\nF9 破壊アイテム / F3 補充", new Vector3(0, 9, 22), 1.2f);
+            Label(course, "T02 VR 配置: カプセルを握る→離して確定（カプセルで離すと戻す） / スティック左右で回転\nF9 破壊アイテム / F3 補充", new Vector3(0, 9, 22), 1.2f);
 
             AddSystems(GameRules.Sandbox(), requireBothRoles: false);
             AddRigs();

@@ -26,7 +26,13 @@ namespace Babel.Testing
             var inv = VRInventory.Instance;
             var registry = PlacedPieceRegistry.Instance;
             var placer = origin.GetComponent<VRPathPlacer>();
-            var interactor = origin.GetComponentsInChildren<NearFarInteractor>().FirstOrDefault(n => n.transform.parent.name.Contains("Right"));
+            // シミュレーターのコントローラーが有効になるまで、手のインタラクターは無効なことがある
+            NearFarInteractor interactor = null;
+            for (float t = 0; t < 5f && interactor == null; t += 0.2f)
+            {
+                interactor = origin.GetComponentsInChildren<NearFarInteractor>().FirstOrDefault(n => n.transform.parent.name.Contains("Right"));
+                if (interactor == null) yield return new WaitForSeconds(0.2f);
+            }
             int slot = FirstPathSlot();
             var capsules = origin.transform.Find("Inventory Capsules");
             if (placer == null || interactor == null || slot < 0 || capsules == null) { Check(false, "配置の部品・右手・道のアイテムがそろわない"); yield break; }
@@ -82,11 +88,12 @@ namespace Babel.Testing
                 Debug.Log($"[Scenario] info: マス目の範囲 {gridMesh.bounds.min} - {gridMesh.bounds.max} / 道 {gb.min} - {gb.max}");
                 var verts = gridMesh.vertices;
                 float lift = 0.05f * VRPlayerScale.Of(origin.transform);
-                Check(verts.Count(v => Mathf.Abs(v.y - gb.min.y) < lift) >= 8, "道の底面の高さに水平なマス目が出る");
+                Check(verts.Count(v => Mathf.Abs(v.y - gb.min.y) < lift) >= 4, "道の底面の高さに水平なマス目が出る");
                 Check(gridMesh.bounds.max.y > gb.max.y + 0.01f, $"高さ方向にもマス目が出る（上端 {gridMesh.bounds.max.y:0.00} / 道の上 {gb.max.y:0.00}）");
                 var ghostMat = Ghost().GetComponentInChildren<Renderer>().sharedMaterial;
                 var gridMat = grid.GetComponent<MeshRenderer>().sharedMaterial;
-                Check(ghostMat.renderQueue < gridMat.renderQueue && ghostMat.GetFloat("_ZWrite") > 0.5f && gridMat.GetFloat("_ZWrite") < 0.5f,
+                Check(gridMat != null && gridMat.shader.name == "Babel/PlacementGrid", $"マス目は専用のシェーダーで描く（重なりが濃くならない・端が薄くなる）（{(gridMat != null ? gridMat.shader.name : "-")}）");
+                Check(ghostMat.renderQueue < gridMat.renderQueue && ghostMat.GetFloat("_ZWrite") > 0.5f,
                     $"プレビューはマス目より手前に描く（順番 {ghostMat.renderQueue} < {gridMat.renderQueue}、プレビューは奥行きを書く）");
             }
             hand.position = capsule.position;

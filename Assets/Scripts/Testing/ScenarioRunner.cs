@@ -437,7 +437,13 @@ namespace Babel.Testing
             var capsules = origin.transform.Find("Inventory Capsules");
             Check(capsules != null && capsules.childCount == VRInventory.Instance.Capacity, $"腰にカプセルが上限数並ぶ（{(capsules != null ? capsules.childCount : 0)}）");
 
-            var interactor = origin.GetComponentInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>();
+            // シミュレーターのコントローラーが有効になるまで、手のインタラクターは無効なことがある
+            UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor interactor = null;
+            for (float t = 0; t < 5f && interactor == null; t += 0.2f)
+            {
+                interactor = origin.GetComponentInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>();
+                if (interactor == null) yield return new WaitForSeconds(0.2f);
+            }
             Check(interactor != null, "手のインタラクターがある");
             int slot = FirstPathSlot();
             if (interactor == null || slot < 0) yield break;
