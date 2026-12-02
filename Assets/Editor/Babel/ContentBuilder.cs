@@ -20,6 +20,7 @@ namespace Babel.EditorTools
         public const string CatalogPath = DataDir + "/ItemCatalog.asset";
         public const string OpaqueMaterialPath = MaterialsDir + "/Opaque.mat";
         public const string TransparentMaterialPath = MaterialsDir + "/Transparent.mat";
+        public const string GridMaterialPath = MaterialsDir + "/PlacementGrid.mat";
         public const string EmoteSetPath = DataDir + "/EmoteSet.asset";
         public const string EmoteControllerPath = AnimationDir + "/PCAvatar.controller";
         public const string PCRigPath = PrefabsDir + "/PC Game Rig.prefab";
@@ -108,6 +109,7 @@ namespace Babel.EditorTools
             transparent = AssetDatabase.LoadAssetAtPath<Material>(TransparentMaterialPath),
             opaque = AssetDatabase.LoadAssetAtPath<Material>(OpaqueMaterialPath),
             font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(JapaneseFontPath),
+            grid = AssetDatabase.LoadAssetAtPath<Material>(GridMaterialPath),
         };
 
         // ------------------------------------------------------------------

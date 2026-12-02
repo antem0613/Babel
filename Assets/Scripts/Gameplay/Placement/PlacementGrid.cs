@@ -1,32 +1,43 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// 配置中に出す補助のマス目。道の縁を通るグリッドの線を、
+    /// 配置中に出す補助のマス目。道の縁を通るグリッドを、
     /// ・道の底面の高さの水平な面
     /// ・道の奥側（見ている人から遠い側）に立てた 2 枚の縦の面（高さの目盛り）
-    /// に引く。線は配置範囲の中だけに、道のまわり数マス分を描く。VR で細い線がちらつかないよう、幅のある板で描く。
+    /// に描く。各面は 1 枚の板で、線は Babel/PlacementGrid シェーダーがワールド座標から計算する
+    /// （交点が濃くならない・道から離れるほど薄くなり端で消える）。範囲は配置範囲の中だけ。
     /// 道のプレビューは <see cref="VisualSettings.TransparentFront"/> で先に描くので、線はプレビューの後ろに隠れる。
     /// </summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public class PlacementGrid : MonoBehaviour
     {
-        [Tooltip("道のまわりに何マス描くか")]
+        [Tooltip("道のまわりに何マス描くか（この距離で消える）")]
         [SerializeField] int m_Cells = 5;
-        [Tooltip("縦の面を道の上下に何マス描くか（配置範囲があればその高さまで）")]
-        [SerializeField] int m_HeightCells = 6;
+        [Tooltip("どこから薄くし始めるか（描く範囲に対する割合）")]
+        [SerializeField, Range(0f, 1f)] float m_FadeStartRatio = 0.25f;
         [Tooltip("線の太さ（m）")]
         [SerializeField] float m_LineWidth = 0.008f;
         [Tooltip("面を道から少し離す（m）。道の面とのちらつき防止")]
         [SerializeField] float m_Lift = 0.01f;
 
+        static readonly int k_Color = Shader.PropertyToID("_Color");
+        static readonly int k_GridSize = Shader.PropertyToID("_GridSize");
+        static readonly int k_LineWidth = Shader.PropertyToID("_LineWidth");
+        static readonly int k_Origin = Shader.PropertyToID("_Origin");
+        static readonly int k_PieceMin = Shader.PropertyToID("_PieceMin");
+        static readonly int k_PieceMax = Shader.PropertyToID("_PieceMax");
+        static readonly int k_FadeStart = Shader.PropertyToID("_FadeStart");
+        static readonly int k_FadeEnd = Shader.PropertyToID("_FadeEnd");
+
         Mesh m_Mesh;
         MeshRenderer m_Renderer;
+        MaterialPropertyBlock m_Block;
         int m_LastKey;
-        readonly List<Vector3> m_Vertices = new();
-        readonly List<int> m_Triangles = new();
+        readonly Vector3[] m_Vertices = new Vector3[12];
+        readonly Vector3[] m_Normals = new Vector3[12];
+        static readonly int[] k_Triangles = { 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11 };
 
         public static PlacementGrid Create()
         {
@@ -34,17 +45,18 @@ namespace Babel.Gameplay
             go.AddComponent<PlacementIgnore>();
             go.SetActive(false);
             var grid = go.AddComponent<PlacementGrid>();
-            var visuals = VisualSettings.Current;
             var r = go.GetComponent<MeshRenderer>();
-            r.sharedMaterial = visuals.GridLines;
+            r.sharedMaterial = VisualSettings.Current.Grid;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            PieceVisualFactory.SetColor(r, visuals.gridColor);
+            r.receiveShadows = false;
+            if (r.sharedMaterial == null) Debug.LogWarning("[PlacementGrid] マス目のマテリアルがありません（GameManager の Visuals > Grid）");
             return grid;
         }
 
         void Awake()
         {
             m_Renderer = GetComponent<MeshRenderer>();
+            m_Block = new MaterialPropertyBlock();
             m_Mesh = new Mesh { name = "Placement Grid" };
             m_Mesh.MarkDynamic();
             GetComponent<MeshFilter>().sharedMesh = m_Mesh;
@@ -55,7 +67,7 @@ namespace Babel.Gameplay
             if (m_Mesh != null) Destroy(m_Mesh);
         }
 
-        /// <summary>道の見た目の範囲（ワールド）に合わせて線を引く。area があればその中だけ。</summary>
+        /// <summary>道の見た目の範囲（ワールド）に合わせて描く。area があればその中だけ。</summary>
         /// <param name="viewer">見ている人の位置。縦の面はこれから見て道の奥側に立てる</param>
         /// <param name="viewerScale">見る人（VR プレイヤー）の大きさ。線の太さに掛けて、大きくなっても同じ太さに見せる</param>
         public void Show(Bounds piece, float gridSize, Bounds? area, Vector3 viewer, float viewerScale = 1f)
@@ -66,63 +78,54 @@ namespace Babel.Gameplay
             // 奥側: 見ている人と反対側の縁
             bool farMaxX = viewer.x < piece.center.x;
             bool farMaxZ = viewer.z < piece.center.z;
-
-            var key = System.HashCode.Combine(Round(piece.min), Round(piece.max), farMaxX, farMaxZ, Mathf.RoundToInt(viewerScale * 100f), gridSize);
-            if (key == m_LastKey && m_Vertices.Count > 0) return;
-            m_LastKey = key;
-
             float margin = m_Cells * gridSize;
-            float x0 = piece.min.x - margin, x1 = piece.max.x + margin;
-            float z0 = piece.min.z - margin, z1 = piece.max.z + margin;
-            float y0 = piece.min.y - m_HeightCells * gridSize, y1 = piece.max.y + m_HeightCells * gridSize;
-            if (area.HasValue)
-            {
-                var a = area.Value;
-                x0 = Mathf.Max(x0, a.min.x); x1 = Mathf.Min(x1, a.max.x);
-                z0 = Mathf.Max(z0, a.min.z); z1 = Mathf.Min(z1, a.max.z);
-                y0 = Mathf.Max(y0, a.min.y); y1 = Mathf.Min(y1, a.max.y);
-            }
-
-            m_Vertices.Clear();
-            m_Triangles.Clear();
-            float w = m_LineWidth * viewerScale * 0.5f;
             float lift = m_Lift * viewerScale;
 
-            // 道は gridSize ずつ動くので、道の縁を通る線がそのままマス目になる
-            var xs = Lines(piece.min.x, gridSize, x0, x1);
-            var zs = Lines(piece.min.z, gridSize, z0, z1);
-            var ys = Lines(piece.min.y, gridSize, y0, y1);
-
-            if (x1 > x0 && z1 > z0)
+            var key = System.HashCode.Combine(Round(piece.min), Round(piece.max), farMaxX, farMaxZ, Mathf.RoundToInt(viewerScale * 100f), gridSize, area.HasValue ? Round(area.Value.center) : default);
+            if (key != m_LastKey)
             {
+                m_LastKey = key;
+                float x0 = piece.min.x - margin, x1 = piece.max.x + margin;
+                float z0 = piece.min.z - margin, z1 = piece.max.z + margin;
+                float y0 = piece.min.y - margin, y1 = piece.max.y + margin;
+                if (area.HasValue)
+                {
+                    var a = area.Value;
+                    x0 = Mathf.Max(x0, a.min.x); x1 = Mathf.Min(x1, a.max.x);
+                    z0 = Mathf.Max(z0, a.min.z); z1 = Mathf.Min(z1, a.max.z);
+                    y0 = Mathf.Max(y0, a.min.y); y1 = Mathf.Min(y1, a.max.y);
+                }
+                x1 = Mathf.Max(x0, x1); z1 = Mathf.Max(z0, z1); y1 = Mathf.Max(y0, y1);
+
                 // 水平な面（道の底面）
                 float y = piece.min.y + lift;
-                foreach (var x in xs) AddLine(new Vector3(x, y, z0), new Vector3(x, y, z1), Vector3.right * w);
-                foreach (var z in zs) AddLine(new Vector3(x0, y, z), new Vector3(x1, y, z), Vector3.forward * w);
-            }
-            if (y1 > y0)
-            {
+                SetQuad(0, new Vector3(x0, y, z0), new Vector3(x0, y, z1), new Vector3(x1, y, z1), new Vector3(x1, y, z0), Vector3.up);
                 // 縦の面 1: x 方向に広がる（z が一定、道の奥の縁）
-                if (x1 > x0)
-                {
-                    float z = farMaxZ ? piece.max.z + lift : piece.min.z - lift;
-                    foreach (var x in xs) AddLine(new Vector3(x, y0, z), new Vector3(x, y1, z), Vector3.right * w);
-                    foreach (var y in ys) AddLine(new Vector3(x0, y, z), new Vector3(x1, y, z), Vector3.up * w);
-                }
+                float z = farMaxZ ? piece.max.z + lift : piece.min.z - lift;
+                SetQuad(4, new Vector3(x0, y0, z), new Vector3(x0, y1, z), new Vector3(x1, y1, z), new Vector3(x1, y0, z), Vector3.forward);
                 // 縦の面 2: z 方向に広がる（x が一定、道の奥の縁）
-                if (z1 > z0)
-                {
-                    float x = farMaxX ? piece.max.x + lift : piece.min.x - lift;
-                    foreach (var z in zs) AddLine(new Vector3(x, y0, z), new Vector3(x, y1, z), Vector3.forward * w);
-                    foreach (var y in ys) AddLine(new Vector3(x, y, z0), new Vector3(x, y, z1), Vector3.up * w);
-                }
+                float x = farMaxX ? piece.max.x + lift : piece.min.x - lift;
+                SetQuad(8, new Vector3(x, y0, z0), new Vector3(x, y1, z0), new Vector3(x, y1, z1), new Vector3(x, y0, z1), Vector3.right);
+
+                m_Mesh.Clear();
+                m_Mesh.vertices = m_Vertices;
+                m_Mesh.normals = m_Normals;
+                m_Mesh.triangles = k_Triangles;
+                m_Mesh.RecalculateBounds();
             }
 
-            m_Mesh.Clear();
-            m_Mesh.SetVertices(m_Vertices);
-            m_Mesh.SetTriangles(m_Triangles, 0);
-            m_Mesh.RecalculateBounds();
-            m_Renderer.enabled = m_Vertices.Count > 0;
+            // 線の位置・薄くする範囲はシェーダーに渡す。道は gridSize ずつ動くので、道の縁を通る線がそのままマス目になる
+            m_Renderer.GetPropertyBlock(m_Block);
+            m_Block.SetColor(k_Color, VisualSettings.Current.gridColor);
+            m_Block.SetFloat(k_GridSize, gridSize);
+            m_Block.SetFloat(k_LineWidth, m_LineWidth * viewerScale);
+            m_Block.SetVector(k_Origin, piece.min);
+            // 縦の面は道の縁から lift だけ離れているので、その分だけ道の範囲を広げてから距離を測る
+            m_Block.SetVector(k_PieceMin, piece.min - Vector3.one * (lift * 2f));
+            m_Block.SetVector(k_PieceMax, piece.max + Vector3.one * (lift * 2f));
+            m_Block.SetFloat(k_FadeStart, margin * m_FadeStartRatio);
+            m_Block.SetFloat(k_FadeEnd, margin);
+            m_Renderer.SetPropertyBlock(m_Block);
         }
 
         public void Hide()
@@ -130,24 +133,10 @@ namespace Babel.Gameplay
             if (gameObject.activeSelf) gameObject.SetActive(false);
         }
 
-        /// <summary>through を通り gridSize おきに並ぶ線のうち、[from, to] にあるもの。</summary>
-        static List<float> Lines(float through, float gridSize, float from, float to)
+        void SetQuad(int i, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal)
         {
-            var list = new List<float>();
-            if (to < from) return list;
-            float offset = Mathf.Repeat(through, gridSize);
-            for (float v = Mathf.Ceil((from - offset) / gridSize - 0.001f) * gridSize + offset; v <= to + 0.001f; v += gridSize)
-                list.Add(v);
-            return list;
-        }
-
-        /// <summary>a から b への線を、halfWidth の向きに幅を持たせた板として足す（両面描画のマテリアルで描く）。</summary>
-        void AddLine(Vector3 a, Vector3 b, Vector3 halfWidth)
-        {
-            int i = m_Vertices.Count;
-            m_Vertices.Add(a - halfWidth); m_Vertices.Add(b - halfWidth); m_Vertices.Add(b + halfWidth); m_Vertices.Add(a + halfWidth);
-            m_Triangles.Add(i); m_Triangles.Add(i + 1); m_Triangles.Add(i + 2);
-            m_Triangles.Add(i); m_Triangles.Add(i + 2); m_Triangles.Add(i + 3);
+            m_Vertices[i] = a; m_Vertices[i + 1] = b; m_Vertices[i + 2] = c; m_Vertices[i + 3] = d;
+            for (int k = 0; k < 4; k++) m_Normals[i + k] = normal;
         }
 
         static Vector3Int Round(Vector3 v) => Vector3Int.RoundToInt(v * 1000f);

@@ -16,6 +16,8 @@ namespace Babel.Gameplay
         [Tooltip("不透明のマテリアル（カプセル内のミニチュア等）")]
         public Material opaque;
         public TMP_FontAsset font;
+        [Tooltip("配置中の補助のマス目（Babel/PlacementGrid シェーダー）")]
+        public Material grid;
 
         public Color ghostValid = new Color(1f, 1f, 1f, 0.45f);
         public Color ghostInvalid = new Color(1f, 0.2f, 0.2f, 0.45f);
@@ -27,18 +29,32 @@ namespace Babel.Gameplay
 
         static VisualSettings s_Fallback;
 
-        [NonSerialized] Material m_TransparentFront, m_GridLines;
+        [NonSerialized] Material m_TransparentFront, m_GridFallback;
 
         /// <summary>
-        /// 手前に描く半透明（配置プレビュー用）。奥行きを書き込み、<see cref="GridLines"/> より先に描くので、
+        /// 手前に描く半透明（配置プレビュー用）。奥行きを書き込み、<see cref="Grid"/> より先に描くので、
         /// 補助のマス目がプレビューに重なってもプレビューの上には線が出ない。
         /// </summary>
         public Material TransparentFront => m_TransparentFront != null ? m_TransparentFront
             : (m_TransparentFront = Variant("Transparent Front (runtime)", zWrite: true, queueOffset: -10, cullOff: false));
 
-        /// <summary>補助のマス目の線。半透明のあとに描き、奥行きを書き込まない。縦の面もどちらからでも見えるよう両面。</summary>
-        public Material GridLines => m_GridLines != null ? m_GridLines
-            : (m_GridLines = Variant("Grid Lines (runtime)", zWrite: false, queueOffset: 10, cullOff: true));
+        /// <summary>
+        /// 補助のマス目。半透明のあとに描き、奥行きを書き込まない。未設定ならシェーダーから作る（エディタ用の保険。
+        /// ビルドではシェーダーが含まれないことがあるので、<see cref="grid"/> にマテリアルを設定しておく）。
+        /// </summary>
+        public Material Grid
+        {
+            get
+            {
+                if (grid != null) return grid;
+                if (m_GridFallback == null)
+                {
+                    var shader = Shader.Find("Babel/PlacementGrid");
+                    if (shader != null) m_GridFallback = new Material(shader) { name = "Placement Grid (runtime)", hideFlags = HideFlags.DontSave };
+                }
+                return m_GridFallback;
+            }
+        }
 
         Material Variant(string name, bool zWrite, int queueOffset, bool cullOff)
         {
