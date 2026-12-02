@@ -104,17 +104,13 @@ namespace Babel.Testing
             var station = GameManager.Instance != null ? GameManager.Instance.CurrentStation : null;
             if (args.Length > 1 && args[1] == "aim" && right != null && station != null && station.placementVolume != null)
             {
-                // 手のトラッキングを止め、配置範囲の中心を斜め上からプレビューの距離ちょうどで狙う
+                // 手のトラッキングを止め、手を配置範囲の中心へ動かす（道は手元に出る）
                 var hand = right.transform.parent;
                 foreach (var mb in hand.GetComponents<MonoBehaviour>())
                     if (mb.GetType().Name.Contains("TrackedPoseDriver")) mb.enabled = false;
                 var point = station.placementVolume.bounds.center;
-                var flat = Vector3.ProjectOnPlane(point - origin.Camera.transform.position, Vector3.up).normalized;
-                var dir = (flat + Vector3.down).normalized;
-                var ray = right.curveOrigin != null ? right.curveOrigin : hand;
-                hand.rotation = Quaternion.FromToRotation(ray.forward, dir) * hand.rotation;
-                hand.position += point - dir * placer.DefaultDistance - ray.position;
-                return $"holding slot {slot}, aiming at {Fmt(point)} from {Fmt(ray.position)}";
+                hand.position += point - right.transform.position;
+                return $"holding slot {slot}, hand at {Fmt(right.transform.position)}";
             }
             return $"holding slot {slot} active={placer.IsActive}";
         }

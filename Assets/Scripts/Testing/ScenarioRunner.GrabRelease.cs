@@ -59,16 +59,8 @@ namespace Babel.Testing
                 select.QueueManualState(false, 0f);
                 yield return new WaitForSeconds(0.5f);
             }
-            void AimAt(Vector3 point)
-            {
-                // 斜め上から、掴んだときのプレビューの距離ちょうどで狙う（カプセルから離れた位置）
-                var head = origin.Camera.transform;
-                var flat = Vector3.ProjectOnPlane(point - head.position, Vector3.up).normalized;
-                var dir = (flat + Vector3.down).normalized;
-                var ray = interactor.curveOrigin != null ? interactor.curveOrigin : hand;
-                hand.rotation = Quaternion.FromToRotation(ray.forward, dir) * hand.rotation;
-                hand.position += point - dir * placer.DefaultDistance - ray.position;
-            }
+            // 掴んでいる手（インタラクター）をその位置へ動かす。道は手元に出る
+            void AimAt(Vector3 point) => hand.position += point - interactor.transform.position;
 
             // --- 戻す ---
             int countBefore = inv.Count, piecesBefore = registry.Count;
@@ -79,6 +71,14 @@ namespace Babel.Testing
             yield return new WaitForSeconds(0.2f);
             Check(!Miniature().activeSelf, "手を動かしている間もカプセルの中身が見えない");
             Check(Ghost() != null && Ghost().activeSelf && !placer.IsReturning, "手をカプセルから離すとプレビューが出る");
+            if (Ghost() != null)
+            {
+                var gb0 = PieceVisualFactory.RendererBounds(Ghost());
+                var handPos = interactor.transform.position;
+                float g = Game.Rules.gridSize;
+                Check(Mathf.Abs(gb0.min.y - handPos.y) <= g * 0.51f && Vector2.Distance(new Vector2(gb0.center.x, gb0.center.z), new Vector2(handPos.x, handPos.z)) <= g * 0.75f,
+                    $"道は手元に出て、底面が手の高さ（底 {gb0.min.y:0.00} / 手 {handPos.y:0.00}）");
+            }
             var grid = FindObjectsByType<PlacementGrid>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault();
             var gridMesh = grid != null ? grid.GetComponent<MeshFilter>().sharedMesh : null;
             Check(grid != null && grid.gameObject.activeSelf && gridMesh != null && gridMesh.vertexCount > 0, $"配置中は補助のマス目が出る（頂点 {(gridMesh != null ? gridMesh.vertexCount : 0)}）");
@@ -100,6 +100,14 @@ namespace Babel.Testing
             yield return new WaitForSeconds(0.2f);
             Check(placer.IsReturning && Miniature().activeSelf && !Ghost().activeSelf, "手をカプセルに戻すと中身が見え、プレビューが消える");
             Check(grid == null || !grid.gameObject.activeSelf, "戻す位置ではマス目も消える");
+
+            // 配置範囲の外でもマス目は出る（以前は範囲で切っていて消えていた）
+            AimAt(station.placementVolume.bounds.max + new Vector3(8f, 2f, 8f));
+            yield return new WaitForSeconds(0.2f);
+            Check(grid != null && grid.gameObject.activeSelf && gridMesh.bounds.size.x > 0.1f && gridMesh.bounds.size.y > 0.1f && placer.LastResult != PlacementResult.Ok,
+                $"配置範囲の外でもマス目が出る（{placer.LastResult}、大きさ {(gridMesh != null ? gridMesh.bounds.size : Vector3.zero)}）");
+            hand.position = capsule.position;
+            yield return new WaitForSeconds(0.2f);
             yield return Release();
             Check(!placer.IsActive && inv.Count == countBefore && registry.Count == piecesBefore, $"カプセルで離すと置かずに戻る（{inv.Count}/{countBefore}, {registry.Count}/{piecesBefore}）");
             Check(Miniature() != null && Miniature().activeSelf, "戻したあとカプセルの中身が見える");
@@ -136,6 +144,12 @@ namespace Babel.Testing
             Check(Mathf.Abs(origin.transform.lossyScale.y - scale) < 0.001f, $"VR プレイヤーの大きさが設定の倍率（{origin.transform.lossyScale.y:0.#} / {scale:0.#}）");
             var player = VRNetworkPlayer.LocalPlayer;
             if (player != null) Check(Mathf.Abs(player.transform.lossyScale.y - scale) < 0.001f, $"ネットワーク上のアバターも同じ倍率（{player.transform.lossyScale.y:0.#}）");
+            if (player != null)
+            {
+                int hidden = LayerMask.NameToLayer("Mirror");
+                bool allHidden = player.GetComponentsInChildren<Renderer>(true).All(r => r.gameObject.layer == hidden);
+                Check(allHidden && (origin.Camera.cullingMask & (1 << hidden)) == 0, "自分のアバター（頭・手）は自分のカメラに映らない");
+            }
             Debug.Log($"[Scenario] info: 目の高さ（床から） {origin.Camera.transform.position.y - origin.transform.position.y:0.00} m");
             float foot = Game.Track.FootHeight(Game.CurrentCheckpoint, Game.Rules);
             Check(Mathf.Abs(origin.transform.position.y - foot) < 0.01f, $"今の床の高さが PC の足元に合う（床 {origin.transform.position.y:0.00} / 足元 {foot:0.00} / cp {Game.CurrentCheckpoint}）");
