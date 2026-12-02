@@ -18,7 +18,7 @@ namespace Babel.Gameplay
         [Tooltip("どこから薄くし始めるか（描く範囲に対する割合）")]
         [SerializeField, Range(0f, 1f)] float m_FadeStartRatio = 0.25f;
         [Tooltip("線の太さ（m）")]
-        [SerializeField] float m_LineWidth = 0.008f;
+        [SerializeField] float m_LineWidth = 0.002f;
         [Tooltip("面を道から少し離す（m）。道の面とのちらつき防止")]
         [SerializeField] float m_Lift = 0.01f;
 
