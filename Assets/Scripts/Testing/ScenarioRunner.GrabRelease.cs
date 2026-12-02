@@ -79,8 +79,15 @@ namespace Babel.Testing
             if (grid != null && Ghost() != null)
             {
                 var gb = PieceVisualFactory.RendererBounds(Ghost());
-                Debug.Log($"[Scenario] info: マス目の高さ {gridMesh.bounds.center.y:0.00} / 道の底 {gb.min.y:0.00} / マス目の範囲 {gridMesh.bounds.size}");
-                Check(Mathf.Abs(gridMesh.bounds.center.y - gb.min.y) < 0.05f, "マス目は道の底面の高さに出る");
+                Debug.Log($"[Scenario] info: マス目の範囲 {gridMesh.bounds.min} - {gridMesh.bounds.max} / 道 {gb.min} - {gb.max}");
+                var verts = gridMesh.vertices;
+                float lift = 0.05f * VRPlayerScale.Of(origin.transform);
+                Check(verts.Count(v => Mathf.Abs(v.y - gb.min.y) < lift) >= 8, "道の底面の高さに水平なマス目が出る");
+                Check(gridMesh.bounds.max.y > gb.max.y + 0.01f, $"高さ方向にもマス目が出る（上端 {gridMesh.bounds.max.y:0.00} / 道の上 {gb.max.y:0.00}）");
+                var ghostMat = Ghost().GetComponentInChildren<Renderer>().sharedMaterial;
+                var gridMat = grid.GetComponent<MeshRenderer>().sharedMaterial;
+                Check(ghostMat.renderQueue < gridMat.renderQueue && ghostMat.GetFloat("_ZWrite") > 0.5f && gridMat.GetFloat("_ZWrite") < 0.5f,
+                    $"プレビューはマス目より手前に描く（順番 {ghostMat.renderQueue} < {gridMat.renderQueue}、プレビューは奥行きを書く）");
             }
             hand.position = capsule.position;
             yield return new WaitForSeconds(0.2f);

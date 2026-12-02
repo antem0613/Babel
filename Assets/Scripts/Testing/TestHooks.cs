@@ -101,6 +101,21 @@ namespace Babel.Testing
             foreach (var n in origin.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>())
                 if (n.transform.parent.name.Contains("Right")) right = n;
             placer.Begin(slot, inv[slot], right);
+            var station = GameManager.Instance != null ? GameManager.Instance.CurrentStation : null;
+            if (args.Length > 1 && args[1] == "aim" && right != null && station != null && station.placementVolume != null)
+            {
+                // 手のトラッキングを止め、配置範囲の中心を斜め上からプレビューの距離ちょうどで狙う
+                var hand = right.transform.parent;
+                foreach (var mb in hand.GetComponents<MonoBehaviour>())
+                    if (mb.GetType().Name.Contains("TrackedPoseDriver")) mb.enabled = false;
+                var point = station.placementVolume.bounds.center;
+                var flat = Vector3.ProjectOnPlane(point - origin.Camera.transform.position, Vector3.up).normalized;
+                var dir = (flat + Vector3.down).normalized;
+                var ray = right.curveOrigin != null ? right.curveOrigin : hand;
+                hand.rotation = Quaternion.FromToRotation(ray.forward, dir) * hand.rotation;
+                hand.position += point - dir * placer.DefaultDistance - ray.position;
+                return $"holding slot {slot}, aiming at {Fmt(point)} from {Fmt(ray.position)}";
+            }
             return $"holding slot {slot} active={placer.IsActive}";
         }
 
