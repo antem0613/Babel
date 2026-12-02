@@ -65,7 +65,8 @@ namespace XRMultiplayer
         {
             // Update Head.
             m_HeadVisualsRoot.position = m_HeadTransform.position;
-            m_HeadVisualsRoot.position -= m_HeadTransform.up * m_HeadHeightOffset;
+            // アバターを拡大したとき（VR プレイヤーの大きさ）も首の位置がずれないよう、倍率を掛ける
+            m_HeadVisualsRoot.position -= m_HeadTransform.up * m_HeadHeightOffset * m_Transform.lossyScale.y;
             m_Neck.rotation = m_HeadTransform.rotation;
 
             // Update Body.

@@ -100,6 +100,7 @@ namespace Babel.Gameplay
                 Instantiate(m_XRSimulatorPrefab).name = m_XRSimulatorPrefab.name;
 
             var go = origin.gameObject;
+            Ensure<VRPlayerScale>(go);
             Ensure<VRPathPlacer>(go);
             Ensure<VRInventoryView>(go);
             Ensure<VRColorButtons>(go);

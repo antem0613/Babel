@@ -55,11 +55,13 @@ namespace Babel.Testing
             }
             void AimAt(Vector3 point)
             {
-                // 頭の前・上から狙う（カプセルから離れた位置）
+                // 斜め上から、掴んだときのプレビューの距離ちょうどで狙う（カプセルから離れた位置）
                 var head = origin.Camera.transform;
-                hand.position = head.position + head.forward * 0.4f + Vector3.up * 0.1f;
+                var flat = Vector3.ProjectOnPlane(point - head.position, Vector3.up).normalized;
+                var dir = (flat + Vector3.down).normalized;
                 var ray = interactor.curveOrigin != null ? interactor.curveOrigin : hand;
-                hand.rotation = Quaternion.FromToRotation(ray.forward, point - ray.position) * hand.rotation;
+                hand.rotation = Quaternion.FromToRotation(ray.forward, dir) * hand.rotation;
+                hand.position += point - dir * placer.DefaultDistance - ray.position;
             }
 
             // --- 戻す ---
@@ -116,6 +118,11 @@ namespace Babel.Testing
             var origin = FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
             if (origin == null || Game.Track == null) { Check(false, "VR ロールでコースのあるシーンで実行"); yield break; }
             yield return new WaitForSeconds(0.3f);
+            float scale = Game.Rules.vrPlayerScale;
+            Check(Mathf.Abs(origin.transform.lossyScale.y - scale) < 0.001f, $"VR プレイヤーの大きさが設定の倍率（{origin.transform.lossyScale.y:0.#} / {scale:0.#}）");
+            var player = VRNetworkPlayer.LocalPlayer;
+            if (player != null) Check(Mathf.Abs(player.transform.lossyScale.y - scale) < 0.001f, $"ネットワーク上のアバターも同じ倍率（{player.transform.lossyScale.y:0.#}）");
+            Debug.Log($"[Scenario] info: 目の高さ（床から） {origin.Camera.transform.position.y - origin.transform.position.y:0.00} m");
             float foot = Game.Track.FootHeight(Game.CurrentCheckpoint, Game.Rules);
             Check(Mathf.Abs(origin.transform.position.y - foot) < 0.01f, $"今の床の高さが PC の足元に合う（床 {origin.transform.position.y:0.00} / 足元 {foot:0.00} / cp {Game.CurrentCheckpoint}）");
 

@@ -45,6 +45,7 @@ namespace Babel.Gameplay
         float m_BodyYaw;
         bool m_YawInitialized;
         VRInventory m_BoundInventory;
+        float m_Scale = 1f;
         int m_HeldSlot = -1;
         bool m_HandLeftCapsule;
 
@@ -79,6 +80,15 @@ namespace Babel.Gameplay
             if (inventory != null && inventory.IsSpawned && m_Slots.Count != inventory.Capacity)
                 Rebuild(inventory.Capacity);
 
+            // プレイヤーの大きさが変わったら、ミニチュアを作り直して大きさを合わせる
+            float scale = VRPlayerScale.Of(m_Container);
+            if (!Mathf.Approximately(scale, m_Scale))
+            {
+                m_Scale = scale;
+                foreach (var s in m_Slots) s.itemId = -1;
+                Refresh();
+            }
+
             Layout();
             UpdateHeldSlot();
         }
@@ -111,8 +121,8 @@ namespace Babel.Gameplay
         }
 
         bool IsReturning(Slot slot, Vector3 handPosition) =>
-            Vector3.Distance(handPosition, slot.root.transform.position) <= m_ReturnRadius ||
-            m_Placer.IsAimingAt(slot.collider, m_ReturnRayDistance);
+            Vector3.Distance(handPosition, slot.root.transform.position) <= m_ReturnRadius * m_Scale ||
+            m_Placer.IsAimingAt(slot.collider, m_ReturnRayDistance * m_Scale);
 
         void Rebuild(int capacity)
         {
@@ -206,7 +216,8 @@ namespace Babel.Gameplay
                 var visuals = VisualSettings.Current;
                 PieceVisualFactory.ApplyMaterial(mini, visuals.Opaque, item.capsuleColor);
             }
-            PieceVisualFactory.FitInside(mini, m_MiniatureSize);
+            // カプセルは XR Origin の子なので一緒に大きくなる。FitInside はワールドの大きさで合わせるので倍率を掛ける
+            PieceVisualFactory.FitInside(mini, m_MiniatureSize * m_Scale);
             return mini;
         }
 
@@ -234,7 +245,7 @@ namespace Babel.Gameplay
                 float t = n == 1 ? 0.5f : (float)i / (n - 1);
                 float angle = Mathf.Lerp(-m_ArcHalfAngle, m_ArcHalfAngle, t);
                 var dir = bodyRot * Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
-                slot.root.transform.SetPositionAndRotation(center + dir * m_Radius, Quaternion.LookRotation(dir, Vector3.up));
+                slot.root.transform.SetPositionAndRotation(center + dir * m_Radius * m_Scale, Quaternion.LookRotation(dir, Vector3.up));
             }
 
             // ミニチュアをゆっくり回して見やすくする

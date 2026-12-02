@@ -86,6 +86,10 @@ namespace Babel.Gameplay
         [Min(0.1f)] public float playerRadius = 0.45f;
         [Min(0.5f)] public float playerHeight = 1.9f;
 
+        [Header("VR")]
+        [Tooltip("VR プレイヤーの大きさ（PC プレイヤーに対する倍率）。目の高さ・手の届く範囲・アバターがこの倍率になる")]
+        [Min(0.1f)] public float vrPlayerScale = 10f;
+
         [Header("PC")]
         [Tooltip("最後に接地した高さからこれ以上落ちたら復帰 (m)")]
         public float fallRespawnDistance = 30f;

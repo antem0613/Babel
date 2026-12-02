@@ -50,7 +50,8 @@ namespace Babel.Gameplay
         }
 
         /// <summary>道の見た目の範囲（ワールド）に合わせて線を引く。area があればその中だけ。</summary>
-        public void Show(Bounds piece, float gridSize, Bounds? area)
+        /// <param name="viewerScale">見る人（VR プレイヤー）の大きさ。線の太さに掛けて、大きくなっても同じ太さに見せる</param>
+        public void Show(Bounds piece, float gridSize, Bounds? area, float viewerScale = 1f)
         {
             if (gridSize <= 0f) { Hide(); return; }
             gameObject.SetActive(true);
@@ -59,7 +60,7 @@ namespace Babel.Gameplay
             float y = piece.min.y + m_Lift;
             float ox = Mathf.Repeat(piece.min.x, gridSize);
             float oz = Mathf.Repeat(piece.min.z, gridSize);
-            var key = new Vector4(Round(piece.min.x), Round(piece.min.z), Round(y), Round(piece.size.x + piece.size.z * 1000f));
+            var key = new Vector4(Round(piece.min.x), Round(piece.min.z), Round(y), Round(piece.size.x + piece.size.z * 1000f + viewerScale * 1e6f));
             if (key == m_LastKey) return;
             m_LastKey = key;
 
@@ -77,7 +78,7 @@ namespace Babel.Gameplay
             m_Triangles.Clear();
             if (x1 > x0 && z1 > z0)
             {
-                float w = m_LineWidth * 0.5f;
+                float w = m_LineWidth * viewerScale * 0.5f;
                 // z 方向に伸びる線（x が一定）
                 for (float x = Mathf.Ceil((x0 - ox) / gridSize - 0.001f) * gridSize + ox; x <= x1 + 0.001f; x += gridSize)
                     AddQuad(new Vector3(x - w, y, z0), new Vector3(x - w, y, z1), new Vector3(x + w, y, z1), new Vector3(x + w, y, z0));

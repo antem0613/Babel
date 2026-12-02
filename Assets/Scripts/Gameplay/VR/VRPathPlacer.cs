@@ -53,6 +53,12 @@ namespace Babel.Gameplay
         /// <summary>いま離すとカプセルに戻るか（プレビューを隠している）。</summary>
         public bool IsReturning => m_Returning;
 
+        /// <summary>プレイヤーの大きさ。距離はすべて等倍のときの値なので、これを掛けて使う。</summary>
+        float Scale => VRPlayerScale.Of(transform);
+
+        /// <summary>掴んだときのプレビューまでの距離（倍率込み）。</summary>
+        public float DefaultDistance => m_DefaultDistance * Scale;
+
         /// <summary>ローカルで分かる理由（範囲外など）を通知する。</summary>
         public event System.Action<string> Feedback;
 
@@ -95,7 +101,7 @@ namespace Babel.Gameplay
             m_ItemId = itemId;
             m_Item = item;
             m_Interactor = interactor;
-            m_Distance = m_DefaultDistance;
+            m_Distance = m_DefaultDistance * Scale;
             m_StickLatched = true; // 掴んだ瞬間のスティック入力で回らないように
 
             if (item is PathPieceDefinition path && path.prefab != null)
@@ -258,7 +264,7 @@ namespace Babel.Gameplay
             }
 
             if (Mathf.Abs(stick.y) > 0.3f)
-                m_Distance = Mathf.Clamp(m_Distance + stick.y * m_DistanceSpeed * Time.deltaTime, m_MinDistance, m_MaxDistance);
+                m_Distance = Mathf.Clamp(m_Distance + stick.y * m_DistanceSpeed * Scale * Time.deltaTime, m_MinDistance * Scale, m_MaxDistance * Scale);
         }
 
         bool Raycast(Vector3 origin, Vector3 direction, float maxDistance, out RaycastHit best)
@@ -286,7 +292,7 @@ namespace Babel.Gameplay
             var def = (PathPieceDefinition)m_Item;
             float grid = game != null && game.Rules != null ? game.Rules.gridSize : 0.5f;
 
-            Vector3 target = Raycast(origin, direction, Mathf.Min(m_Distance, m_MaxRayDistance), out var hit)
+            Vector3 target = Raycast(origin, direction, Mathf.Min(m_Distance, m_MaxRayDistance * Scale), out var hit)
                 ? hit.point
                 : origin + direction * m_Distance;
 
@@ -307,13 +313,13 @@ namespace Babel.Gameplay
                 var volume = station != null ? station.placementVolume : null;
                 // 無効なコライダーの bounds は空になるので、そのときは範囲で切らない
                 Bounds? area = volume != null && volume.enabled && volume.gameObject.activeInHierarchy ? volume.bounds : null;
-                m_Grid.Show(PieceVisualFactory.RendererBounds(m_Ghost), grid, area);
+                m_Grid.Show(PieceVisualFactory.RendererBounds(m_Ghost), grid, area, Scale);
             }
         }
 
         void UpdateDestroy(Vector3 origin, Vector3 direction)
         {
-            float range = m_Item is DestroyerDefinition d ? d.maxRange : m_MaxRayDistance;
+            float range = (m_Item is DestroyerDefinition d ? d.maxRange : m_MaxRayDistance) * Scale;
             m_Target = Raycast(origin, direction, range, out var hit) ? PlacedPieceInstance.FromCollider(hit.collider) : null;
 
             if (m_Target == null)

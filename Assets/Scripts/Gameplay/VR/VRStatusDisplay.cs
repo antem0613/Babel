@@ -81,7 +81,10 @@ namespace Babel.Gameplay
             var flatForward = Vector3.ProjectOnPlane(m_Head.forward, Vector3.up);
             if (flatForward.sqrMagnitude < 0.001f) flatForward = m_Head.up;
             flatForward.Normalize();
-            var target = m_Head.position + flatForward * m_Distance + Vector3.down * m_Down;
+            // プレイヤーが大きくなっても見え方が変わらないよう、距離と大きさを倍率に合わせる
+            float scale = VRPlayerScale.Of(m_Head);
+            m_Panel.localScale = Vector3.one * scale;
+            var target = m_Head.position + (flatForward * m_Distance + Vector3.down * m_Down) * scale;
             float k = 1f - Mathf.Exp(-m_FollowSpeed * Time.deltaTime);
             m_Panel.position = Vector3.Lerp(m_Panel.position, target, k);
             m_Panel.rotation = Quaternion.LookRotation(m_Panel.position - m_Head.position, Vector3.up);

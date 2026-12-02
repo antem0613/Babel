@@ -67,6 +67,10 @@ public class VRNetworkPlayer : NetworkPlayer
     {
         base.LateUpdate();
 
+        // 相手から見たアバターの大きさ。倍率は各クライアントが自分のゲームの設定から引く（ゲームの外では等倍）
+        float scale = Babel.Gameplay.VRPlayerScale.Current;
+        if (!Mathf.Approximately(transform.localScale.x, scale)) transform.localScale = Vector3.one * scale;
+
         // シーンが変わると XR Origin も入れ替わる（待機画面とゲームで別のリグ）。
         // 古いリグに追従したままだと、相手からはアバターが前のシーンの位置に取り残されて見える
         if (IsOwner && (m_XROrigin == null || !m_XROrigin.gameObject.activeInHierarchy))
