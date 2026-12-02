@@ -35,7 +35,7 @@ namespace Babel.EditorTools
 
         static readonly System.Type[] k_VRGameComponents =
         {
-            typeof(VRPathPlacer), typeof(VRInventoryView), typeof(VRColorButtons), typeof(VRStationFollower), typeof(VRStatusDisplay),
+            typeof(VRPlayerScale), typeof(VRPathPlacer), typeof(VRInventoryView), typeof(VRColorButtons), typeof(VRStationFollower), typeof(VRStatusDisplay),
         };
 
         public static void EnsureAll()
@@ -43,6 +43,7 @@ namespace Babel.EditorTools
             EnsureFolder(PrefabsDir);
             if (!Exists(GameSystemsPath)) BuildGameSystems();
             if (!Exists(VRGameRigPath)) BuildVRGameRig();
+            else AddMissingVRGameComponents();
             if (!Exists(PlayerRigsPath)) BuildPlayerRigs();
             if (!Exists(TestNetworkManagerPath)) BuildTestNetworkManager();
             if (!Exists(TestSessionPath)) BuildTestSession();
@@ -96,6 +97,29 @@ namespace Babel.EditorTools
             var target = VRGameTarget(vr);
             foreach (var t in k_VRGameComponents) target.AddComponent(t);
             Save(vr, VRGameRigPath);
+        }
+
+        /// <summary>
+        /// 既にある VR Game Rig に、あとから増えたゲーム用コンポーネントを足す（調整した値はそのまま）。
+        /// </summary>
+        [MenuItem("Babel/Setup/Add Missing VR Game Components", priority = 131)]
+        public static void AddMissingVRGameComponents()
+        {
+            var root = PrefabUtility.LoadPrefabContents(VRGameRigPath);
+            try
+            {
+                var target = VRGameTarget(root);
+                bool changed = false;
+                foreach (var t in k_VRGameComponents)
+                {
+                    if (target.GetComponent(t) != null) continue;
+                    target.AddComponent(t);
+                    changed = true;
+                    Debug.Log($"[SharedPrefabs] {VRGameRigPath} に {t.Name} を追加");
+                }
+                if (changed) PrefabUtility.SaveAsPrefabAsset(root, VRGameRigPath);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
         }
 
         /// <summary>VR のゲーム用コンポーネントを付ける場所（XR Origin）。</summary>
