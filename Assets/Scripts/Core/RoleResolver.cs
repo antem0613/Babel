@@ -9,10 +9,10 @@ using Unity.Multiplayer.Playmode;
 /// このクライアントが PC と VR のどちらとして遊ぶかを決める唯一の場所。
 ///
 /// 優先順位:
-/// 1. <see cref="SetOverride"/>（テスト用ブートストラップやデバッグメニューから）
-/// 2. コマンドライン引数 <c>-babelRole PC|VR</c>
+/// 1. <see cref="SetOverride"/>（起動時の選択画面 <see cref="LaunchModeScreen"/>、テスト用ブートストラップ、デバッグから）
+/// 2. コマンドライン引数 <c>-babelRole PC|VR</c>（Steam の起動オプションなど）
 /// 3. エディタの Multiplayer Play Mode タグ "PC" / "VR"
-/// 4. XR ローダーが有効なら VR、そうでなければ PC
+/// 4. どれも無ければ PC（起動時の選択画面で選ぶまでの仮）。機器の自動検出はしない
 /// </summary>
 public static class RoleResolver
 {
@@ -65,15 +65,8 @@ public static class RoleResolver
         }
     }
 
-    /// <summary>起動時に自動判定したロール（明示指定を除く）。起動画面の「自動」に使う。</summary>
-    public static PlayerRole DetectedRole
-    {
-        get
-        {
-            if (!s_Cached.HasValue) s_Cached = Detect();
-            return s_Cached.Value;
-        }
-    }
+    /// <summary>起動のしかた（引数・タグ・テスト・選択画面）でロールがまだ決まっていない。起動時の選択画面を出す。</summary>
+    public static bool NeedsLaunchChoice => !TryGetExplicitRole(out _);
 
     /// <summary>
     /// XR を起動する（起動画面で VR を選んだとき）。HMD が使える状態になれば true。
@@ -125,9 +118,8 @@ public static class RoleResolver
     static PlayerRole Detect()
     {
         if (TryGetExplicitRole(out var role)) return role;
-        // 以前の判定（ローダーの有無）に合わせる。HMD 未接続でもランタイムがあれば VR になりうるので、
-        // テストでは明示指定（タグ / 引数 / TestSessionBootstrap）を使う
-        return IsXRLoaderActive ? PlayerRole.VR : PlayerRole.PC;
+        // 起動時の選択画面で選ぶまでは PC として扱う（機器の自動検出はしない）
+        return PlayerRole.PC;
     }
 
     static bool TryParseCommandLine(out PlayerRole role)
