@@ -145,7 +145,7 @@ namespace Babel.Gameplay
             else if (m_Placer != null && m_Placer.IsActive)
                 line += m_Placer.IsReturning
                     ? $"\n<size=70%>{m_Placer.CurrentItemName}: 離すとカプセルに戻す</size>"
-                    : $"\n<size=70%>{m_Placer.CurrentItemName}: 離して確定 / カプセルに戻すと取り消し / スティックで回転・距離</size>";
+                    : $"\n<size=70%>{m_Placer.CurrentItemName}: 離して確定 / カプセルに戻すと取り消し / スティックで回転</size>";
             return line;
         }
 

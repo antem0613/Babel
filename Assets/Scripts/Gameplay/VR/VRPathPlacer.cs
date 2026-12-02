@@ -9,20 +9,17 @@ using UnityEngine.XR.Interaction.Toolkit.Locomotion.Turning;
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// VR の配置操作。カプセルを掴んでいる間、手のレイの先にプレビューを出し、グリップを離すと確定する。
-    /// 破壊アイテムを掴んでいるときは、狙った道を赤く示し、離すと壊す。
+    /// VR の配置操作。カプセルを掴んでいる間、掴んでいる手の位置に道のプレビューを出し（底面が手の高さ）、
+    /// グリップを離すと確定する。破壊アイテムを掴んでいるときは、手のレイで狙った道を赤く示し、離すと壊す。
     /// 手をカプセルに戻して（またはレイでカプセルを指して）離すと、何もせずカプセルに戻す。
     ///
-    /// 操作: グリップ = 掴む / 離す = 確定 / スティック左右 = 90° 回転 / スティック上下 = 距離
+    /// 操作: グリップ = 掴む / 離す = 確定 / スティック左右 = 90° 回転
     /// </summary>
     public class VRPathPlacer : MonoBehaviour
     {
         enum Mode { None, Place, Destroy }
 
-        [SerializeField] float m_MinDistance = 1f;
-        [SerializeField] float m_MaxDistance = 25f;
-        [SerializeField] float m_DefaultDistance = 6f;
-        [SerializeField] float m_DistanceSpeed = 6f;
+        [Tooltip("破壊アイテムのレイの長さの上限（m、等倍のとき）")]
         [SerializeField] float m_MaxRayDistance = 40f;
 
         Mode m_Mode;
@@ -30,7 +27,6 @@ namespace Babel.Gameplay
         int m_ItemId;
         ItemDefinition m_Item;
         IXRInteractor m_Interactor;
-        float m_Distance;
         byte m_RotationStep;
         bool m_StickLatched;
         bool m_Returning;
@@ -55,9 +51,6 @@ namespace Babel.Gameplay
 
         /// <summary>プレイヤーの大きさ。距離はすべて等倍のときの値なので、これを掛けて使う。</summary>
         float Scale => VRPlayerScale.Of(transform);
-
-        /// <summary>掴んだときのプレビューまでの距離（倍率込み）。</summary>
-        public float DefaultDistance => m_DefaultDistance * Scale;
 
         /// <summary>ローカルで分かる理由（範囲外など）を通知する。</summary>
         public event System.Action<string> Feedback;
@@ -101,7 +94,6 @@ namespace Babel.Gameplay
             m_ItemId = itemId;
             m_Item = item;
             m_Interactor = interactor;
-            m_Distance = m_DefaultDistance * Scale;
             m_StickLatched = true; // 掴んだ瞬間のスティック入力で回らないように
 
             if (item is PathPieceDefinition path && path.prefab != null)
@@ -231,9 +223,12 @@ namespace Babel.Gameplay
                 return;
             }
 
-            if (m_Mode == Mode.Place) UpdatePlace(origin, direction);
+            if (m_Mode == Mode.Place) UpdatePlace(HandPosition());
             else UpdateDestroy(origin, direction);
         }
+
+        /// <summary>掴んでいる手（インタラクター）の位置。</summary>
+        Vector3 HandPosition() => m_Interactor != null && m_Interactor.transform != null ? m_Interactor.transform.position : transform.position;
 
         void GetRay(out Vector3 origin, out Vector3 direction)
         {
@@ -264,8 +259,6 @@ namespace Babel.Gameplay
                 m_StickLatched = false;
             }
 
-            if (Mathf.Abs(stick.y) > 0.3f)
-                m_Distance = Mathf.Clamp(m_Distance + stick.y * m_DistanceSpeed * Scale * Time.deltaTime, m_MinDistance * Scale, m_MaxDistance * Scale);
         }
 
         bool Raycast(Vector3 origin, Vector3 direction, float maxDistance, out RaycastHit best)
@@ -287,18 +280,17 @@ namespace Babel.Gameplay
             return bestDistance < float.MaxValue;
         }
 
-        void UpdatePlace(Vector3 origin, Vector3 direction)
+        void UpdatePlace(Vector3 hand)
         {
             var game = GameManager.Instance;
             var def = (PathPieceDefinition)m_Item;
             float grid = game != null && game.Rules != null ? game.Rules.gridSize : 0.5f;
-
-            Vector3 target = Raycast(origin, direction, Mathf.Min(m_Distance, m_MaxRayDistance * Scale), out var hit)
-                ? hit.point
-                : origin + direction * m_Distance;
-
-            m_GhostPosition = PlacementRules.Snap(target, grid);
             var rotation = PlacementRules.RotationFromStep(m_RotationStep);
+
+            // 道の底面の中心が手の位置に来るように置く（手の上に載せて持っている感じ）
+            var b = def.LocalBounds;
+            var bottomCenter = rotation * new Vector3(b.center.x, b.min.y, b.center.z);
+            m_GhostPosition = PlacementRules.Snap(hand - bottomCenter, grid);
             m_Ghost.transform.SetPositionAndRotation(m_GhostPosition, rotation);
 
             m_LastResult = game == null || game.State != GameState.Playing
@@ -310,12 +302,9 @@ namespace Babel.Gameplay
 
             if (m_Grid != null)
             {
-                var station = game != null ? game.CurrentStation : null;
-                var volume = station != null ? station.placementVolume : null;
-                // 無効なコライダーの bounds は空になるので、そのときは範囲で切らない
-                Bounds? area = volume != null && volume.enabled && volume.gameObject.activeInHierarchy ? volume.bounds : null;
-                var viewer = Camera.main != null ? Camera.main.transform.position : origin;
-                m_Grid.Show(PieceVisualFactory.RendererBounds(m_Ghost), grid, area, viewer, Scale);
+                // 配置範囲の外でも出す（範囲の外にいることが分かるように。置けるかどうかはプレビューの色で示す）
+                var viewer = Camera.main != null ? Camera.main.transform.position : hand;
+                m_Grid.Show(PieceVisualFactory.RendererBounds(m_Ghost), grid, viewer, Scale);
             }
         }
 

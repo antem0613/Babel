@@ -7,7 +7,7 @@ namespace Babel.Gameplay
     /// ・道の底面の高さの水平な面
     /// ・道の奥側（見ている人から遠い側）に立てた 2 枚の縦の面（高さの目盛り）
     /// に描く。各面は 1 枚の板で、線は Babel/PlacementGrid シェーダーがワールド座標から計算する
-    /// （交点が濃くならない・道から離れるほど薄くなり端で消える）。範囲は配置範囲の中だけ。
+    /// （交点が濃くならない・道から離れるほど薄くなり端で消える）。
     /// 道のプレビューは <see cref="VisualSettings.TransparentFront"/> で先に描くので、線はプレビューの後ろに隠れる。
     /// </summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
@@ -67,10 +67,10 @@ namespace Babel.Gameplay
             if (m_Mesh != null) Destroy(m_Mesh);
         }
 
-        /// <summary>道の見た目の範囲（ワールド）に合わせて描く。area があればその中だけ。</summary>
+        /// <summary>道の見た目の範囲（ワールド）に合わせて、そのまわりに描く。</summary>
         /// <param name="viewer">見ている人の位置。縦の面はこれから見て道の奥側に立てる</param>
         /// <param name="viewerScale">見る人（VR プレイヤー）の大きさ。線の太さに掛けて、大きくなっても同じ太さに見せる</param>
-        public void Show(Bounds piece, float gridSize, Bounds? area, Vector3 viewer, float viewerScale = 1f)
+        public void Show(Bounds piece, float gridSize, Vector3 viewer, float viewerScale = 1f)
         {
             if (gridSize <= 0f) { Hide(); return; }
             gameObject.SetActive(true);
@@ -81,21 +81,13 @@ namespace Babel.Gameplay
             float margin = m_Cells * gridSize;
             float lift = m_Lift * viewerScale;
 
-            var key = System.HashCode.Combine(Round(piece.min), Round(piece.max), farMaxX, farMaxZ, Mathf.RoundToInt(viewerScale * 100f), gridSize, area.HasValue ? Round(area.Value.center) : default);
+            var key = System.HashCode.Combine(Round(piece.min), Round(piece.max), farMaxX, farMaxZ, Mathf.RoundToInt(viewerScale * 100f), gridSize);
             if (key != m_LastKey)
             {
                 m_LastKey = key;
                 float x0 = piece.min.x - margin, x1 = piece.max.x + margin;
                 float z0 = piece.min.z - margin, z1 = piece.max.z + margin;
                 float y0 = piece.min.y - margin, y1 = piece.max.y + margin;
-                if (area.HasValue)
-                {
-                    var a = area.Value;
-                    x0 = Mathf.Max(x0, a.min.x); x1 = Mathf.Min(x1, a.max.x);
-                    z0 = Mathf.Max(z0, a.min.z); z1 = Mathf.Min(z1, a.max.z);
-                    y0 = Mathf.Max(y0, a.min.y); y1 = Mathf.Min(y1, a.max.y);
-                }
-                x1 = Mathf.Max(x0, x1); z1 = Mathf.Max(z0, z1); y1 = Mathf.Max(y0, y1);
 
                 // 水平な面（道の底面）
                 float y = piece.min.y + lift;
