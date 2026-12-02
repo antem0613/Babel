@@ -6,6 +6,7 @@ using Unity.Services.Vivox;
 using Unity.XR.CoreUtils;
 using Unity.XR.CoreUtils.Bindings.Variables;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Inputs;
 
 public class VRNetworkPlayer : NetworkPlayer
 {
@@ -66,6 +67,11 @@ public class VRNetworkPlayer : NetworkPlayer
     {
         base.LateUpdate();
 
+        // シーンが変わると XR Origin も入れ替わる（待機画面とゲームで別のリグ）。
+        // 古いリグに追従したままだと、相手からはアバターが前のシーンの位置に取り残されて見える
+        if (IsOwner && (m_XROrigin == null || !m_XROrigin.gameObject.activeInHierarchy))
+            BindToActiveOrigin();
+
         if (m_HeadOrigin != null)
             head.SetPositionAndRotation(m_HeadOrigin.position, m_HeadOrigin.rotation);
 
@@ -90,20 +96,28 @@ public class VRNetworkPlayer : NetworkPlayer
             m_PlatformType.Value = (int)VRDeviceUnderstanding.CurrentPlatform;
             Debug.Log($"XRINetworkPlayer: Platform type set to {m_PlatformType.Value}");
 
-            // Get Origin and set head.
-            m_XROrigin = FindFirstObjectByType<XROrigin>();
-            if (m_XROrigin != null)
-            {
-                m_HeadOrigin = m_XROrigin.Camera.transform;
-            }
-            else
-            {
+            if (!BindToActiveOrigin())
                 UtilTools.Log("No XR Rig Available", 1);
-            }
 
             SetupLocalPlayer();
         }
         CompleteSetup();
+    }
+
+    /// <summary>
+    /// 有効な XR Origin を探し、頭と手の追従先をそのリグのカメラとコントローラーにする。見つかれば true。
+    /// </summary>
+    bool BindToActiveOrigin()
+    {
+        var origin = FindFirstObjectByType<XROrigin>(FindObjectsInactive.Exclude);
+        if (origin == null) return false;
+        m_XROrigin = origin;
+        m_HeadOrigin = origin.Camera != null ? origin.Camera.transform : null;
+        var modality = origin.GetComponentInChildren<XRInputModalityManager>(true);
+        if (modality != null)
+            SetHandOrigins(modality.leftController != null ? modality.leftController.transform : null,
+                modality.rightController != null ? modality.rightController.transform : null);
+        return true;
     }
 
     /// <summary>
