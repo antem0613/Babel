@@ -127,11 +127,6 @@ public class PlayerListUI : MonoBehaviour
             if (m_PlayerDictionary.TryAdd(slot, player))
             {
                 slot.Setup(player);
-
-                if (player.IsLocalPlayer)
-                {
-                    slot.playerSlotName.text += " (You)";
-                }
             }
         }
         else

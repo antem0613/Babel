@@ -35,6 +35,11 @@ public class NetworkPlayer : NetworkBehaviour
     public Action<string> onNameUpdated;
 
     /// <summary>
+    /// ロールが変わったとき（参加直後に所有者が書き込んだときなど）に呼ばれる。
+    /// </summary>
+    public Action<PlayerRole> onRoleUpdated;
+
+    /// <summary>
     /// Bindable Variable used for other clients to mute this user locally.
     /// </summary>
     public BindableVariable<bool> squelched = new BindableVariable<bool>(false);
@@ -114,12 +119,16 @@ public class NetworkPlayer : NetworkBehaviour
     protected virtual void OnEnable()
     {
         m_PlayerName.OnValueChanged += UpdatePlayerName;
+        m_PlayerRole.OnValueChanged += UpdatePlayerRole;
     }
 
     protected virtual void OnDisable()
     {
         m_PlayerName.OnValueChanged -= UpdatePlayerName;
+        m_PlayerRole.OnValueChanged -= UpdatePlayerRole;
     }
+
+    void UpdatePlayerRole(int oldRole, int currentRole) => onRoleUpdated?.Invoke((PlayerRole)currentRole);
 
 
 
