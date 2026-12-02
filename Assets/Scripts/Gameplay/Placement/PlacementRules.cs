@@ -9,7 +9,6 @@ namespace Babel.Gameplay
         NotPlaying,
         NoSuchItem,
         WrongItemKind,
-        OutOfArea,
         Overlap,
         OverlapsPlayer,
         InvalidTarget,
@@ -25,7 +24,6 @@ namespace Babel.Gameplay
             PlacementResult.NotPlaying => "今は置けません",
             PlacementResult.NoSuchItem => "そのアイテムは持っていません",
             PlacementResult.WrongItemKind => "このアイテムは使えません",
-            PlacementResult.OutOfArea => "配置範囲の外です",
             PlacementResult.Overlap => "他の物と重なっています",
             PlacementResult.OverlapsPlayer => "PC プレイヤーと重なっています",
             PlacementResult.InvalidTarget => "壊せる道を狙ってください",
@@ -57,13 +55,12 @@ namespace Babel.Gameplay
 
         public static Quaternion RotationFromStep(byte step) => Quaternion.Euler(0f, 90f * (step % 4), 0f);
 
-        public static PlacementResult Validate(PathPieceDefinition def, Vector3 position, Quaternion rotation, VRStation station)
+        /// <summary>道を置けるか。どこにでも置け、他の物や PC プレイヤーと重なるときだけ断る。</summary>
+        public static PlacementResult Validate(PathPieceDefinition def, Vector3 position, Quaternion rotation)
         {
             if (def == null) return PlacementResult.NoSuchItem;
 
             var bounds = def.LocalBounds;
-            if (station != null && !CornersInside(bounds, position, rotation, station))
-                return PlacementResult.OutOfArea;
 
             if (OverlapsAnyPlayer(bounds, position, rotation, 0f))
                 return PlacementResult.OverlapsPlayer;
@@ -79,18 +76,6 @@ namespace Babel.Gameplay
                 return PlacementResult.Overlap;
             }
             return PlacementResult.Ok;
-        }
-
-        static bool CornersInside(Bounds b, Vector3 position, Quaternion rotation, VRStation station)
-        {
-            var min = b.min;
-            var max = b.max;
-            for (int i = 0; i < 8; i++)
-            {
-                var corner = new Vector3((i & 1) == 0 ? min.x : max.x, (i & 2) == 0 ? min.y : max.y, (i & 4) == 0 ? min.z : max.z);
-                if (!station.Contains(position + rotation * corner)) return false;
-            }
-            return true;
         }
 
         public static bool IsIgnored(Collider c) => c.isTrigger || c.GetComponentInParent<PlacementIgnore>() != null;

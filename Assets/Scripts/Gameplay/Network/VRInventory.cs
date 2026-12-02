@@ -137,7 +137,7 @@ namespace Babel.Gameplay
             var rotation = PlacementRules.RotationFromStep(rotationStep);
             if (!skipValidation)
             {
-                var result = PlacementRules.Validate(def, position, rotation, game.CurrentStation);
+                var result = PlacementRules.Validate(def, position, rotation);
                 if (result != PlacementResult.Ok) return result;
             }
 

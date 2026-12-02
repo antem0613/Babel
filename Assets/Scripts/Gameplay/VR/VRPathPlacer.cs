@@ -295,7 +295,7 @@ namespace Babel.Gameplay
 
             m_LastResult = game == null || game.State != GameState.Playing
                 ? PlacementResult.NotPlaying
-                : PlacementRules.Validate(def, m_GhostPosition, rotation, game.CurrentStation);
+                : PlacementRules.Validate(def, m_GhostPosition, rotation);
 
             var visuals = VisualSettings.Current;
             PieceVisualFactory.SetColor(m_Ghost, m_LastResult == PlacementResult.Ok ? visuals.ghostValid : visuals.ghostInvalid);

@@ -4,24 +4,14 @@ namespace Babel.Gameplay
 {
     /// <summary>
     /// VR プレイヤーの立ち位置（区間ごと）。この Transform の位置・Y 回転に XR Origin を合わせる。
-    /// <see cref="placementVolume"/> の中にだけ道を置ける。
+    /// 道はどこにでも置ける（<see cref="placementVolume"/> は置き場所の目安で、制限はしない）。
     /// </summary>
     public class VRStation : MonoBehaviour
     {
-        [Tooltip("この区間で道を置ける範囲。トリガーの BoxCollider。")]
+        [Tooltip("この区間で道を置く場所の目安（トリガーの BoxCollider）。置ける場所は制限しない。テストの置き場所にも使う")]
         public BoxCollider placementVolume;
 
         public Pose StandPose => new Pose(transform.position, Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
-
-        /// <summary>ワールド座標の点が配置範囲内か。範囲が未設定なら常に true。</summary>
-        public bool Contains(Vector3 worldPoint)
-        {
-            if (placementVolume == null) return true;
-            var t = placementVolume.transform;
-            var local = t.InverseTransformPoint(worldPoint) - placementVolume.center;
-            var half = placementVolume.size * 0.5f + Vector3.one * 0.001f;
-            return Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.y) <= half.y && Mathf.Abs(local.z) <= half.z;
-        }
 
         void OnDrawGizmos()
         {
