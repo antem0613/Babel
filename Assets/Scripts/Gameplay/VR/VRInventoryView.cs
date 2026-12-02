@@ -239,8 +239,6 @@ namespace Babel.Gameplay
             {
                 var slot = m_Slots[i];
                 if (slot.root == null) continue;
-                // 掴んでいる間はその場に残す
-                if (m_Placer != null && m_Placer.ActiveSlot == i) continue;
 
                 float t = n == 1 ? 0.5f : (float)i / (n - 1);
                 float angle = Mathf.Lerp(-m_ArcHalfAngle, m_ArcHalfAngle, t);
