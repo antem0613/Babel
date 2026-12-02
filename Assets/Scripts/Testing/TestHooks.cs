@@ -63,6 +63,31 @@ namespace Babel.Testing
         static string Fmt(Vector3 v) => $"({v.x:0.00},{v.y:0.00},{v.z:0.00})";
 
         /// <summary>
+        /// avatars — 各プレイヤーのネットワーク上の見た目。描画するもの（Renderer）が有効か、どこにあるか、
+        /// 今のカメラに映るレイヤーか。相手のアバターが見えないときの調査用。
+        /// </summary>
+        public static string Avatars(string[] args)
+        {
+            var sb = new StringBuilder();
+            var cam = Camera.main;
+            sb.AppendLine(cam != null
+                ? $"camera {PathOf(cam.transform)} pos={Fmt(cam.transform.position)} mask=0x{cam.cullingMask:X}"
+                : "camera=none");
+            foreach (var p in Object.FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None))
+            {
+                sb.AppendLine($"player {p.name} owner={p.OwnerClientId} role={p.playerRole} local={p.IsLocalPlayer} spawned={p.IsSpawned} active={p.gameObject.activeInHierarchy} pos={Fmt(p.transform.position)} scene={p.gameObject.scene.name}");
+                foreach (var r in p.GetComponentsInChildren<Renderer>(true))
+                {
+                    bool layerVisible = cam != null && (cam.cullingMask & (1 << r.gameObject.layer)) != 0;
+                    sb.AppendLine($"  {PathOf(r.transform, 4)} [{r.GetType().Name}] enabled={r.enabled} active={r.gameObject.activeInHierarchy} layer={LayerMask.LayerToName(r.gameObject.layer)}{(layerVisible ? "" : "(culled)")} pos={Fmt(r.bounds.center)} size={Fmt(r.bounds.size)} visible={r.isVisible}");
+                }
+            }
+            foreach (var slot in Object.FindObjectsByType<PlayerSlot>(FindObjectsSortMode.None))
+                sb.AppendLine($"slot {PathOf(slot.transform, 6)} id={slot.playerID} name='{slot.playerSlotName.text}' role='{slot.playerRole.text}' active={slot.isActiveAndEnabled}");
+            return sb.ToString();
+        }
+
+        /// <summary>
         /// ui [vr|pc] — UI の入力の状態。EventSystem が使っている入力モジュールと、
         /// UI を操作できるレイ（XRI のインタラクター）が XRUIInputModule に登録されているか、何を指しているか。
         /// 引数を渡すとそのロールに切り替えてから調べる。
