@@ -63,6 +63,48 @@ namespace Babel.Testing
         static string Fmt(Vector3 v) => $"({v.x:0.00},{v.y:0.00},{v.z:0.00})";
 
         /// <summary>
+        /// overview x y z tx ty tz | off — 確認用のカメラを置いて (tx,ty,tz) を見る。画面写真で見た目を確かめる用。
+        /// </summary>
+        public static string Overview(string[] args)
+        {
+            var existing = GameObject.Find("Test Overview Camera");
+            if (args.Length > 0 && args[0] == "off") { if (existing != null) Object.Destroy(existing); return "removed"; }
+            if (args.Length < 6) return "usage: overview x y z tx ty tz | off";
+            var go = existing != null ? existing : new GameObject("Test Overview Camera");
+            if (!go.TryGetComponent<Camera>(out var cam)) cam = go.AddComponent<Camera>();
+            cam.depth = 100;
+            cam.stereoTargetEye = StereoTargetEyeMask.None;
+            go.transform.position = new Vector3(F(args[0]), F(args[1]), F(args[2]));
+            go.transform.LookAt(new Vector3(F(args[3]), F(args[4]), F(args[5])));
+            return $"overview at {Fmt(go.transform.position)}";
+        }
+
+        /// <summary>
+        /// vrhold [スロット|off] — 右手でカプセルを掴んだ状態にする（配置プレビューとマス目を見る用）。off で取り消す。
+        /// </summary>
+        public static string VRHold(string[] args)
+        {
+            var origin = Object.FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            var placer = origin != null ? origin.GetComponent<VRPathPlacer>() : null;
+            if (placer == null) return "no VRPathPlacer (VR role in a game scene)";
+            if (args.Length > 0 && args[0] == "off") { placer.Cancel(); return "canceled"; }
+            if (args.Length > 0 && args[0] == "info")
+            {
+                var grid = Object.FindFirstObjectByType<PlacementGrid>();
+                var mesh = grid != null ? grid.GetComponent<MeshFilter>().sharedMesh : null;
+                return $"active={placer.IsActive} result={placer.LastResult} grid={(mesh != null ? $"center {Fmt(mesh.bounds.center)} size {Fmt(mesh.bounds.size)}" : "none")} head={Fmt(origin.Camera.transform.position)}";
+            }
+            var inv = VRInventory.Instance;
+            int slot = args.Length > 0 ? I(args[0]) : 0;
+            if (inv == null || slot >= inv.Count) return $"no item in slot {slot}";
+            UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor right = null;
+            foreach (var n in origin.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>())
+                if (n.transform.parent.name.Contains("Right")) right = n;
+            placer.Begin(slot, inv[slot], right);
+            return $"holding slot {slot} active={placer.IsActive}";
+        }
+
+        /// <summary>
         /// avatars — 各プレイヤーのネットワーク上の見た目。描画するもの（Renderer）が有効か、どこにあるか、
         /// 今のカメラに映るレイヤーか。相手のアバターが見えないときの調査用。
         /// </summary>

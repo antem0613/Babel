@@ -71,9 +71,19 @@ namespace Babel.Testing
             yield return new WaitForSeconds(0.2f);
             Check(!Miniature().activeSelf, "手を動かしている間もカプセルの中身が見えない");
             Check(Ghost() != null && Ghost().activeSelf && !placer.IsReturning, "手をカプセルから離すとプレビューが出る");
+            var grid = FindObjectsByType<PlacementGrid>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault();
+            var gridMesh = grid != null ? grid.GetComponent<MeshFilter>().sharedMesh : null;
+            Check(grid != null && grid.gameObject.activeSelf && gridMesh != null && gridMesh.vertexCount > 0, $"配置中は補助のマス目が出る（頂点 {(gridMesh != null ? gridMesh.vertexCount : 0)}）");
+            if (grid != null && Ghost() != null)
+            {
+                var gb = PieceVisualFactory.RendererBounds(Ghost());
+                Debug.Log($"[Scenario] info: マス目の高さ {gridMesh.bounds.center.y:0.00} / 道の底 {gb.min.y:0.00} / マス目の範囲 {gridMesh.bounds.size}");
+                Check(Mathf.Abs(gridMesh.bounds.center.y - gb.min.y) < 0.05f, "マス目は道の底面の高さに出る");
+            }
             hand.position = capsule.position;
             yield return new WaitForSeconds(0.2f);
             Check(placer.IsReturning && Miniature().activeSelf && !Ghost().activeSelf, "手をカプセルに戻すと中身が見え、プレビューが消える");
+            Check(grid == null || !grid.gameObject.activeSelf, "戻す位置ではマス目も消える");
             yield return Release();
             Check(!placer.IsActive && inv.Count == countBefore && registry.Count == piecesBefore, $"カプセルで離すと置かずに戻る（{inv.Count}/{countBefore}, {registry.Count}/{piecesBefore}）");
             Check(Miniature() != null && Miniature().activeSelf, "戻したあとカプセルの中身が見える");
@@ -91,9 +101,30 @@ namespace Babel.Testing
             else
                 Check(false, $"狙った場所に置けない判定だった（{result}）");
 
+            Check(grid == null || !grid.gameObject.activeSelf, "置いたらマス目が消える");
+            var shell = capsule.Find("Shell");
+            Check(shell != null && shell.GetComponent<MeshFilter>().sharedMesh.name.Contains("Sphere"), "カプセルの見た目は球");
+
             select.inputSourceMode = mode;
             foreach (var mb in hand.GetComponents<MonoBehaviour>())
                 if (mb.GetType().Name.Contains("TrackedPoseDriver")) mb.enabled = true;
+        }
+
+        /// <summary>VR の床の高さが、開始時とチェックポイント更新時に PC プレイヤーの足元に合う。</summary>
+        IEnumerator VRFootHeight()
+        {
+            var origin = FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            if (origin == null || Game.Track == null) { Check(false, "VR ロールでコースのあるシーンで実行"); yield break; }
+            yield return new WaitForSeconds(0.3f);
+            float foot = Game.Track.FootHeight(Game.CurrentCheckpoint, Game.Rules);
+            Check(Mathf.Abs(origin.transform.position.y - foot) < 0.01f, $"今の床の高さが PC の足元に合う（床 {origin.transform.position.y:0.00} / 足元 {foot:0.00} / cp {Game.CurrentCheckpoint}）");
+
+            int before = Game.CurrentCheckpoint;
+            Game.SendDebugCommand(DebugCommand.NextCheckpoint);
+            yield return new WaitForSeconds(0.5f);
+            if (Game.CurrentCheckpoint == before) { Debug.Log("[Scenario] SKIP チェックポイントを進められない（このシーンにチェックポイントが無い）"); yield break; }
+            foot = Game.Track.FootHeight(Game.CurrentCheckpoint, Game.Rules);
+            Check(Mathf.Abs(origin.transform.position.y - foot) < 0.01f, $"チェックポイント更新後も床が PC の足元に合う（床 {origin.transform.position.y:0.00} / 足元 {foot:0.00} / cp {Game.CurrentCheckpoint}）");
         }
     }
 }
