@@ -129,11 +129,11 @@ namespace Babel.Gameplay
             go.SetActive(false); // コンポーネントをそろえてから Awake させる
             go.transform.SetParent(m_Container, false);
 
-            var shell = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            var shell = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             shell.name = "Shell";
             Destroy(shell.GetComponent<Collider>());
             shell.transform.SetParent(go.transform, false);
-            shell.transform.localScale = new Vector3(m_CapsuleSize, m_CapsuleSize * 0.75f, m_CapsuleSize);
+            shell.transform.localScale = Vector3.one * m_CapsuleSize;
             var visuals = VisualSettings.Current;
             PieceVisualFactory.ApplyMaterial(shell, visuals.Transparent, visuals.capsuleEmpty);
 
