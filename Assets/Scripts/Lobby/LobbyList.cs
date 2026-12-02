@@ -5,7 +5,8 @@ using Unity.Services.Vivox;
 using Unity.Services.Multiplayer;
 
 /// <summary>
-/// ロビー画面（一覧・作成・接続中・待機・失敗のパネル）の表示。PC 用と VR 用の UI にそれぞれ 1 つずつある。
+/// ロビー画面（名前・一覧・作成・接続中・待機・失敗のパネル）の表示。PC 用と VR 用の UI にそれぞれ 1 つずつある。
+/// 一覧にはオンラインの部屋と LAN の部屋を区別せずに出す。作成は「オンラインで作る」「LAN で作る」の 2 つ。
 /// 状態と操作は <see cref="LobbyController"/> が持ち、ここは表示とボタンの受け口だけ。
 /// 公開メソッドの名前はプレハブ・シーンのボタンから呼ばれているので変えない。
 /// </summary>
@@ -51,6 +52,11 @@ public class LobbyList : MonoBehaviour
     [SerializeField]
     TMP_Text m_ConnectionRoomNameText;
 
+    [Header("Player")]
+    [Tooltip("自分の名前の入力欄（編集を終えたら保存）")]
+    [SerializeField]
+    TMP_InputField m_PlayerNameInput;
+
     [Header("Room Creation")]
     [SerializeField]
     TMP_InputField m_RoomNameText;
@@ -80,6 +86,11 @@ public class LobbyList : MonoBehaviour
 
     void OnEnable()
     {
+        if (m_PlayerNameInput != null)
+        {
+            m_PlayerNameInput.text = Controller.PlayerName;
+            m_PlayerNameInput.onEndEdit.AddListener(SetPlayerName);
+        }
         m_Subscribed = Controller;
         m_Subscribed.Changed += Render;
         m_Subscribed.SessionsChanged += RenderSessions;
@@ -91,6 +102,7 @@ public class LobbyList : MonoBehaviour
 
     void OnDisable()
     {
+        if (m_PlayerNameInput != null) m_PlayerNameInput.onEndEdit.RemoveListener(SetPlayerName);
         // 終了時に Instance を作り直さないよう、購読した相手から外す
         if (m_Subscribed == null) return;
         m_Subscribed.Changed -= Render;
@@ -146,8 +158,7 @@ public class LobbyList : MonoBehaviour
         foreach (var entry in Controller.Sessions)
         {
             var slot = Instantiate(m_LobbyListPrefab, m_LobbyListParent).GetComponent<LobbySlot>();
-            if (entry.Joinable) slot.CreateSessionUI(entry.Session, this);
-            else slot.CreateNonJoinableLobbyUI(entry.Session, this, entry.Note);
+            slot.Setup(entry, this);
         }
     }
 
@@ -155,9 +166,23 @@ public class LobbyList : MonoBehaviour
     // ボタンから
     // ------------------------------------------------------------------
 
+    /// <summary>オンラインで部屋を作る。</summary>
     public void CreateLobby()
     {
         Controller.CreateRoom(m_RoomNameText.text, m_RoomPasswordInput.text);
+    }
+
+    /// <summary>LAN（同じネットワーク）で部屋を作る。パスワードは使わない。</summary>
+    public void CreateLanLobby()
+    {
+        Controller.CreateLanRoom(m_RoomNameText != null ? m_RoomNameText.text : null);
+    }
+
+    /// <summary>名前欄から。</summary>
+    public void SetPlayerName(string playerName)
+    {
+        Controller.SetPlayerName(playerName);
+        if (m_PlayerNameInput != null && m_PlayerNameInput.text != Controller.PlayerName) m_PlayerNameInput.SetTextWithoutNotify(Controller.PlayerName);
     }
 
     public void CancelConnection()
@@ -180,6 +205,12 @@ public class LobbyList : MonoBehaviour
     public void JoinLobby(ISessionInfo session)
     {
         Controller.JoinSession(session);
+    }
+
+    /// <summary>一覧の部屋に入る（オンラインか LAN かは部屋に合わせる）。</summary>
+    public void JoinEntry(LobbyEntry entry)
+    {
+        Controller.JoinEntry(entry);
     }
 
     /// <summary>
@@ -209,20 +240,10 @@ public class LobbyList : MonoBehaviour
     {
     }
 
+    /// <summary>以前の「LAN でホスト」ボタン用。<see cref="CreateLanLobby"/> と同じ。</summary>
     public void HostLocalRoom()
     {
-        Controller.HostLan();
-    }
-
-    public void JoinLocalRoom()
-    {
-        Controller.JoinLan();
-    }
-
-    /// <summary>UI から直接接続先の IP（または名前）を設定する。</summary>
-    public void SetIP(string address)
-    {
-        Controller.SetLanAddress(address, out _);
+        CreateLanLobby();
     }
 
     // ------------------------------------------------------------------

@@ -83,40 +83,55 @@ public class GameSession : MonoBehaviour
 
 
     /// <summary>
-    /// LAN（直接接続）に切り替える。起動画面で LAN を選んだときに呼ぶ。接続前にだけ使える。
-    /// 一度切り替えると、オンラインに戻すにはアプリの再起動が必要（Distributed Authority 用の Transport を破棄するため）。
+    /// LAN（直接接続）に切り替える。接続前にだけ使える。オンライン用の Transport は残しておき、<see cref="UseOnline"/> で戻せる。
     /// </summary>
     public bool UseLocalOnly()
     {
-        if (m_sessionType == SessionType.LocalOnly) return true;
+        if (m_sessionType == SessionType.LocalOnly && m_LocalTransport != null) return true;
         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening) return false;
         m_sessionType = SessionType.LocalOnly;
         SetupLocalTransport();
         return true;
     }
 
+    /// <summary>
+    /// オンライン（Distributed Authority）に戻す。接続前にだけ使える。インターネットにつながっていなければ失敗。
+    /// </summary>
+    public bool UseOnline()
+    {
+        if (m_sessionType == SessionType.DistributedAuthority) return true;
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening) return false;
+        if (Application.internetReachability == NetworkReachability.NotReachable) return false;
+        if (m_DATransport == null && !NetworkManager.Singleton.gameObject.TryGetComponent(out m_DATransport)) return false;
+        m_sessionType = SessionType.DistributedAuthority;
+        NetworkManager.Singleton.NetworkConfig.NetworkTransport = m_DATransport;
+        if (TryGetComponent(out VCManager voiceChatManager)) voiceChatManager.enabled = true;
+        return true;
+    }
+
     void SetupLocalTransport()
     {
-        // If the session type is Local Only, disable voice chat and set the transport to local.
+        // ボイスチャットは LAN では使えないので止める（オンラインに戻すと再開）
         if (TryGetComponent(out VCManager voiceChatManager))
         {
             voiceChatManager.enabled = false;
             UtilTools.LogWarning($"{k_DebugPrepend}VoiceChatManager is not supported in {sessionType} sessions. Disabling it.");
         }
 
-        if (!NetworkManager.Singleton.gameObject.TryGetComponent(out m_DATransport))
+        // オンライン用の Transport（最初からある方）は残す。オンラインのセッションは最初の UnityTransport を使うので、
+        // LAN 用は後ろに足し、NetworkManager が使う方だけ切り替える
+        if (m_DATransport == null && !NetworkManager.Singleton.gameObject.TryGetComponent(out m_DATransport))
         {
             UtilTools.LogError($"{k_DebugPrepend}No Unity Transport found.");
             return;
         }
-
-        // Create a new UnityTransport, copy the connection data from the DA transport, set the server listen address to allow remote connections.
-        m_LocalTransport = NetworkManager.Singleton.gameObject.AddComponent<UnityTransport>();
-        m_LocalTransport.ConnectionData = m_DATransport.ConnectionData;
-        m_LocalTransport.ConnectionData.ServerListenAddress = "0.0.0.0";
+        if (m_LocalTransport == null)
+        {
+            m_LocalTransport = NetworkManager.Singleton.gameObject.AddComponent<UnityTransport>();
+            m_LocalTransport.ConnectionData = m_DATransport.ConnectionData;
+            m_LocalTransport.ConnectionData.ServerListenAddress = "0.0.0.0";
+        }
         NetworkManager.Singleton.NetworkConfig.NetworkTransport = m_LocalTransport;
-
-        Destroy(m_DATransport); // Destroy the Distributed Authority transport as it is no longer needed
     }
 
     /// <summary>

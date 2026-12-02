@@ -21,10 +21,12 @@ public enum LobbyPhase
     Failed,
 }
 
-/// <summary>一覧に出す部屋 1 つ分。</summary>
+/// <summary>一覧に出す部屋 1 つ分。オンラインの部屋（<see cref="Session"/>）か、同じネットワークの LAN の部屋（<see cref="Lan"/>）。</summary>
 public readonly struct LobbyEntry
 {
     public readonly ISessionInfo Session;
+    public readonly LanRoom Lan;
+    public readonly bool IsLan;
     public readonly bool Joinable;
     /// <summary>参加できない理由（参加できるときは空）</summary>
     public readonly string Note;
@@ -32,20 +34,35 @@ public readonly struct LobbyEntry
     public LobbyEntry(ISessionInfo session, bool joinable, string note)
     {
         Session = session;
+        Lan = default;
+        IsLan = false;
         Joinable = joinable;
         Note = note;
     }
+
+    public LobbyEntry(LanRoom lan)
+    {
+        Session = null;
+        Lan = lan;
+        IsLan = true;
+        Joinable = lan.Joinable;
+        Note = lan.InGame ? "ゲーム中" : lan.Players >= lan.MaxPlayers ? "満員" : "";
+    }
+
+    public string Name => IsLan ? Lan.Name : Session?.Name ?? "";
 }
 
 /// <summary>
-/// ロビー（部屋の一覧・作成・参加・LAN・開始）の状態と操作を 1 か所にまとめたもの。
-/// PC 用と VR 用の画面（<see cref="LobbyList"/>、<see cref="GameStartButton"/>、<see cref="StartScreen"/>）は
-/// ここを読んで表示し、ボタンからここの操作を呼ぶだけにする。
+/// ロビー（名前・部屋の一覧・作成・参加・開始）の状態と操作を 1 か所にまとめたもの。
+/// 一覧にはオンラインの部屋と、同じネットワークで見つかった LAN の部屋（<see cref="LanDiscovery"/>）を混ぜて出す。
+/// 作成はオンライン（<see cref="CreateRoom"/>）と LAN（<see cref="CreateLanRoom"/>）の 2 通り。参加は部屋の種類に合わせて切り替える。
+/// PC 用と VR 用の画面（<see cref="LobbyList"/>、<see cref="GameStartButton"/>）はここを読んで表示し、ボタンからここの操作を呼ぶだけにする。
 /// シーンをまたいで残る（ゲームから待機画面へ戻っても状態が続く）。最初に <see cref="Instance"/> を読んだときに作られる。
 /// </summary>
 public class LobbyController : MonoBehaviour
 {
     const float k_LanJoinTimeout = 4.5f;
+    const string k_NameKey = "Babel.PlayerName";
     const float k_AutoRefreshTime = 5f;
     const float k_RefreshCooldown = 0.5f;
 
@@ -85,8 +102,11 @@ public class LobbyController : MonoBehaviour
     /// <summary>入ろうとしている / 入っている部屋の名前（コード参加ならコード）</summary>
     public string RoomLabel { get; private set; } = "";
 
-    /// <summary>部屋を作るときの名前の初期値。起動画面で名前を決めると「〜's Room」になる。</summary>
+    /// <summary>部屋を作るときの名前の初期値。名前を決めると「〜's Room」になる。</summary>
     public string RoomName { get; private set; }
+
+    /// <summary>自分の名前（次回のために保存する）。</summary>
+    public string PlayerName { get; private set; } = "Player";
 
     public IReadOnlyList<LobbyEntry> Sessions => m_Sessions;
 
@@ -96,6 +116,8 @@ public class LobbyController : MonoBehaviour
     public bool CanRefresh => RefreshCooldown01 >= 1f;
 
     readonly List<LobbyEntry> m_Sessions = new();
+    readonly List<LobbyEntry> m_OnlineSessions = new();
+    LanDiscovery m_Lan;
     NetworkGameManager m_HookedManager;
     int m_Browsers;
     float m_CooldownUntil;
@@ -115,7 +137,12 @@ public class LobbyController : MonoBehaviour
             return;
         }
         s_Instance = this;
-        RoomName = $"{CurrentPlayerName()}'s Room";
+        var saved = PlayerPrefs.GetString(k_NameKey, "");
+        PlayerName = string.IsNullOrWhiteSpace(saved) ? CurrentPlayerName() : saved;
+        if (string.IsNullOrWhiteSpace(PlayerName)) PlayerName = "Player";
+        ApplyPlayerName();
+        m_Lan = gameObject.AddComponent<LanDiscovery>();
+        m_Lan.Changed += ComposeSessions;
         GameSession.status.Subscribe(OnStatus);
         NetworkGameManager.Connected.Subscribe(OnConnectedChanged);
         Phase = NetworkGameManager.Connected.Value ? LobbyPhase.Connected : LobbyPhase.Browsing;
@@ -125,6 +152,7 @@ public class LobbyController : MonoBehaviour
     {
         if (s_Instance != this) return;
         s_Instance = null;
+        if (m_Lan != null) m_Lan.Changed -= ComposeSessions;
         GameSession.status.Unsubscribe(OnStatus);
         NetworkGameManager.Connected.Unsubscribe(OnConnectedChanged);
         Unhook();
@@ -230,7 +258,7 @@ public class LobbyController : MonoBehaviour
         m_NextAutoRefresh = Time.unscaledTime + k_AutoRefreshTime;
         if (m_Querying || !CanRefresh) return;
         if ((int)NetworkGameManager.CurrentConnectionState.Value < (int)NetworkGameManager.ConnectionState.Authenticated) return;
-        if (NetworkGameManager.CurrentSessionType == SessionType.LocalOnly) return;
+        if (Application.internetReachability == NetworkReachability.NotReachable) return;
 
         m_CooldownUntil = Time.unscaledTime + k_RefreshCooldown;
         m_Querying = true;
@@ -251,18 +279,29 @@ public class LobbyController : MonoBehaviour
         }
         if (this == null) return;
 
-        m_Sessions.Clear();
+        m_OnlineSessions.Clear();
         if (results != null)
         {
             foreach (var session in results.Sessions)
             {
                 if (GameSession.CheckForSessionFilter(session)) continue;
                 if (GameSession.CheckForIncompatibilityFilter(session))
-                    m_Sessions.Add(new LobbyEntry(session, false, "Version Conflict"));
+                    m_OnlineSessions.Add(new LobbyEntry(session, false, "Version Conflict"));
                 else if (GameSession.CanJoinLobby(session))
-                    m_Sessions.Add(new LobbyEntry(session, true, ""));
+                    m_OnlineSessions.Add(new LobbyEntry(session, true, ""));
             }
         }
+        ComposeSessions();
+    }
+
+    /// <summary>オンラインの部屋と LAN の部屋をまとめて一覧にする（区別せず名前順）。</summary>
+    void ComposeSessions()
+    {
+        m_Sessions.Clear();
+        m_Sessions.AddRange(m_OnlineSessions);
+        if (m_Lan != null)
+            foreach (var room in m_Lan.Rooms) m_Sessions.Add(new LobbyEntry(room));
+        m_Sessions.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.Ordinal));
         SessionsChanged?.Invoke();
     }
 
@@ -277,33 +316,95 @@ public class LobbyController : MonoBehaviour
         Changed?.Invoke();
     }
 
-    /// <summary>起動画面で名前を決めたとき。部屋名の初期値も合わせる。</summary>
+    /// <summary>名前を変える（ロビーの名前欄から）。次回のために保存し、部屋名の初期値も合わせる。</summary>
     public void SetPlayerName(string playerName)
     {
-        if (LocalPlayerData.Instance != null) LocalPlayerData.Instance.SetPlayerName(playerName);
-        NetworkGameManager.LocalPlayerName.Value = playerName;
-        SetRoomName($"{playerName}'s Room");
+        playerName = string.IsNullOrWhiteSpace(playerName) ? "Player" : playerName.Trim();
+        PlayerName = playerName;
+        PlayerPrefs.SetString(k_NameKey, playerName);
+        PlayerPrefs.Save();
+        ApplyPlayerName();
+        Changed?.Invoke();
     }
 
+    void ApplyPlayerName()
+    {
+        if (LocalPlayerData.Instance != null) LocalPlayerData.Instance.SetPlayerName(PlayerName);
+        NetworkGameManager.LocalPlayerName.Value = PlayerName;
+        RoomName = $"{PlayerName}'s Room";
+    }
+
+    /// <summary>オンラインで部屋を作る。</summary>
     public void CreateRoom(string roomName, string password)
     {
         if (string.IsNullOrWhiteSpace(roomName) || roomName == "<Room Name>") roomName = RoomName;
         RoomName = roomName;
+        if (!UseOnline()) return;
         BeginConnecting($"Joining {roomName}", roomName);
         NetworkGameManager.Instance.CreateNewLobby(roomName, !string.IsNullOrEmpty(password), password);
+    }
+
+    /// <summary>LAN（同じネットワーク）で部屋を作る。同じネットワークの人の一覧に出る。</summary>
+    public bool CreateLanRoom(string roomName)
+    {
+        if (string.IsNullOrWhiteSpace(roomName) || roomName == "<Room Name>") roomName = RoomName;
+        RoomName = roomName;
+        if (!UseLan())
+        {
+            Fail("LAN に切り替えられませんでした（接続中は切り替えられません）");
+            return false;
+        }
+        return HostLan(roomName);
     }
 
     public void JoinByCode(string code, string password)
     {
         code = (code ?? "").Trim().ToUpperInvariant();
+        if (!UseOnline()) return;
         BeginConnecting($"Joining Room: {code}", $"Room: {code}");
         NetworkGameManager.Instance.JoinLobbyByCode(code, password);
     }
 
     public void JoinSession(ISessionInfo session)
     {
+        if (!UseOnline()) return;
         BeginConnecting($"Joining {session.Name}", session.Name);
         NetworkGameManager.Instance.JoinLobbySpecific(session);
+    }
+
+    /// <summary>一覧の部屋に入る（オンラインか LAN かは部屋に合わせる）。</summary>
+    public void JoinEntry(LobbyEntry entry)
+    {
+        if (!entry.Joinable) return;
+        if (entry.IsLan) JoinLanRoom(entry.Lan);
+        else JoinSession(entry.Session);
+    }
+
+    /// <summary>同じネットワークで見つかった部屋に入る。</summary>
+    public bool JoinLanRoom(LanRoom room)
+    {
+        if (!UseLan())
+        {
+            Fail("LAN に切り替えられませんでした（接続中は切り替えられません）");
+            return false;
+        }
+        var transport = NetworkManager.Singleton != null ? NetworkManager.Singleton.NetworkConfig.NetworkTransport as UnityTransport : null;
+        if (transport == null)
+        {
+            Fail("通信の設定が見つかりません");
+            return false;
+        }
+        transport.SetConnectionData(room.Address, room.Port);
+        return JoinLan(room.Name);
+    }
+
+    /// <summary>オンラインに切り替える。インターネットにつながらないなどで切り替えられなければ失敗を出す。</summary>
+    bool UseOnline()
+    {
+        var session = NetworkGameManager.Instance != null ? NetworkGameManager.Instance.sessionManager : null;
+        if (session != null && session.UseOnline()) return true;
+        Fail("オンラインにつながっていません。LAN で部屋を作るか、同じネットワークの部屋に入ってください");
+        return false;
     }
 
     /// <summary>部屋から出る（VR メニューの「ログアウト」など）。一覧に戻る。</summary>
@@ -350,10 +451,10 @@ public class LobbyController : MonoBehaviour
         return session != null && session.UseLocalOnly();
     }
 
-    public bool HostLan()
+    public bool HostLan(string roomName = null)
     {
-        BeginConnecting("Hosting on LAN", "LAN");
-        if (NetworkGameManager.Instance.HostLocalConnection()) return true;
+        BeginConnecting("Hosting on LAN", string.IsNullOrWhiteSpace(roomName) ? "LAN" : roomName);
+        if (NetworkGameManager.Instance.HostLocalConnection(roomName)) return true;
         UtilTools.LogError("Failed to host local room");
         Fail("Room already exists or could not be created");
         return false;
@@ -384,10 +485,10 @@ public class LobbyController : MonoBehaviour
     }
 
     /// <summary>設定済みのアドレスに LAN で参加する。一定時間つながらなければ失敗にする。</summary>
-    public bool JoinLan()
+    public bool JoinLan(string roomName = null)
     {
-        BeginConnecting("Joining LAN room", "LAN");
-        if (!NetworkGameManager.Instance.JoinLocalConnection())
+        BeginConnecting("Joining LAN room", string.IsNullOrWhiteSpace(roomName) ? "LAN" : roomName);
+        if (!NetworkGameManager.Instance.JoinLocalConnection(roomName))
         {
             FailLanJoin();
             return false;

@@ -495,7 +495,8 @@ namespace Babel.EditorTools
 
         /// <summary>
         /// ロビーまわりの Prefab に部品を付ける（何度実行しても同じ）。
-        /// Network Manager: 待機画面へ戻るときの複製を捨てるガード / Lobby UI: 起動画面
+        /// Network Manager: 待機画面へ戻るときの複製を捨てるガード
+        /// Lobby UI: 起動のしかたを選ぶ画面（LaunchModeScreen）、一覧画面の名前欄、「LAN で作る」ボタン
         /// </summary>
         [MenuItem("Babel/Setup/Patch Lobby Prefabs", priority = 110)]
         public static void PatchLobbyPrefabs()
@@ -514,15 +515,144 @@ namespace Babel.EditorTools
             var lobby = PrefabUtility.LoadPrefabContents(LobbyUIPrefabPath);
             try
             {
-                if (!lobby.TryGetComponent<StartScreen>(out var start))
-                {
-                    start = lobby.AddComponent<StartScreen>();
-                    SetPrivate(start, "m_InputFieldPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(InputFieldPrefabPath));
-                    SetPrivate(start, "m_Font", AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(JapaneseFontPath));
-                    PrefabUtility.SaveAsPrefabAsset(lobby, LobbyUIPrefabPath);
-                }
+                // 以前の起動画面（StartScreen）は消した。外れたスクリプトを取り除く
+                foreach (var t in lobby.GetComponentsInChildren<Transform>(true))
+                    GameObjectUtility.RemoveMonoBehavioursWithMissingScript(t.gameObject);
+
+                if (!lobby.TryGetComponent<LaunchModeScreen>(out var launch)) launch = lobby.AddComponent<LaunchModeScreen>();
+                SetPrivate(launch, "m_Font", AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(JapaneseFontPath));
+
+                foreach (var list in lobby.GetComponentsInChildren<LobbyList>(true)) PatchLobbyList(list);
+                PrefabUtility.SaveAsPrefabAsset(lobby, LobbyUIPrefabPath);
             }
             finally { PrefabUtility.UnloadPrefabContents(lobby); }
+        }
+
+        /// <summary>一覧画面に名前欄、作成画面に「LAN で作る」ボタンを足す。LAN の IP 入力など古い呼び出しは外す。</summary>
+        static void PatchLobbyList(LobbyList list)
+        {
+            var root = list.transform;
+
+            // 名前欄: 部屋コードの入力欄を複製して一覧画面の右上に置く
+            var panel = root.Find("0_ConnectionPanel");
+            // 名前に "/" が入っているので Find のパス指定は使えない
+            var column = panel != null ? Child(panel, "Lan / Offline") : null;
+            var template = column != null ? Child(column, "RoomCodeInput") : null;
+            if (panel != null && template != null)
+            {
+                var nameRow = panel.Find("PlayerNameInput");
+                if (nameRow == null)
+                {
+                    nameRow = UnityEngine.Object.Instantiate(template.gameObject, panel).transform;
+                    nameRow.name = "PlayerNameInput";
+                    ClearPersistentCalls(nameRow.gameObject);
+                }
+                var rt = (RectTransform)nameRow;
+                rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+                rt.pivot = new Vector2(1f, 1f);
+                // タイトルの右、上の帯の高さに合わせる
+                rt.sizeDelta = new Vector2(230f, 46f);
+                rt.anchoredPosition = new Vector2(-30f, -10f);
+                foreach (var text in nameRow.GetComponentsInChildren<TMP_Text>(true))
+                    if (text.name.StartsWith("Hint")) text.text = "名前";
+                SetPrivate(list, "m_PlayerNameInput", nameRow.GetComponentInChildren<TMP_InputField>(true));
+            }
+
+            // 作成ボタン: 「オンラインで作る」と「LAN で作る」
+            var buttons = root.Find("1_CreateRoomPanel/ButtonLayout");
+            var online = buttons != null ? buttons.GetComponentsInChildren<UnityEngine.UI.Button>(true).FirstOrDefault(b => CallsMethod(b, nameof(LobbyList.CreateLobby))) : null;
+            if (online != null)
+            {
+                SetLabel(online, "オンラインで作る");
+                var lan = buttons.Find("CreateLanRoom Button");
+                if (lan == null)
+                {
+                    lan = UnityEngine.Object.Instantiate(online.gameObject, online.transform.parent).transform;
+                    lan.name = "CreateLanRoom Button";
+                    ClearPersistentCalls(lan.gameObject);
+                    UnityEditor.Events.UnityEventTools.AddPersistentListener(lan.GetComponent<UnityEngine.UI.Button>().onClick, list.CreateLanLobby);
+                }
+                var ort = (RectTransform)online.transform;
+                var lrt = (RectTransform)lan;
+                lrt.anchorMin = ort.anchorMin;
+                lrt.anchorMax = ort.anchorMax;
+                lrt.pivot = ort.pivot;
+                lrt.sizeDelta = ort.sizeDelta;
+                // 下から「キャンセル」「LAN で作る」「オンラインで作る」の順に積む（何度実行しても同じ位置）
+                var cancel = buttons.GetComponentsInChildren<UnityEngine.UI.Button>(true).FirstOrDefault(b => b.name.Contains("Cancel"));
+                float step = ort.rect.height + 12f;
+                var basePos = cancel != null ? ((RectTransform)cancel.transform).anchoredPosition : ort.anchoredPosition - new Vector2(0f, step * 2f);
+                lrt.anchoredPosition = basePos + new Vector2(0f, step + 10f);
+                ort.anchoredPosition = lrt.anchoredPosition + new Vector2(0f, step);
+                SetLabel(lan.GetComponent<UnityEngine.UI.Button>(), "LAN で作る");
+            }
+
+            // LAN の IP 入力・参加ボタン（一覧から入るようにしたので不要）
+            RemovePersistentCalls(root.gameObject, "SetIP", "JoinLocalRoom");
+        }
+
+        static Transform Child(Transform parent, string name)
+        {
+            foreach (Transform c in parent) if (c.name == name) return c;
+            return null;
+        }
+
+        static void SetLabel(UnityEngine.UI.Button button, string label)
+        {
+            var text = button.GetComponentInChildren<TMP_Text>(true);
+            if (text != null) text.text = label;
+        }
+
+        static bool CallsMethod(UnityEngine.UI.Button button, string method)
+        {
+            for (int i = 0; i < button.onClick.GetPersistentEventCount(); i++)
+                if (button.onClick.GetPersistentMethodName(i) == method) return true;
+            return false;
+        }
+
+        /// <summary>go と子のコンポーネントにあるインスペクターのイベントの登録を全部消す（複製した部品が元の操作を呼ばないように）。</summary>
+        static void ClearPersistentCalls(GameObject go)
+        {
+            foreach (var c in go.GetComponentsInChildren<Component>(true))
+            {
+                if (c == null) continue;
+                var so = new SerializedObject(c);
+                var it = so.GetIterator();
+                bool changed = false;
+                while (it.Next(true))
+                {
+                    if (it.isArray && it.propertyPath.EndsWith("m_PersistentCalls.m_Calls") && it.arraySize > 0)
+                    {
+                        it.ClearArray();
+                        changed = true;
+                    }
+                }
+                if (changed) so.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        /// <summary>go と子のイベントから、指定した名前のメソッドを呼ぶ登録を消す。</summary>
+        static void RemovePersistentCalls(GameObject go, params string[] methods)
+        {
+            foreach (var c in go.GetComponentsInChildren<Component>(true))
+            {
+                if (c == null) continue;
+                var so = new SerializedObject(c);
+                var it = so.GetIterator();
+                bool changed = false;
+                while (it.Next(true))
+                {
+                    if (!it.isArray || !it.propertyPath.EndsWith("m_PersistentCalls.m_Calls")) continue;
+                    for (int i = it.arraySize - 1; i >= 0; i--)
+                    {
+                        var name = it.GetArrayElementAtIndex(i).FindPropertyRelative("m_MethodName").stringValue;
+                        if (Array.IndexOf(methods, name) < 0) continue;
+                        it.DeleteArrayElementAtIndex(i);
+                        changed = true;
+                    }
+                }
+                if (changed) so.ApplyModifiedPropertiesWithoutUndo();
+            }
         }
 
         // ------------------------------------------------------------------

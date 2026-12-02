@@ -618,14 +618,15 @@ public class NetworkGameManager : MonoBehaviour
     /// Hosts a local connection.
     /// This will use the local IP address of the device to connect.
     /// </summary>
-    public virtual bool HostLocalConnection()
+    /// <param name="roomName">部屋の名前（同じネットワークの一覧に出る）。省略すると "Local Room"</param>
+    public virtual bool HostLocalConnection(string roomName = null)
     {
         string localIP = GetLocalIPAddress();
 
         var transport = NetworkManager.Singleton.NetworkConfig.NetworkTransport as UnityTransport;
 
         transport.ConnectionData.Address = localIP;
-        ConnectedRoomName.Value = $"Local Room";
+        ConnectedRoomName.Value = string.IsNullOrWhiteSpace(roomName) ? "Local Room" : roomName;
         ConnectedRoomCode = localIP;
         if (LocalPlayerData.Instance != null) LocalPlayerData.Instance.ConfigureClientServerApproval();
         return NetworkManager.Singleton.StartHost();
@@ -635,10 +636,11 @@ public class NetworkGameManager : MonoBehaviour
     /// Joins a local connection as a client.
     /// This will use the the IP address the user manually sets in the UnityTransport.
     /// </summary>
-    public virtual bool JoinLocalConnection()
+    /// <param name="roomName">入る部屋の名前（表示用）。省略すると "Local Room"</param>
+    public virtual bool JoinLocalConnection(string roomName = null)
     {
         var transport = NetworkManager.Singleton.NetworkConfig.NetworkTransport as UnityTransport;
-        ConnectedRoomName.Value = "Local Room";
+        ConnectedRoomName.Value = string.IsNullOrWhiteSpace(roomName) ? "Local Room" : roomName;
         ConnectedRoomCode = transport.ConnectionData.Address;
         if (LocalPlayerData.Instance != null) LocalPlayerData.Instance.ConfigureClientServerApproval();
         return NetworkManager.Singleton.StartClient();
