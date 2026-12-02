@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Babel.Gameplay;
@@ -61,6 +62,36 @@ namespace Babel.Testing
         }
 
         static string Fmt(Vector3 v) => $"({v.x:0.00},{v.y:0.00},{v.z:0.00})";
+
+        /// <summary>tree &lt;ルートの名前&gt; [深さ] — シーンの階層を、有効かどうかと主なコンポーネント付きで出す。</summary>
+        public static string Tree(string[] args)
+        {
+            string rootName = args.Length > 0 ? args[0] : "";
+            int maxDepth = args.Length > 1 ? I(args[1]) : 6;
+            var sb = new StringBuilder();
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (t.parent == null && t.name == rootName) Dump(t, 0);
+            return sb.ToString();
+
+            void Dump(Transform t, int depth)
+            {
+                var comps = new List<string>();
+                foreach (var c in t.GetComponents<Component>())
+                {
+                    if (c == null) continue;
+                    var n = c.GetType().Name;
+                    if (n is "Transform" or "RectTransform" or "CanvasRenderer" or "LayoutElement") continue;
+                    comps.Add(n);
+                }
+                var text = t.GetComponent<TMPro.TMP_Text>();
+                var rt = t as RectTransform;
+                sb.AppendLine($"{new string(' ', depth * 2)}{t.name}{(t.gameObject.activeSelf ? "" : " (off)")} [{string.Join(",", comps)}]" +
+                    (rt != null ? $" pos={rt.anchoredPosition} size={rt.sizeDelta}" : "") +
+                    (text != null ? $" '{text.text.Replace("\n", " ")}'" : ""));
+                if (depth >= maxDepth) return;
+                foreach (Transform c in t) Dump(c, depth + 1);
+            }
+        }
 
         /// <summary>
         /// overview x y z tx ty tz | off — 確認用のカメラを置いて (tx,ty,tz) を見る。画面写真で見た目を確かめる用。

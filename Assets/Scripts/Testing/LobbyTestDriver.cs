@@ -49,8 +49,6 @@ namespace Babel.Testing
         public static string Begin(string mode, bool quitWhenDone = false)
         {
             if (Instance != null && Instance.IsRunning) return "already running";
-            StartScreen.SkipForAutomation = true;
-            foreach (var s in FindObjectsByType<StartScreen>(FindObjectsSortMode.None)) Destroy(s);
             var go = new GameObject("Lobby Test Driver");
             DontDestroyOnLoad(go);
             Instance = go.AddComponent<LobbyTestDriver>();
@@ -92,6 +90,9 @@ namespace Babel.Testing
             if (m_Mode == "host") yield return Host();
             else if (m_Mode == "join") yield return Join();
             else if (m_Mode == "lanhost") yield return LanHost();
+            else if (m_Mode == "lancreate") yield return LanCreate();
+            else if (m_Mode == "lanlist") yield return LanFromList();
+            else if (m_Mode == "lanthenonline") yield return LanThenOnline();
             else if (m_Mode.StartsWith("lanjoin")) yield return LanJoin(m_Mode.Contains(":") ? m_Mode.Substring(m_Mode.IndexOf(':') + 1) : "127.0.0.1");
             else if (m_Mode.StartsWith("joincode:")) yield return JoinByCodeExpectRejected(m_Mode.Substring("joincode:".Length));
             else if (m_Mode.StartsWith("leavegame:")) yield return Leaver(m_Mode.Substring("leavegame:".Length), gameOnly: true);
@@ -130,6 +131,60 @@ namespace Babel.Testing
             if (!NetworkGameManager.Connected.Value) yield break;
             Debug.Log($"[LobbyTest] room={roomName} code={NetworkGameManager.ConnectedRoomCode}");
             yield return HostAfterConnected();
+        }
+
+        /// <summary>作成画面の「LAN で作る」と同じ処理で部屋を作る。</summary>
+        IEnumerator LanCreate()
+        {
+            var roomName = k_RoomPrefix + "LAN-" + UnityEngine.Random.Range(1000, 9999);
+            Check(LobbyController.Instance.CreateLanRoom(roomName), "LAN で部屋を作れた");
+            yield return WaitUntil(() => NetworkGameManager.Connected.Value, 30f);
+            Check(NetworkGameManager.Connected.Value, $"LAN の部屋に入った（{roomName}）");
+            if (!NetworkGameManager.Connected.Value) yield break;
+            yield return HostAfterConnected();
+        }
+
+        /// <summary>LAN の部屋を作って抜けたあと、再起動せずにオンラインの部屋を作れる。</summary>
+        IEnumerator LanThenOnline()
+        {
+            Check(LobbyController.Instance.CreateLanRoom(k_RoomPrefix + "LAN-switch"), "LAN で部屋を作れた");
+            yield return WaitUntil(() => NetworkGameManager.Connected.Value, 30f);
+            Check(NetworkGameManager.Connected.Value && NetworkGameManager.CurrentSessionType == SessionType.LocalOnly, "LAN の部屋に入った");
+            LobbyController.Instance.Leave();
+            yield return WaitUntil(() => !NetworkGameManager.Connected.Value && LobbyController.Instance.Phase == LobbyPhase.Browsing, 20f);
+            yield return new WaitForSecondsRealtime(2f);
+            Check(LobbyController.Instance.Phase == LobbyPhase.Browsing, "抜けて一覧に戻った");
+
+            LobbyController.Instance.CreateRoom(k_RoomPrefix + "Online-switch", "");
+            yield return WaitUntil(() => NetworkGameManager.Connected.Value || LobbyController.Instance.Phase == LobbyPhase.Failed, 60f);
+            Check(NetworkGameManager.Connected.Value && NetworkGameManager.CurrentSessionType == SessionType.DistributedAuthority,
+                $"続けてオンラインの部屋を作れた（{NetworkGameManager.CurrentSessionType} / {LobbyController.Instance.FailureText}）");
+            yield return new WaitForSecondsRealtime(2f);
+            LobbyController.Instance.Leave();
+            yield return new WaitForSecondsRealtime(2f);
+        }
+
+        /// <summary>一覧に出た LAN の部屋（オンラインの部屋と同じ一覧）から入る。</summary>
+        IEnumerator LanFromList()
+        {
+            LobbyEntry entry = default;
+            bool found = false;
+            LobbyController.Instance.BeginBrowsing();
+            float t = 0;
+            while (!found && t < 90f)
+            {
+                foreach (var e in LobbyController.Instance.Sessions)
+                    if (e.IsLan && e.Joinable && e.Name.StartsWith(k_RoomPrefix)) { entry = e; found = true; break; }
+                if (!found) { yield return new WaitForSecondsRealtime(1f); t += 1f; }
+            }
+            LobbyController.Instance.EndBrowsing();
+            Check(found, found ? $"一覧に LAN の部屋が出る（{entry.Name} @ {entry.Lan.Address}:{entry.Lan.Port}）" : "一覧に LAN の部屋が出る");
+            if (!found) yield break;
+            LobbyController.Instance.JoinEntry(entry); // 一覧の「参加」と同じ経路
+            yield return WaitUntil(() => NetworkGameManager.Connected.Value, 30f);
+            Check(NetworkGameManager.Connected.Value, "一覧から LAN の部屋に入れた");
+            if (!NetworkGameManager.Connected.Value) yield break;
+            yield return JoinAfterConnected();
         }
 
         /// <summary>LAN（直接接続）でホストになる。起動画面の「ホストになる」と同じ処理。</summary>
