@@ -91,7 +91,9 @@ namespace XRMultiplayer
         /// <inheritdoc/>
         private void Start()
         {
-            m_CurrentPlatformIndex = GetComponentInParent<XRINetworkPlayer>().platformType.Value;
+            // Babel のプレイヤー（VRNetworkPlayer）は XRINetworkPlayer ではないので、無ければ既定（0）を使う
+            var networkPlayer = GetComponentInParent<XRINetworkPlayer>();
+            m_CurrentPlatformIndex = networkPlayer != null ? networkPlayer.platformType.Value : 0;
             CheckForUpdate();
         }
 

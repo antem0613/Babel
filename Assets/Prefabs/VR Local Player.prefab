@@ -3262,14 +3262,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1416024601779446963}
   serializedVersion: 2
-  m_LocalRotation: {x: 1, y: 0, z: 0, w: 0}
+  m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
   m_LocalPosition: {x: 0, y: 0, z: -0.05}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 7584726561127764427}
   m_Father: {fileID: 6223964056701332197}
-  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 180}
+  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
 --- !u!114 &8769490790261894224
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6117,7 +6117,7 @@ MonoBehaviour:
   m_LinePropertyAnimationSpeed: 8
   m_NoValidHitProperties:
     m_SmoothlyCurveLine: 1
-    m_LineBendRatio: 0
+    m_LineBendRatio: 0.253
     m_AdjustWidth: 1
     m_StarWidth: 0.003
     m_EndWidth: 0.003
@@ -12736,14 +12736,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3902028357202646767}
   serializedVersion: 2
-  m_LocalRotation: {x: 1, y: 0, z: 0, w: 0}
+  m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
   m_LocalPosition: {x: 0, y: 0, z: -0.05}
   m_LocalScale: {x: -1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 7454482740401338320}
   m_Father: {fileID: 7360608026368553268}
-  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 180}
+  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
 --- !u!114 &7289750704443338752
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13106,6 +13106,7 @@ GameObject:
   - component: {fileID: 3977521302559593177}
   - component: {fileID: 4317305271445529318}
   - component: {fileID: 1407643787134380002}
+  - component: {fileID: 4500910969121433621}
   m_Layer: 0
   m_Name: Left Controller
   m_TagString: Untagged
@@ -13149,7 +13150,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit.Samples.StarterAssets::UnityEngine.XR.Interaction.Toolkit.Samples.StarterAssets.ControllerInputActionManager
   rayInteractor: {fileID: 0}
-  nearFarInteractor: {fileID: 0}
+  nearFarInteractor: {fileID: 2004768087043276830}
   teleportInteractor: {fileID: 0}
   teleportMode: {fileID: 0}
   teleportModeCancel: {fileID: 0}
@@ -13428,6 +13429,22 @@ MonoBehaviour:
   m_LargeMovementCoolDownTime: 0.25
   m_UseDistanceThreshold: 0
   m_MaxDistanceThreshold: 10
+--- !u!114 &4500910969121433621
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4124468877904421849}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d928bde846e7394cb4e32e4173eb0a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ControllerVisualOrientation
+  m_Hand: 4
+  m_Visual: {fileID: 3661226593703248904}
+  m_VisualEuler: {x: 0, y: 180, z: 0}
+  m_AimPitch: 60
 --- !u!1 &4127315570978914394
 GameObject:
   m_ObjectHideFlags: 0
@@ -17675,6 +17692,7 @@ GameObject:
   - component: {fileID: 2158161243127307521}
   - component: {fileID: 4810437890734123829}
   - component: {fileID: 6673453421242148416}
+  - component: {fileID: 7531408816748907168}
   m_Layer: 0
   m_Name: Right Controller
   m_TagString: Untagged
@@ -17718,7 +17736,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   rayInteractor: {fileID: 0}
-  nearFarInteractor: {fileID: 0}
+  nearFarInteractor: {fileID: 2822923916315747514}
   teleportInteractor: {fileID: 0}
   teleportMode: {fileID: 0}
   teleportModeCancel: {fileID: 0}
@@ -17997,6 +18015,22 @@ MonoBehaviour:
   m_LargeMovementCoolDownTime: 0.25
   m_UseDistanceThreshold: 0
   m_MaxDistanceThreshold: 10
+--- !u!114 &7531408816748907168
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5732414909553962114}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d928bde846e7394cb4e32e4173eb0a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ControllerVisualOrientation
+  m_Hand: 5
+  m_Visual: {fileID: 3791707672330120496}
+  m_VisualEuler: {x: 0, y: 180, z: 0}
+  m_AimPitch: 60
 --- !u!1 &5738459709797890474
 GameObject:
   m_ObjectHideFlags: 0
@@ -25946,7 +25980,7 @@ MonoBehaviour:
   m_LineOriginTransform: {fileID: 7122757464538152890}
   m_VisualPointCount: 20
   m_MaxVisualCurveDistance: 10
-  m_RestingVisualLineLength: 0
+  m_RestingVisualLineLength: 0.25
   m_LineDynamicsMode: 1
   m_RetractDelay: 1
   m_RetractDuration: 1
@@ -25962,7 +25996,7 @@ MonoBehaviour:
   m_LinePropertyAnimationSpeed: 8
   m_NoValidHitProperties:
     m_SmoothlyCurveLine: 1
-    m_LineBendRatio: 0
+    m_LineBendRatio: 0.253
     m_AdjustWidth: 1
     m_StarWidth: 0.003
     m_EndWidth: 0.003

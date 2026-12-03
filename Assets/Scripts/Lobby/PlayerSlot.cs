@@ -24,8 +24,11 @@ public class PlayerSlot : MonoBehaviour
         m_MicButton.onClick.AddListener(Squelch);
         m_Player.squelched.Subscribe(UpdateSquelchedState);
         m_SquelchedIcon.enabled = false;
-        playerSlotName.text = m_Player.playerName;
-        playerRole.text = player.playerRole.ToString();
+        // 自分の名前とロールは参加の直後に書き込まれるので、この時点ではまだ初期値のことがある。変わったら書き直す
+        m_Player.onNameUpdated += UpdateName;
+        m_Player.onRoleUpdated += UpdateRole;
+        UpdateName(m_Player.playerName);
+        UpdateRole(m_Player.playerRole);
         if (m_Player.IsLocalPlayer)
         {
             m_MicButton.interactable = false;
@@ -47,9 +50,15 @@ public class PlayerSlot : MonoBehaviour
     {
         if (m_Player ==null) return;
         m_Player.selfMuted.OnValueChanged -= UpdateSelfMutedState;
+        m_Player.onNameUpdated -= UpdateName;
+        m_Player.onRoleUpdated -= UpdateRole;
         m_MicButton.onClick.RemoveListener(Squelch);
         m_Player.squelched.Unsubscribe(UpdateSquelchedState);
     }
+
+    void UpdateName(string name) => playerSlotName.text = m_Player.IsLocalPlayer ? $"{name} (You)" : name;
+
+    void UpdateRole(PlayerRole role) => playerRole.text = role.ToString();
 
     #region Muting
     public void Squelch()

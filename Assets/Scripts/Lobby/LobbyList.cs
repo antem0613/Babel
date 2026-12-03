@@ -1,21 +1,17 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using Unity.Services.Vivox;
 using Unity.Services.Multiplayer;
-using Unity.Netcode;
-using Unity.Netcode.Transports.UTP;
 
-
+/// <summary>
+/// ロビー画面（名前・一覧・作成・接続中・待機・失敗のパネル）の表示。PC 用と VR 用の UI にそれぞれ 1 つずつある。
+/// 一覧にはオンラインの部屋と LAN の部屋を区別せずに出す。作成は「オンラインで作る」「LAN で作る」の 2 つ。
+/// 状態と操作は <see cref="LobbyController"/> が持ち、ここは表示とボタンの受け口だけ。
+/// 公開メソッドの名前はプレハブ・シーンのボタンから呼ばれているので変えない。
+/// </summary>
 public class LobbyList : MonoBehaviour
 {
-    /// <summary>
-    ///  The timeout for direct join in seconds. This is the time we wait for a direct join to complete before giving up.
-    ///  This is used to prevent the client from waiting indefinitely if the server is not responding.
-    /// </summary>
-    const float k_DirectJoinTimeout = 4.5f;
-
     enum ConnectionSubPanel
     {
         LobbyPanel = 0,
@@ -24,9 +20,6 @@ public class LobbyList : MonoBehaviour
         ConnectionSuccessPanel = 3,
         ConnectionFailurePanel = 4
     }
-
-    [SerializeField]
-    string lobbySceneName = "2. Lobby";
 
     [Header("Lobby List")]
     [SerializeField]
@@ -40,12 +33,6 @@ public class LobbyList : MonoBehaviour
 
     [SerializeField]
     Image m_CooldownImage;
-
-    [SerializeField]
-    float m_AutoRefreshTime = 5.0f;
-
-    [SerializeField]
-    float m_RefreshCooldownTime = .5f;
 
     [Header("Join By Code")]
     [SerializeField]
@@ -65,6 +52,11 @@ public class LobbyList : MonoBehaviour
     [SerializeField]
     TMP_Text m_ConnectionRoomNameText;
 
+    [Header("Player")]
+    [Tooltip("自分の名前の入力欄（編集を終えたら保存）")]
+    [SerializeField]
+    TMP_InputField m_PlayerNameInput;
+
     [Header("Room Creation")]
     [SerializeField]
     TMP_InputField m_RoomNameText;
@@ -76,101 +68,187 @@ public class LobbyList : MonoBehaviour
 
     VCManager m_VoiceChatManager;
 
-    Coroutine m_UpdateLobbiesRoutine;
-    Coroutine m_CooldownFillRoutine;
+    /// <summary>一覧から「部屋を作る」パネルを開いている（この画面だけの状態）</summary>
+    bool m_ShowCreation;
+    string m_AppliedRoomName;
 
-    private void Awake()
+    /// <summary>購読した相手（外すときに同じものから外すため保持する）</summary>
+    LobbyController m_Subscribed;
+
+    static LobbyController Controller => LobbyController.Instance;
+
+    void Awake()
     {
         m_VoiceChatManager = FindFirstObjectByType<VCManager>();
-        GameSession.status.Subscribe(ConnectedUpdated);
-        m_CooldownImage.enabled = false;
-    }
-
-    private void Start()
-    {
-        NetworkGameManager.Instance.OnConnectionFailedAction += FailedToConnect;
-        NetworkGameManager.Instance.OnConnectionUpdated += ConnectedUpdated;
-
-        m_RoomNameText.text = $"{LocalPlayerData.Instance.playerName}'s Room";
-
-        foreach (Transform t in m_LobbyListParent)
-        {
-            Destroy(t.gameObject);
-        }
+        if (m_CooldownImage != null) m_CooldownImage.enabled = false;
+        foreach (Transform t in m_LobbyListParent) Destroy(t.gameObject);
     }
 
     void OnEnable()
     {
-        ToggleConnectionSubPanel(ConnectionSubPanel.LobbyPanel);
+        if (m_PlayerNameInput != null)
+        {
+            m_PlayerNameInput.text = Controller.PlayerName;
+            m_PlayerNameInput.onEndEdit.AddListener(SetPlayerName);
+        }
+        m_Subscribed = Controller;
+        m_Subscribed.Changed += Render;
+        m_Subscribed.SessionsChanged += RenderSessions;
+        m_Subscribed.BeginBrowsing();
+        m_ShowCreation = false;
+        Render();
+        RenderSessions();
     }
 
-    private void OnDisable()
+    void OnDisable()
     {
-        HideLobbies();
+        if (m_PlayerNameInput != null) m_PlayerNameInput.onEndEdit.RemoveListener(SetPlayerName);
+        // 終了時に Instance を作り直さないよう、購読した相手から外す
+        if (m_Subscribed == null) return;
+        m_Subscribed.Changed -= Render;
+        m_Subscribed.SessionsChanged -= RenderSessions;
+        m_Subscribed.EndBrowsing();
+        m_Subscribed = null;
     }
 
-    private void OnDestroy()
+    void Update()
     {
-        NetworkGameManager.Instance.OnConnectionFailedAction -= FailedToConnect;
-        NetworkGameManager.Instance.OnConnectionUpdated -= ConnectedUpdated;
-
-        GameSession.status.Unsubscribe(ConnectedUpdated);
+        if (m_RefreshButton == null || m_CooldownImage == null) return;
+        bool ready = Controller.CanRefresh;
+        m_RefreshButton.interactable = ready;
+        m_CooldownImage.enabled = !ready;
+        if (!ready) m_CooldownImage.fillAmount = Controller.RefreshCooldown01;
     }
 
+    // ------------------------------------------------------------------
+    // 表示
+    // ------------------------------------------------------------------
+
+    void Render()
+    {
+        if (this == null) return; // 破棄済み（念のため）
+        var c = Controller;
+        var panel = c.Phase switch
+        {
+            LobbyPhase.Connecting => ConnectionSubPanel.ConnectionPanel,
+            LobbyPhase.Connected => ConnectionSubPanel.ConnectionSuccessPanel,
+            LobbyPhase.Failed => ConnectionSubPanel.ConnectionFailurePanel,
+            _ => m_ShowCreation ? ConnectionSubPanel.CreationPanel : ConnectionSubPanel.LobbyPanel,
+        };
+        for (int i = 0; i < m_ConnectionSubPanels.Length; i++)
+            if (m_ConnectionSubPanels[i] != null) m_ConnectionSubPanels[i].SetActive(i == (int)panel);
+
+        if (m_ConnectionUpdatedText != null) m_ConnectionUpdatedText.text = $"<b>Status:</b> {c.StatusText}";
+        if (m_ConnectionFailedText != null) m_ConnectionFailedText.text = $"<b>Error:</b> {c.FailureText}";
+        if (m_ConnectionSuccessText != null && !string.IsNullOrEmpty(c.JoiningText)) m_ConnectionSuccessText.text = c.JoiningText;
+        if (m_ConnectionRoomNameText != null && !string.IsNullOrEmpty(c.RoomLabel)) m_ConnectionRoomNameText.text = c.RoomLabel;
+
+        // 部屋名の初期値（起動画面で名前を決めたときなど）。入力中の文字は上書きしない
+        if (m_RoomNameText != null && c.RoomName != m_AppliedRoomName)
+        {
+            m_AppliedRoomName = c.RoomName;
+            m_RoomNameText.text = c.RoomName;
+        }
+    }
+
+    void RenderSessions()
+    {
+        if (this == null || m_LobbyListParent == null) return;
+        foreach (Transform t in m_LobbyListParent) Destroy(t.gameObject);
+        foreach (var entry in Controller.Sessions)
+        {
+            var slot = Instantiate(m_LobbyListPrefab, m_LobbyListParent).GetComponent<LobbySlot>();
+            slot.Setup(entry, this);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // ボタンから
+    // ------------------------------------------------------------------
+
+    /// <summary>オンラインで部屋を作る。</summary>
     public void CreateLobby()
     {
-        NetworkGameManager.Connected.Subscribe(OnConnected);
-        if (string.IsNullOrEmpty(m_RoomNameText.text) || m_RoomNameText.text == "<Room Name>")
-        {
-            m_RoomNameText.text = $"{LocalPlayerData.Instance.playerName}'s Room";
-        }
-        NetworkGameManager.Instance.CreateNewLobby(m_RoomNameText.text, !string.IsNullOrEmpty(m_RoomPasswordInput.text), m_RoomPasswordInput.text);
-        m_ConnectionSuccessText.text = $"Joining {m_RoomNameText.text}";
-        m_ConnectionRoomNameText.text = m_RoomNameText.text;
+        Controller.CreateRoom(m_RoomNameText.text, m_RoomPasswordInput.text);
+    }
+
+    /// <summary>LAN（同じネットワーク）で部屋を作る。パスワードは使わない。</summary>
+    public void CreateLanLobby()
+    {
+        Controller.CreateLanRoom(m_RoomNameText != null ? m_RoomNameText.text : null);
+    }
+
+    /// <summary>名前欄から。</summary>
+    public void SetPlayerName(string playerName)
+    {
+        Controller.SetPlayerName(playerName);
+        if (m_PlayerNameInput != null && m_PlayerNameInput.text != Controller.PlayerName) m_PlayerNameInput.SetTextWithoutNotify(Controller.PlayerName);
     }
 
     public void CancelConnection()
     {
-        NetworkGameManager.Instance.CancelMatchmaking();
+        Controller.Cancel();
     }
 
-    /// <summary>
-    /// Set the room name
-    /// </summary>
-    /// <param name="roomName">The name of the room</param>
-    /// <remarks> This function is called from <see cref="XRIKeyboardDisplay"/>
+    /// <remarks>XRIKeyboardDisplay からも呼ばれる</remarks>
     public void SetRoomName(string roomName)
     {
-        if (!string.IsNullOrEmpty(roomName))
-        {
-            m_RoomNameText.text = roomName;
-        }
+        Controller.SetRoomName(roomName);
+    }
+
+    /// <remarks>XRIKeyboardDisplay からも呼ばれる</remarks>
+    public void EnterRoomCode()
+    {
+        Controller.JoinByCode(m_JoinCodeInput.text, m_JoinPasswordInput.text);
+    }
+
+    public void JoinLobby(ISessionInfo session)
+    {
+        Controller.JoinSession(session);
+    }
+
+    /// <summary>一覧の部屋に入る（オンラインか LAN かは部屋に合わせる）。</summary>
+    public void JoinEntry(LobbyEntry entry)
+    {
+        Controller.JoinEntry(entry);
     }
 
     /// <summary>
-    /// Join a room by code
+    /// ボタンからのパネル切り替え。一覧（0）と作成（1）だけはこの画面で決め、
+    /// 接続中・待機・失敗は接続状態から決まるのでここでは変えない。
     /// </summary>
-    /// <param name="roomCode">The room code to join</param>
-    /// <remarks> This function is called from <see cref="XRIKeyboardDisplay"/>
-    public void EnterRoomCode()
+    public void ToggleConnectionSubPanel(int panelId)
     {
-        string roomCode = m_JoinCodeInput.text;
-        string password = m_JoinPasswordInput.text;
-        ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionPanel);
-        NetworkGameManager.Connected.Subscribe(OnConnected);
-        NetworkGameManager.Instance.JoinLobbyByCode(roomCode.ToUpper(), password);
-        m_ConnectionSuccessText.text = $"Joining Room: {roomCode.ToUpper()}";
-        m_ConnectionRoomNameText.text = $"Room: {roomCode.ToUpper()}";
+        if (panelId == (int)ConnectionSubPanel.LobbyPanel)
+        {
+            m_ShowCreation = false;
+            Controller.DismissFailure();
+        }
+        else if (panelId == (int)ConnectionSubPanel.CreationPanel)
+        {
+            m_ShowCreation = true;
+        }
+        Render();
     }
 
-    public void JoinLobby(ISessionInfo Session)
+    public void ShowLobbies()
     {
-        ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionPanel);
-        NetworkGameManager.Connected.Subscribe(OnConnected);
-        NetworkGameManager.Instance.JoinLobbySpecific(Session);
-        m_ConnectionSuccessText.text = $"Joining {Session.Name}";
-        m_ConnectionRoomNameText.text = Session.Name;
+        Controller.RefreshSessions();
     }
+
+    public void HideLobbies()
+    {
+    }
+
+    /// <summary>以前の「LAN でホスト」ボタン用。<see cref="CreateLanLobby"/> と同じ。</summary>
+    public void HostLocalRoom()
+    {
+        CreateLanLobby();
+    }
+
+    // ------------------------------------------------------------------
+    // ボイスチャットの設定（UI から）
+    // ------------------------------------------------------------------
 
     public void SetVoiceChatAudidibleDistance(int audibleDistance)
     {
@@ -194,213 +272,5 @@ public class LobbyList : MonoBehaviour
     public void SetVoiceChatAudioFadeModel(int fadeModel)
     {
         m_VoiceChatManager.AudioFadeModel = (AudioFadeModel)fadeModel;
-    }
-
-    void ToggleConnectionSubPanel(ConnectionSubPanel panel)
-    {
-        ToggleConnectionSubPanel((int)panel);
-    }
-
-    public void ToggleConnectionSubPanel(int panelId)
-    {
-        for (int i = 0; i < m_ConnectionSubPanels.Length; i++)
-        {
-            m_ConnectionSubPanels[i].SetActive(i == panelId);
-        }
-
-
-        if (panelId == 0)
-        {
-            ShowLobbies();
-        }
-        else
-        {
-            HideLobbies();
-        }
-    }
-
-    void OnConnected(bool connected)
-    {
-        UtilTools.Log($"Connected to lobby: {connected}");
-        if (connected)
-        {
-            ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionSuccessPanel);
-            NetworkGameManager.Connected.Unsubscribe(OnConnected);
-        }
-    }
-
-    void ConnectedUpdated(string update)
-    {
-        m_ConnectionUpdatedText.text = $"<b>Status:</b> {update}";
-    }
-
-    public void FailedToConnect(string reason)
-    {
-        ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionFailurePanel);
-        m_ConnectionFailedText.text = $"<b>Error:</b> {reason}";
-    }
-
-    public void HideLobbies()
-    {
-        EnableRefresh();
-        if (m_UpdateLobbiesRoutine != null) StopCoroutine(m_UpdateLobbiesRoutine);
-    }
-
-    public void ShowLobbies()
-    {
-        UpdateLobbyDisplay();
-        if (m_UpdateLobbiesRoutine != null) StopCoroutine(m_UpdateLobbiesRoutine);
-        m_UpdateLobbiesRoutine = StartCoroutine(UpdateAvailableLobbies());
-    }
-
-    IEnumerator UpdateAvailableLobbies()
-    {
-        while (true)
-        {
-            yield return new WaitForSeconds(m_AutoRefreshTime);
-            UpdateLobbyDisplay();
-        }
-    }
-
-    void EnableRefresh()
-    {
-        m_CooldownImage.enabled = false;
-        m_RefreshButton.interactable = true;
-    }
-
-    IEnumerator UpdateButtonCooldown()
-    {
-        m_RefreshButton.interactable = false;
-
-        m_CooldownImage.enabled = true;
-        for (float i = 0; i < m_RefreshCooldownTime; i += Time.deltaTime)
-        {
-            m_CooldownImage.fillAmount = Mathf.Clamp01(i / m_RefreshCooldownTime);
-            yield return null;
-        }
-        EnableRefresh();
-    }
-
-    async void UpdateLobbyDisplay()
-    {
-        if (m_CooldownImage.enabled || (int)NetworkGameManager.CurrentConnectionState.Value < 2) return;
-        if (m_CooldownFillRoutine != null) StopCoroutine(m_CooldownFillRoutine);
-        m_CooldownFillRoutine = StartCoroutine(UpdateButtonCooldown());
-
-        await System.Threading.Tasks.Task.Yield(); // Wait for the end of the frame
-        if (NetworkGameManager.CurrentSessionType == SessionType.LocalOnly)
-            return;
-
-        QuerySessionsResults results = await MultiplayerService.Instance.QuerySessionsAsync(GameSession.GetQuickJoinFilterOptions());
-
-        foreach (Transform t in m_LobbyListParent)
-        {
-            Destroy(t.gameObject);
-        }
-
-        if (results != null && results.Sessions.Count > 0)
-        {
-            foreach (var session in results.Sessions)
-            {
-                if (GameSession.CheckForSessionFilter(session))
-                    continue;
-
-                if (GameSession.CheckForIncompatibilityFilter(session))
-                {
-                    LobbySlot newLobbyUI = Instantiate(m_LobbyListPrefab, m_LobbyListParent).GetComponent<LobbySlot>();
-                    newLobbyUI.CreateNonJoinableLobbyUI(session, this, "Version Conflict");
-                    continue;
-                }
-
-                if (GameSession.CanJoinLobby(session))
-                {
-                    LobbySlot newLobbyUI = Instantiate(m_LobbyListPrefab, m_LobbyListParent).GetComponent<LobbySlot>();
-                    newLobbyUI.CreateSessionUI(session, this);
-                }
-            }
-        }
-    }
-
-    public void HostLocalRoom()
-    {
-        if (NetworkGameManager.Instance.HostLocalConnection())
-        {
-            ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionSuccessPanel);
-        }
-        else
-        {
-            UtilTools.LogError($"Failed to host local room:");
-            m_ConnectionFailedText.text = $"<b>Error:</b> Room already exists or could not be created";
-            ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionFailurePanel);
-        }
-    }
-
-    public void JoinLocalRoom()
-    {
-        if (NetworkGameManager.Instance.JoinLocalConnection())
-        {
-            StartCoroutine(CheckForFailedConnection());
-            ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionPanel);
-        }
-        else
-        {
-            FailedToJoinLocal();
-        }
-    }
-
-    void FailedToJoinLocal()
-    {
-        UtilTools.LogError($"Failed to join local room:");
-        m_ConnectionFailedText.text = $"<b>Error:</b> Room does not exist or could not be joined";
-        ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionFailurePanel);
-    }
-
-    IEnumerator CheckForFailedConnection()
-    {
-        yield return new WaitForSeconds(k_DirectJoinTimeout);
-        if (!NetworkManager.Singleton.IsConnectedClient)
-        {
-            NetworkManager.Singleton.Shutdown();
-            FailedToJoinLocal();
-        }
-        else
-        {
-            ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionSuccessPanel);
-        }
-    }
-
-    /// <summary>
-    /// Called from the UI to set the IP address for joining a direct connection.
-    /// </summary>
-    /// <param name="address">IP address or DNS</param>
-    public void SetIP(string address)
-    {
-        SetIPAsync(address);
-    }
-
-    /// <summary>
-    ///  Asynchronously sets the IP address for joining a direct connection.
-    ///  This method validates the IP address format and resolves it to ensure it's valid.
-    /// </summary>
-    /// <param name="address">IP address or DNS</param>
-    public virtual async void SetIPAsync(string address)
-    {
-        // Validate the IP address format
-        var hostEntry = await System.Net.Dns.GetHostEntryAsync(address);
-        if (hostEntry == null || hostEntry.AddressList.Length == 0)
-        {
-            UtilTools.LogError($"Failed to resolve IP address: {address}");
-            m_ConnectionFailedText.text = $"<b>Error:</b> Invalid IP address";
-            ToggleConnectionSubPanel(ConnectionSubPanel.ConnectionFailurePanel);
-            return;
-        }
-
-        // If multiple addresses are found, log a warning as we only use the first one
-        if (hostEntry.AddressList.Length > 1)
-            UtilTools.LogWarning($"Multiple IP addresses found for {address}. Using the first one: {hostEntry.AddressList[0]}");
-
-        var ipAddress = hostEntry.AddressList[0].ToString();
-        var transport = (UnityTransport)NetworkManager.Singleton.NetworkConfig.NetworkTransport;
-        transport.SetConnectionData(ipAddress, transport.ConnectionData.Port); // Assuming default port is 7777, change as needed
     }
 }

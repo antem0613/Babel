@@ -19,6 +19,11 @@ public class PlayerListUI : MonoBehaviour
             InitializeCallbacks();
     }
 
+    private void Start()
+    {
+        if (!m_CallbacksInitialized && m_AutoInitializeCallbacks) InitializeCallbacks();
+    }
+
     private void Update()
     {
         if (NetworkGameManager.Connected.Value)
@@ -32,7 +37,8 @@ public class PlayerListUI : MonoBehaviour
 
     public void OnDestroy()
     {
-        NetworkGameManager.Instance.OnPlayerStateChanged -= ConnectedPlayerStateChange;
+        if (NetworkGameManager.Instance != null)
+            NetworkGameManager.Instance.OnPlayerStateChanged -= ConnectedPlayerStateChange;
         NetworkGameManager.Connected.Unsubscribe(OnConnected);
     }
 
@@ -42,6 +48,8 @@ public class PlayerListUI : MonoBehaviour
     public void InitializeCallbacks()
     {
         if (m_CallbacksInitialized) return;
+        // シーンの読み込み順で NetworkGameManager より先に呼ばれたら、Start でやり直す
+        if (NetworkGameManager.Instance == null) return;
         m_CallbacksInitialized = true;
 
         //Remove Prefab placeholders
@@ -53,6 +61,13 @@ public class PlayerListUI : MonoBehaviour
         Debug.Log("PlayerListUI: Initializing Callbacks");
         NetworkGameManager.Instance.OnPlayerStateChanged += ConnectedPlayerStateChange;
         NetworkGameManager.Connected.Subscribe(OnConnected);
+
+        // ゲームから待機画面へ戻ってきたときは参加イベントが来ないので、今いるプレイヤーから作る
+        if (NetworkGameManager.Connected.Value)
+        {
+            foreach (var p in FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None))
+                if (p.IsSpawned) ConnectedPlayerStateChange(p.OwnerClientId, true);
+        }
     }
 
     void OnConnected(bool connected)
@@ -101,6 +116,9 @@ public class PlayerListUI : MonoBehaviour
 
     void SetupPlayerSlotUI(ulong playerId)
     {
+        foreach (var existing in m_PlayerDictionary.Keys)
+            if (existing.playerID == playerId) return;
+
         PlayerSlot slot = Instantiate(m_PlayerSlotPrefab, m_ConnectedPlayersViewportContentTransform).GetComponent<PlayerSlot>();
         slot.playerID = playerId;
 
@@ -109,11 +127,6 @@ public class PlayerListUI : MonoBehaviour
             if (m_PlayerDictionary.TryAdd(slot, player))
             {
                 slot.Setup(player);
-
-                if (player.IsLocalPlayer)
-                {
-                    slot.playerSlotName.text += " (You)";
-                }
             }
         }
         else

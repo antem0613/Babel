@@ -1,13 +1,10 @@
-using System;
-using System.Collections;
-using System.Globalization;
-using Unity.Collections;
-using Unity.Netcode;
-using Unity.Services.Vivox;
-using Unity.XR.CoreUtils;
-using Unity.XR.CoreUtils.Bindings.Variables;
 using UnityEngine;
 
+/// <summary>
+/// PC プレイヤーのネットワーク表現。
+/// NetworkTransform はこのオブジェクトのルートにあるので、ローカル所有者は
+/// ルート自体をローカルの <see cref="PCPlayerController"/> に追従させる。
+/// </summary>
 public class PCNetworkPlayer : NetworkPlayer
 {
     /// <summary>
@@ -15,34 +12,30 @@ public class PCNetworkPlayer : NetworkPlayer
     /// </summary>
     public static PCNetworkPlayer LocalPlayer;
 
-    [Header("Avatar Transform References"), Tooltip("Assign to local avatar transform.")]
-    /// <summary>
-    /// Non-Local player transforms.
-    /// </summary>
+    [Header("Avatar Transform References"), Tooltip("見た目のモデル。ルートの子として置き、ローカル位置は固定。")]
     public Transform body;
 
     /// <summary>
-    /// Internal references to the Local Player Transforms.
-    /// </summary>
-    protected Transform m_BodyOrigin;
-
-    /// <summary>
-    /// Reference to the local player XR Origin
+    /// ローカルで操作しているキャラクター。シーン遷移で入れ替わるので null になったら探し直す。
     /// </summary>
     protected PCPlayerController m_PlayerController;
 
-    /// <summary>
-    /// Previous position of the head.
-    /// </summary>
-    protected Vector3 m_PrevHeadPos;
+    public PCPlayerController playerController => m_PlayerController;
 
     ///<inheritdoc/>
     protected override void LateUpdate()
     {
         base.LateUpdate();
+        if (!IsOwner) return;
 
-        if (m_BodyOrigin != null)
-            body.SetPositionAndRotation(m_BodyOrigin.position, m_BodyOrigin.rotation);
+        if (m_PlayerController == null)
+            m_PlayerController = FindFirstObjectByType<PCPlayerController>();
+
+        if (m_PlayerController != null)
+        {
+            var t = m_PlayerController.transform;
+            transform.SetPositionAndRotation(t.position, t.rotation);
+        }
     }
 
     ///<inheritdoc/>
@@ -51,12 +44,22 @@ public class PCNetworkPlayer : NetworkPlayer
         base.OnNetworkSpawn();
         if (IsLocalPlayer)
         {
-            // Set Local Player.
             LocalPlayer = this;
-            NetworkGameManager.Instance.OnLocalClientStarted(NetworkObject.OwnerClientId);
+            if (NetworkGameManager.Instance != null)
+                NetworkGameManager.Instance.OnLocalClientStarted(NetworkObject.OwnerClientId);
+
+            m_PlayerController = FindFirstObjectByType<PCPlayerController>();
+            if (m_PlayerController == null)
+                UtilTools.Log("PCNetworkPlayer: PCPlayerController not found in scene.", 1);
 
             SetupLocalPlayer();
         }
         CompleteSetup();
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        if (LocalPlayer == this) LocalPlayer = null;
+        base.OnNetworkDespawn();
     }
 }

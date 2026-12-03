@@ -1,0 +1,195 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &9088428854300144518
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 7051135093805476626, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      propertyPath: m_Name
+      value: VR Game Rig
+      objectReference: {fileID: 0}
+    - target: {fileID: 8450757978596737718, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8450757978596737718, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8450757978596737718, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8450757978596737718, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8450757978596737718, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8450757978596737718, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8450757978596737718, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8450757978596737718, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8450757978596737718, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8450757978596737718, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 7051135093805476626, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7981150110561709473}
+    - targetCorrespondingSourceObject: {fileID: 7051135093805476626, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3466251616300924593}
+    - targetCorrespondingSourceObject: {fileID: 7051135093805476626, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1758963717502388775}
+    - targetCorrespondingSourceObject: {fileID: 7051135093805476626, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7364021204529897669}
+    - targetCorrespondingSourceObject: {fileID: 7051135093805476626, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4506481778107616841}
+    - targetCorrespondingSourceObject: {fileID: 7051135093805476626, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3610490938510943853}
+  m_SourcePrefab: {fileID: 100100000, guid: dafe7cac5c04ac545804dcee94719377, type: 3}
+--- !u!1 &2304224397426727060 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7051135093805476626, guid: dafe7cac5c04ac545804dcee94719377,
+    type: 3}
+  m_PrefabInstance: {fileID: 9088428854300144518}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7981150110561709473
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2304224397426727060}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9dafa3409b9a8547a7f931a5afed073, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRPathPlacer
+  m_MaxRayDistance: 40
+--- !u!114 &3466251616300924593
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2304224397426727060}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b189b520a8b354d40a3dfa0b89eb4897, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRInventoryView
+  m_Radius: 0.42
+  m_WaistRatio: 0.58
+  m_ArcHalfAngle: 80
+  m_CapsuleSize: 0.13
+  m_MiniatureSize: 0.08
+  m_YawFollowSpeed: 4
+  m_ReturnRadius: 0.2
+  m_ReturnRayDistance: 1
+--- !u!114 &1758963717502388775
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2304224397426727060}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbefb3805d8a0ce42bc5bb8854ac0b4f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRColorButtons
+  m_Bindings:
+  - color: 3
+    path: <XRController>{RightHand}/{PrimaryButton}
+  - color: 0
+    path: <XRController>{RightHand}/{SecondaryButton}
+  - color: 1
+    path: <XRController>{LeftHand}/{PrimaryButton}
+  - color: 2
+    path: <XRController>{LeftHand}/{SecondaryButton}
+--- !u!114 &7364021204529897669
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2304224397426727060}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1117f05b92b3b954396abc58e75286c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRCourseFollower
+  m_MatchPCFootHeight: 1
+--- !u!114 &4506481778107616841
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2304224397426727060}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75678d9d98d6ff340801ff3a7f1687ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRStatusDisplay
+  m_Distance: 1.1
+  m_Down: 0.45
+  m_FollowSpeed: 3
+  m_MessageSeconds: 4
+--- !u!114 &3610490938510943853
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2304224397426727060}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4dc662c9bc5c14640b51bc7c23481e9f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRPlayerScale

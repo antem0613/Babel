@@ -100,7 +100,7 @@ public class OptionsSetting : MonoBehaviour
 
     public void LogOut()
     {
-        NetworkGameManager.Instance.Disconnect();
+        LobbyController.Instance.Leave();
     }
 
     public void QuitGame()
@@ -142,7 +142,7 @@ public class OptionsSetting : MonoBehaviour
         mutedIcon.enabled = muted;
         micOnIcon.enabled = !muted;
         m_LocalPlayerAudioVolume.enabled = !muted;
-        VRPlayerNotification.Instance.ShowText($"<b>Microphone: {(muted ? "OFF" : "ON")}</b>");
+        if (VRPlayerNotification.Instance != null) VRPlayerNotification.Instance.ShowText($"<b>Microphone: {(muted ? "OFF" : "ON")}</b>");
     }
 
     // Player Options

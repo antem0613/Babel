@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 6723788402056218726}
   - component: {fileID: 8277722681711713470}
   - component: {fileID: 7827116853697751135}
+  - component: {fileID: 7323189607769256167}
   m_Layer: 0
   m_Name: PC Network Player
   m_TagString: Untagged
@@ -122,7 +123,7 @@ MonoBehaviour:
   RotationMaxInterpolationTime: 0.1
   ScaleLerpSmoothing: 1
   ScaleMaxInterpolationTime: 0.1
-  AuthorityMode: 0
+  AuthorityMode: 1
   TickSyncChildren: 0
   UseUnreliableDeltas: 0
   SyncPositionX: 1
@@ -144,6 +145,23 @@ MonoBehaviour:
   SwitchTransformSpaceWhenParented: 0
   Interpolate: 1
   SlerpPosition: 0
+--- !u!114 &7323189607769256167
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5733176236019770861}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00a4d2fe694636042bf82d9b28d0c3b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCEmoteController
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_EmoteSet: {fileID: 11400000, guid: 524593b5151d70e47a36057c9e57e3d5, type: 2}
+  m_Animator: {fileID: 798213151926539092}
+  m_Cooldown: 0.3
+  m_HideForOwnerInFirstPerson: 1
 --- !u!1001 &8087391982991385817
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -177,6 +195,11 @@ PrefabInstance:
       propertyPath: m_Name
       value: Vefects_Vexa_Selector_01
       objectReference: {fileID: 0}
+    - target: {fileID: 8876562468846663565, guid: 5c036471e6b4da44bbeb2d3bf4eee9a2,
+        type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: c429c9da9146c714c8cb9f7f62481ded, type: 2}
     - target: {fileID: 8981686136206121842, guid: 5c036471e6b4da44bbeb2d3bf4eee9a2,
         type: 3}
       propertyPath: m_LocalPosition.x
@@ -232,6 +255,12 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 5c036471e6b4da44bbeb2d3bf4eee9a2, type: 3}
+--- !u!95 &798213151926539092 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 8876562468846663565, guid: 5c036471e6b4da44bbeb2d3bf4eee9a2,
+    type: 3}
+  m_PrefabInstance: {fileID: 8087391982991385817}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &907875396036788139 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8981686136206121842, guid: 5c036471e6b4da44bbeb2d3bf4eee9a2,

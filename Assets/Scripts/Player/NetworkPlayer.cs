@@ -35,6 +35,11 @@ public class NetworkPlayer : NetworkBehaviour
     public Action<string> onNameUpdated;
 
     /// <summary>
+    /// ロールが変わったとき（参加直後に所有者が書き込んだときなど）に呼ばれる。
+    /// </summary>
+    public Action<PlayerRole> onRoleUpdated;
+
+    /// <summary>
     /// Bindable Variable used for other clients to mute this user locally.
     /// </summary>
     public BindableVariable<bool> squelched = new BindableVariable<bool>(false);
@@ -114,12 +119,16 @@ public class NetworkPlayer : NetworkBehaviour
     protected virtual void OnEnable()
     {
         m_PlayerName.OnValueChanged += UpdatePlayerName;
+        m_PlayerRole.OnValueChanged += UpdatePlayerRole;
     }
 
     protected virtual void OnDisable()
     {
         m_PlayerName.OnValueChanged -= UpdatePlayerName;
+        m_PlayerRole.OnValueChanged -= UpdatePlayerRole;
     }
+
+    void UpdatePlayerRole(int oldRole, int currentRole) => onRoleUpdated?.Invoke((PlayerRole)currentRole);
 
 
 
@@ -141,9 +150,9 @@ public class NetworkPlayer : NetworkBehaviour
         if (IsOwner)
         {
             NetworkGameManager.LocalPlayerName.Unsubscribe(UpdateLocalPlayerName);
-            m_VoiceChat.selfMuted.Unsubscribe(SelfMutedChanged);
+            if (m_VoiceChat != null) m_VoiceChat.selfMuted.Unsubscribe(SelfMutedChanged);
         }
-        else if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsConnectedClient)
+        else if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsConnectedClient && NetworkGameManager.Instance != null)
         {
             // Inform Network Manager that player left current session.
             NetworkGameManager.Instance.PlayerLeft(NetworkObject.OwnerClientId);
@@ -164,10 +173,14 @@ public class NetworkPlayer : NetworkBehaviour
     /// <remarks>Only called on the Local Player.</remarks>
     protected virtual void SetupLocalPlayer()
     {
-        m_VoiceChat.selfMuted.Subscribe(SelfMutedChanged);
-        m_VoiceChat.ToggleSelfMute(true, true);
+        // テスト用シーンなどボイスチャットが無い環境でも動くようにする
+        if (m_VoiceChat != null)
+        {
+            m_VoiceChat.selfMuted.Subscribe(SelfMutedChanged);
+            m_VoiceChat.ToggleSelfMute(true, true);
+        }
         m_PlayerName.Value = new FixedString128Bytes(NetworkGameManager.LocalPlayerName.Value);
-        m_PlayerRole.Value = (int)LocalPlayerData.Instance.role;
+        m_PlayerRole.Value = (int)RoleResolver.Current;
         NetworkGameManager.LocalPlayerName.Subscribe(UpdateLocalPlayerName);
         onSpawnedLocal?.Invoke();
     }
@@ -188,7 +201,8 @@ public class NetworkPlayer : NetworkBehaviour
     protected void CompleteSetup()
     {
         // Add player to XRINetworkManager.
-        NetworkGameManager.Instance.PlayerJoined(NetworkObject.OwnerClientId);
+        if (NetworkGameManager.Instance != null)
+            NetworkGameManager.Instance.PlayerJoined(NetworkObject.OwnerClientId);
         UpdatePlayerName(new FixedString128Bytes(""), m_PlayerName.Value);
         onSpawnedAll?.Invoke();
     }
@@ -228,6 +242,7 @@ public class NetworkPlayer : NetworkBehaviour
     /// </summary>
     public void SetupVoicePlayer()
     {
+        if (m_VoiceChat == null) return;
         m_VivoxParticipant = m_VoiceChat.GetVivoxParticipantById(playerVoiceId);
         if (m_VivoxParticipant != null)
         {

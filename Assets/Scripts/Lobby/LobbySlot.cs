@@ -12,40 +12,40 @@ public class LobbySlot : MonoBehaviour
     [SerializeField] GameObject m_JoinImage;
 
     LobbyList m_LobbyListUI;
-    ISessionInfo m_Session;
+    LobbyEntry m_Entry;
 
     bool m_NonJoinable = false;
 
-    public void CreateSessionUI(ISessionInfo session, LobbyList lobbyListUI)
+    /// <summary>一覧の 1 行を作る。オンラインの部屋も LAN の部屋も同じ見た目。</summary>
+    public void Setup(LobbyEntry entry, LobbyList lobbyListUI)
     {
-        m_NonJoinable = false;
-        m_Session = session;
+        m_Entry = entry;
         m_LobbyListUI = lobbyListUI;
-        m_JoinButton.onClick.AddListener(JoinRoom);
-        m_RoomNameText.text = session.Name;
-
-        m_FullImage.SetActive(false);
-        m_JoinImage.SetActive(false);
+        m_RoomNameText.text = entry.Name;
+        m_NonJoinable = !entry.Joinable;
+        if (m_NonJoinable)
+        {
+            m_JoinButton.interactable = false;
+            if (m_StatusText != null) m_StatusText.text = entry.Note;
+            m_FullImage.SetActive(true);
+            m_JoinImage.SetActive(false);
+        }
+        else
+        {
+            m_JoinButton.onClick.AddListener(JoinRoom);
+            m_FullImage.SetActive(false);
+            m_JoinImage.SetActive(false);
+        }
     }
 
-    public void CreateNonJoinableLobbyUI(ISessionInfo session, LobbyList lobbyListUI, string statusText)
-    {
-        m_NonJoinable = true;
-        m_JoinButton.interactable = false;
-        m_Session = session;
-        m_LobbyListUI = lobbyListUI;
-        m_RoomNameText.text = session.Name;
-        m_StatusText.text = statusText;
-        m_FullImage.SetActive(true);
-        m_JoinImage.SetActive(false);
-    }
+    int AvailableSlots => m_Entry.IsLan ? m_Entry.Lan.MaxPlayers - m_Entry.Lan.Players : m_Entry.Session?.AvailableSlots ?? 0;
 
     public void ToggleHover(bool toggle)
     {
         if (m_NonJoinable) return;
         if (toggle)
         {
-            if (m_Session.AvailableSlots <= 0)
+            if (AvailableSlots <= 0)
             {
                 m_JoinImage.SetActive(false);
                 m_FullImage.SetActive(true);
@@ -72,6 +72,6 @@ public class LobbySlot : MonoBehaviour
 
     void JoinRoom()
     {
-        m_LobbyListUI.JoinLobby(m_Session);
+        m_LobbyListUI.JoinEntry(m_Entry);
     }
 }

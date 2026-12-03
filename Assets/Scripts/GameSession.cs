@@ -25,6 +25,10 @@ public class GameSession : MonoBehaviour
     public const string k_BuildIdKeyIdentifier = "b";
     public const string k_SceneKeyIdentifier = "s";
     public const string k_EditorKeyIdentifier = "e";
+    public const string k_HostRoleKeyIdentifier = "HostRole";
+    /// <summary>各プレイヤーのロール（プレイヤープロパティ）。同じロール同士が同じ部屋に入らないよう確認に使う。</summary>
+    public const string k_RoleKeyIdentifier = "Role";
+    public const string k_PlayerNameKeyIdentifier = "PlayerName";
 
     public SessionType sessionType => m_sessionType;
 
@@ -78,28 +82,56 @@ public class GameSession : MonoBehaviour
     }
 
 
+    /// <summary>
+    /// LAN（直接接続）に切り替える。接続前にだけ使える。オンライン用の Transport は残しておき、<see cref="UseOnline"/> で戻せる。
+    /// </summary>
+    public bool UseLocalOnly()
+    {
+        if (m_sessionType == SessionType.LocalOnly && m_LocalTransport != null) return true;
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening) return false;
+        m_sessionType = SessionType.LocalOnly;
+        SetupLocalTransport();
+        return true;
+    }
+
+    /// <summary>
+    /// オンライン（Distributed Authority）に戻す。接続前にだけ使える。インターネットにつながっていなければ失敗。
+    /// </summary>
+    public bool UseOnline()
+    {
+        if (m_sessionType == SessionType.DistributedAuthority) return true;
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening) return false;
+        if (Application.internetReachability == NetworkReachability.NotReachable) return false;
+        if (m_DATransport == null && !NetworkManager.Singleton.gameObject.TryGetComponent(out m_DATransport)) return false;
+        m_sessionType = SessionType.DistributedAuthority;
+        NetworkManager.Singleton.NetworkConfig.NetworkTransport = m_DATransport;
+        if (TryGetComponent(out VCManager voiceChatManager)) voiceChatManager.enabled = true;
+        return true;
+    }
+
     void SetupLocalTransport()
     {
-        // If the session type is Local Only, disable voice chat and set the transport to local.
+        // ボイスチャットは LAN では使えないので止める（オンラインに戻すと再開）
         if (TryGetComponent(out VCManager voiceChatManager))
         {
             voiceChatManager.enabled = false;
             UtilTools.LogWarning($"{k_DebugPrepend}VoiceChatManager is not supported in {sessionType} sessions. Disabling it.");
         }
 
-        if (!NetworkManager.Singleton.gameObject.TryGetComponent(out m_DATransport))
+        // オンライン用の Transport（最初からある方）は残す。オンラインのセッションは最初の UnityTransport を使うので、
+        // LAN 用は後ろに足し、NetworkManager が使う方だけ切り替える
+        if (m_DATransport == null && !NetworkManager.Singleton.gameObject.TryGetComponent(out m_DATransport))
         {
             UtilTools.LogError($"{k_DebugPrepend}No Unity Transport found.");
             return;
         }
-
-        // Create a new UnityTransport, copy the connection data from the DA transport, set the server listen address to allow remote connections.
-        m_LocalTransport = NetworkManager.Singleton.gameObject.AddComponent<UnityTransport>();
-        m_LocalTransport.ConnectionData = m_DATransport.ConnectionData;
-        m_LocalTransport.ConnectionData.ServerListenAddress = "0.0.0.0";
+        if (m_LocalTransport == null)
+        {
+            m_LocalTransport = NetworkManager.Singleton.gameObject.AddComponent<UnityTransport>();
+            m_LocalTransport.ConnectionData = m_DATransport.ConnectionData;
+            m_LocalTransport.ConnectionData.ServerListenAddress = "0.0.0.0";
+        }
         NetworkManager.Singleton.NetworkConfig.NetworkTransport = m_LocalTransport;
-
-        Destroy(m_DATransport); // Destroy the Distributed Authority transport as it is no longer needed
     }
 
     /// <summary>
@@ -112,19 +144,8 @@ public class GameSession : MonoBehaviour
     {
         try
         {
-            JoinSessionOptions options;
-
-            if (!string.IsNullOrEmpty(password))
-            {
-                options = new JoinSessionOptions()
-                {
-                    Password = password
-                };
-            }
-            else
-            {
-                options = new JoinSessionOptions();
-            }
+            var options = new JoinSessionOptions { PlayerProperties = CreatePlayerProperties() };
+            if (!string.IsNullOrEmpty(password)) options.Password = password;
 
             if (sessionInfo != null)     // Check for session info
             {
@@ -141,6 +162,15 @@ public class GameSession : MonoBehaviour
                 m_CurrentSession = await MultiplayerService.Instance.JoinSessionByCodeAsync(roomCode, options);
             }
             else return null;
+
+            // コード参加では一覧の絞り込みを通らないので、入ったあとで同じロールのプレイヤーがいないか確かめる
+            if (HasSameRolePlayer(m_CurrentSession))
+            {
+                var role = RoleResolver.Current;
+                await LeaveSession();
+                OnSessionFailed?.Invoke($"この部屋には既に {role} のプレイヤーがいます。{(role == PlayerRole.PC ? "VR" : "PC")} のプレイヤーが作った部屋に入ってください。");
+                return null;
+            }
 
             ConnectedToSession();
 
@@ -237,13 +267,10 @@ public class GameSession : MonoBehaviour
                 {
                     { k_BuildIdKeyIdentifier, new SessionProperty(Application.version) },
                     { k_EditorKeyIdentifier, new SessionProperty(hideEditorFromLobby.ToString()) },
-                    { "HostRole", new SessionProperty(LocalPlayerData.Instance.role.ToString()) }
+                    { k_HostRoleKeyIdentifier, new SessionProperty(RoleResolver.Current.ToString()) }
                 },
                 IsPrivate = sessionType == SessionType.LocalOnly ? true : isPrivate,
-                PlayerProperties = new Dictionary<string, PlayerProperty>
-                {
-                    { "PlayerName", new PlayerProperty(LocalPlayerData.Instance.playerName) }
-                }
+                PlayerProperties = CreatePlayerProperties()
             };
         }
         else
@@ -257,17 +284,50 @@ public class GameSession : MonoBehaviour
                 {
                     { k_BuildIdKeyIdentifier, new SessionProperty(Application.version) },
                     { k_EditorKeyIdentifier, new SessionProperty(hideEditorFromLobby.ToString()) },
-                    {"HostRole", new SessionProperty(LocalPlayerData.Instance.role.ToString())   }
+                    { k_HostRoleKeyIdentifier, new SessionProperty(RoleResolver.Current.ToString()) }
                 },
                 IsPrivate = sessionType == SessionType.LocalOnly ? true : isPrivate,
-                PlayerProperties = new Dictionary<string, PlayerProperty>
-                {
-                    { "PlayerName", new PlayerProperty(LocalPlayerData.Instance.playerName) }
-                }
+                PlayerProperties = CreatePlayerProperties()
             };
         }
 
         return options;
+    }
+
+    static Dictionary<string, PlayerProperty> CreatePlayerProperties() => new()
+    {
+        { k_PlayerNameKeyIdentifier, new PlayerProperty(LocalPlayerData.Instance != null ? LocalPlayerData.Instance.playerName : "Player") },
+        { k_RoleKeyIdentifier, new PlayerProperty(RoleResolver.Current.ToString()) },
+    };
+
+    /// <summary>自分以外に同じロールのプレイヤーがいるか。</summary>
+    static bool HasSameRolePlayer(ISession session)
+    {
+        if (session == null) return false;
+        var me = AuthenticationService.Instance.PlayerId;
+        var myRole = RoleResolver.Current.ToString();
+        foreach (var player in session.Players)
+        {
+            if (player.Id == me || player.Properties == null) continue;
+            if (player.Properties.TryGetValue(k_RoleKeyIdentifier, out var role) && role.Value == myRole) return true;
+        }
+        return false;
+    }
+
+    /// <summary>部屋のオーナーが替わったら、一覧の絞り込みに使う HostRole を新しいオーナーのロールにする。</summary>
+    async void OnSessionHostChanged(string newHostId)
+    {
+        if (m_CurrentSession == null || !m_CurrentSession.IsHost) return;
+        try
+        {
+            var host = m_CurrentSession.AsHost();
+            host.SetProperty(k_HostRoleKeyIdentifier, new SessionProperty(RoleResolver.Current.ToString()));
+            await host.SavePropertiesAsync();
+        }
+        catch (Exception e)
+        {
+            UtilTools.Log($"{k_DebugPrepend}Failed to update HostRole: {e.Message}", 1);
+        }
     }
 
     IEnumerator PlayConnectionMessage()
@@ -293,11 +353,10 @@ public class GameSession : MonoBehaviour
     /// </summary>
     void ConnectedToSession()
     {
+        if (m_CurrentSession == null) return;
         NetworkGameManager.ConnectedRoomCode = m_CurrentSession.Code;
-        if (m_CurrentSession != null)
-        {
-            m_CurrentSession.SessionPropertiesChanged += OnSessionPropertiesChanged;
-        }
+        m_CurrentSession.SessionPropertiesChanged += OnSessionPropertiesChanged;
+        m_CurrentSession.SessionHostChanged += OnSessionHostChanged;
     }
 
     private void OnSessionPropertiesChanged()
@@ -311,6 +370,7 @@ public class GameSession : MonoBehaviour
         if (m_CurrentSession != null)
         {
             m_CurrentSession.SessionPropertiesChanged -= OnSessionPropertiesChanged;
+            m_CurrentSession.SessionHostChanged -= OnSessionHostChanged;
             await m_CurrentSession.LeaveAsync();
             m_CurrentSession = null;
         }
@@ -391,7 +451,19 @@ public class GameSession : MonoBehaviour
 
     public static bool CanJoinLobby(ISessionInfo session)
     {
-        return (NetworkGameManager.Instance.sessionManager.currentSession == null) || (NetworkGameManager.Instance.sessionManager.currentSession != null && session.Id != NetworkGameManager.Instance.sessionManager.currentSession.Id) && session.Properties["HostRole"].Value != LocalPlayerData.Instance.role.ToString() && !session.IsLocked;
+        if (session == null || session.IsLocked)
+            return false;
+
+        // 既に入っている部屋は一覧に出さない
+        var current = NetworkGameManager.Instance.sessionManager.currentSession;
+        if (current != null && session.Id == current.Id)
+            return false;
+
+        // PC と VR は1人ずつ。ホストと同じロールの部屋には入れない
+        if (session.Properties == null || !session.Properties.TryGetValue(k_HostRoleKeyIdentifier, out var hostRole))
+            return false;
+
+        return hostRole.Value != RoleResolver.Current.ToString();
     }
 }
 

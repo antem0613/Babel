@@ -16,7 +16,9 @@ namespace UnityEngine.XR.Templates.VRMultiplayer
         {
             if (!TryGetComponent(out m_NetworkPlayer))
             {
-                Debug.LogError("NetworkedPlatformSpecificVisuals requires an XRINetworkPlayer component.");
+                // Babel のプレイヤー（VRNetworkPlayer）は XRINetworkPlayer ではないので、既定の見た目のまま何もしない
+                UpdatePlatformVisuals(-1, 0);
+                enabled = false;
                 return;
             }
 
