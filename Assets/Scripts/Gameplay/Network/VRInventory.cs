@@ -26,7 +26,7 @@ namespace Babel.Gameplay
         public int this[int slot] => m_Items[slot];
 
         GameManager Game => GameManager.Instance;
-        public int Capacity => Game != null && Game.Rules != null ? Game.Rules.inventoryCapacity : 5;
+        public int Capacity => Game != null && Game.Rules != null ? Game.Rules.inventoryCapacity : 8;
 
         void Awake()
         {
@@ -82,6 +82,50 @@ namespace Babel.Gameplay
             DestroyRpc(slot, itemId, targetUid);
         }
 
+        /// <summary>
+        /// ジップラインを置く。a のソケットにゲートを立て、b（uid 0 ならゲートだけ）とケーブルでつなぐ。
+        /// </summary>
+        public void RequestPlaceZipline(int slot, int itemId, SocketRef a, SocketRef b)
+        {
+            if (!IsSpawned) return;
+            PlaceZiplineRpc(slot, itemId, a.uid, a.index, b.uid, b.IsValid ? b.index : 0, false);
+        }
+
+        /// <summary>テスト用。VR 以外からでもジップラインを置ける（判定はする）。</summary>
+        public void DebugRequestPlaceZipline(int slot, int itemId, SocketRef a, SocketRef b)
+        {
+            if (!IsSpawned || !DebugFlags.Enabled) return;
+            PlaceZiplineRpc(slot, itemId, a.uid, a.index, b.uid, b.IsValid ? b.index : 0, true);
+        }
+
+        [Rpc(SendTo.Owner)]
+        void PlaceZiplineRpc(int slot, int itemId, int aUid, int aIndex, int bUid, int bIndex, bool debug, RpcParams rpcParams = default)
+        {
+            var sender = rpcParams.Receive.SenderClientId;
+            var result = AuthorityPlaceZipline(sender, slot, itemId, aUid, aIndex, bUid, bIndex, debug);
+            AnswerRpc(result, RpcTarget.Single(sender, RpcTargetUse.Temp));
+        }
+
+        PlacementResult AuthorityPlaceZipline(ulong sender, int slot, int itemId, int aUid, int aIndex, int bUid, int bIndex, bool debug)
+        {
+            var game = Game;
+            if (game == null || game.State != GameState.Playing) return PlacementResult.NotPlaying;
+            if (debug ? !DebugFlags.Enabled : !GameAuthority.SenderIs(sender, PlayerRole.VR)) return PlacementResult.NotAllowed;
+            if (slot < 0 || slot >= m_Items.Count || m_Items[slot] != itemId) return PlacementResult.NoSuchItem;
+            if (game.Catalog.Get(itemId) is not ZiplineDefinition def) return PlacementResult.WrongItemKind;
+
+            var result = ZiplineRules.Validate(def, aUid, aIndex, bUid, bIndex);
+            if (result != PlacementResult.Ok) return result;
+            ZiplineRules.TryGetSocket(aUid, aIndex, out var a);
+            SocketRef b = default;
+            if (bUid != 0) ZiplineRules.TryGetSocket(bUid, bIndex, out b);
+
+            m_Items.RemoveAt(slot);
+            PlacedPieceRegistry.Instance.AuthorityAddZipline(itemId, a, b, game.Section);
+            game.AuthorityOnInventoryUsed();
+            return PlacementResult.Ok;
+        }
+
         /// <summary>テスト用。ロール・範囲の検証を省いて、先頭のアイテムを指定位置に置く。</summary>
         public void DebugPlaceFirst(Vector3 position, byte rotationStep)
         {
@@ -131,7 +175,7 @@ namespace Babel.Gameplay
 
             if (slot < 0 || slot >= m_Items.Count || m_Items[slot] != itemId) return PlacementResult.NoSuchItem;
             var def = game.Catalog.Get(itemId) as PathPieceDefinition;
-            if (def == null) return PlacementResult.WrongItemKind;
+            if (def == null || def is ZiplineDefinition) return PlacementResult.WrongItemKind;
 
             position = PlacementRules.Snap(position, game.Rules.gridSize);
             var rotation = PlacementRules.RotationFromStep(rotationStep);
@@ -174,7 +218,7 @@ namespace Babel.Gameplay
         int FindFirstPath(ItemCatalog catalog)
         {
             for (int i = 0; i < m_Items.Count; i++)
-                if (catalog.Get(m_Items[i]) is PathPieceDefinition) return i;
+                if (catalog.Get(m_Items[i]) is PathPieceDefinition and not AttachmentDefinition) return i;
             return -1;
         }
 

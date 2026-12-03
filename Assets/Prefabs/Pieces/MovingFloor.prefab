@@ -419,3 +419,4 @@ MonoBehaviour:
   travel: {x: 0, y: 0, z: 3}
   period: 5
   speed: 2
+  phase: 0

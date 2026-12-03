@@ -3,22 +3,45 @@ using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// VR プレイヤーの腰回りに、インベントリを半円状のカプセルで並べる。
+    /// VR プレイヤーの腰回りに、インベントリを半円状のカプセルで並べる（複数段。奥の段ほど外側で少し高い）。
+    /// ふだんは腰に小さくまとめておき、手を腰へ伸ばすと広がる。
     /// カプセルを掴む（グリップ）と <see cref="VRPathPlacer"/> の配置が始まり、離すと確定する。
     /// 掴んでいる間はカプセルの中身を隠し、手をカプセルに戻して（またはレイでカプセルを指して）離すと中身を戻す。
     /// </summary>
     public class VRInventoryView : MonoBehaviour
     {
+        [Tooltip("手前の段の半径（m）")]
         [SerializeField] float m_Radius = 0.42f;
         [Tooltip("頭の高さに対する腰の高さの割合")]
         [SerializeField] float m_WaistRatio = 0.58f;
         [Tooltip("両端の角度（正面からの度数）")]
-        [SerializeField] float m_ArcHalfAngle = 80f;
+        [SerializeField] float m_ArcHalfAngle = 40f;
         [SerializeField] float m_CapsuleSize = 0.13f;
+
+        [Header("段")]
+        [Tooltip("段の数。手前の段から順に埋まる")]
+        [Min(1)] [SerializeField] int m_Rows = 2;
+        [Tooltip("1 段奥に行くごとに外側へずらす距離（m）")]
+        [SerializeField] float m_RowSpacing = 0.14f;
+        [Tooltip("1 段奥に行くごとに上げる高さ（m）")]
+        [SerializeField] float m_RowRise = 0.08f;
+
+        [Header("縮小と展開")]
+        [Tooltip("縮小しているときの手前の段の半径（m）")]
+        [SerializeField] float m_CollapsedRadius = 0.26f;
+        [Tooltip("縮小しているときのカプセルの大きさ（展開時に対する割合）")]
+        [Range(0.05f, 1f)] [SerializeField] float m_CollapsedScale = 0.35f;
+        [Tooltip("広げたときのカプセルの位置のどれかに、手がこの距離（m）まで近づいたら展開する")]
+        [SerializeField] float m_ExpandDistance = 0.22f;
+        [Tooltip("手がどのカプセルの位置からもこの距離（m）より離れたら縮小する（展開より大きくして、境目でちらつかないようにする）")]
+        [SerializeField] float m_CollapseDistance = 0.34f;
+        [Tooltip("展開・縮小の速さ")]
+        [SerializeField] float m_ExpandSpeed = 12f;
         [SerializeField] float m_MiniatureSize = 0.08f;
         [Tooltip("体の向きが頭の向きに追いつく速さ")]
         [SerializeField] float m_YawFollowSpeed = 4f;
@@ -48,6 +71,16 @@ namespace Babel.Gameplay
         float m_Scale = 1f;
         int m_HeldSlot = -1;
         bool m_HandLeftCapsule;
+        bool m_WantExpanded;
+        float m_Expansion;
+        Vector3 m_Center;
+        Quaternion m_BodyRot = Quaternion.identity;
+        NearFarInteractor[] m_Hands = new NearFarInteractor[0];
+        float m_NextHandSearch;
+
+        /// <summary>展開の度合い（0: 腰に縮小、1: 広げた状態）。</summary>
+        public float Expansion => m_Expansion;
+        public bool IsExpanded => m_WantExpanded;
 
         void Start()
         {
@@ -104,7 +137,8 @@ namespace Babel.Gameplay
             if (active >= 0 && active < m_Slots.Count)
             {
                 var slot = m_Slots[active];
-                var interactor = slot.interactable.firstInteractorSelecting;
+                // ジップラインの 2 本目を持っている間はカプセルを掴んでいないので、配置に使っている手で判定する
+                var interactor = slot.interactable.firstInteractorSelecting ?? m_Placer.ActiveInteractor;
                 returning = interactor != null && IsReturning(slot, interactor.transform.position);
                 if (!returning) m_HandLeftCapsule = true;
             }
@@ -217,7 +251,8 @@ namespace Babel.Gameplay
                 PieceVisualFactory.ApplyMaterial(mini, visuals.Opaque, item.capsuleColor);
             }
             // カプセルは XR Origin の子なので一緒に大きくなる。FitInside はワールドの大きさで合わせるので倍率を掛ける
-            PieceVisualFactory.FitInside(mini, m_MiniatureSize * m_Scale);
+            // スロットは縮小表示で小さくなっていることがあるので、広げたときの大きさで合うようにその分も掛ける
+            PieceVisualFactory.FitInside(mini, m_MiniatureSize * m_Scale * parent.localScale.x);
             return mini;
         }
 
@@ -231,19 +266,19 @@ namespace Babel.Gameplay
 
             float floorY = m_Origin != null ? m_Origin.transform.position.y : 0f;
             float waistY = floorY + (m_Head.position.y - floorY) * m_WaistRatio;
-            var center = new Vector3(m_Head.position.x, waistY, m_Head.position.z);
-            var bodyRot = Quaternion.Euler(0f, m_BodyYaw, 0f);
+            m_Center = new Vector3(m_Head.position.x, waistY, m_Head.position.z);
+            m_BodyRot = Quaternion.Euler(0f, m_BodyYaw, 0f);
 
-            int n = m_Slots.Count;
-            for (int i = 0; i < n; i++)
+            UpdateExpansion();
+            float scale = Mathf.Lerp(m_CollapsedScale, 1f, m_Expansion);
+
+            for (int i = 0; i < m_Slots.Count; i++)
             {
                 var slot = m_Slots[i];
                 if (slot.root == null) continue;
-
-                float t = n == 1 ? 0.5f : (float)i / (n - 1);
-                float angle = Mathf.Lerp(-m_ArcHalfAngle, m_ArcHalfAngle, t);
-                var dir = bodyRot * Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
-                slot.root.transform.SetPositionAndRotation(center + dir * m_Radius * m_Scale, Quaternion.LookRotation(dir, Vector3.up));
+                var position = SlotPosition(i, m_Expansion, out var dir);
+                slot.root.transform.SetPositionAndRotation(position, Quaternion.LookRotation(dir, Vector3.up));
+                slot.root.transform.localScale = Vector3.one * scale;
             }
 
             // ミニチュアをゆっくり回して見やすくする
@@ -251,8 +286,64 @@ namespace Babel.Gameplay
                 if (slot.miniature != null) slot.miniature.transform.Rotate(0f, 30f * Time.deltaTime, 0f, Space.World);
         }
 
+        /// <summary>
+        /// スロットの位置。<paramref name="expansion"/> が 1 なら広げた状態、0 なら腰に縮小した状態。
+        /// 手前の段から順に埋まり、奥の段は外側で少し高い。
+        /// </summary>
+        Vector3 SlotPosition(int index, float expansion, out Vector3 dir)
+        {
+            int n = m_Slots.Count;
+            int rows = Mathf.Clamp(m_Rows, 1, Mathf.Max(1, n));
+            int perRow = Mathf.CeilToInt(n / (float)rows);
+            int row = index / perRow;
+            int col = index % perRow;
+            int inRow = Mathf.Min(perRow, n - row * perRow);
+
+            float t = inRow == 1 ? 0.5f : (float)col / (inRow - 1);
+            float angle = Mathf.Lerp(-m_ArcHalfAngle, m_ArcHalfAngle, t);
+            dir = m_BodyRot * Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
+
+            float shrink = Mathf.Lerp(m_CollapsedScale, 1f, expansion);
+            float radius = Mathf.Lerp(m_CollapsedRadius, m_Radius, expansion) + row * m_RowSpacing * shrink;
+            float rise = row * m_RowRise * shrink;
+            return m_Center + (dir * radius + Vector3.up * rise) * m_Scale;
+        }
+
+        /// <summary>広げたときのスロットの位置（テストで手を伸ばす先）。</summary>
+        public Vector3 ExpandedSlotPosition(int index) => SlotPosition(index, 1f, out _);
+
+        /// <summary>手が腰（広げたときのカプセルの位置）へ伸びたら展開し、離れたら縮小する。</summary>
+        void UpdateExpansion()
+        {
+            if (Time.time >= m_NextHandSearch || m_Hands.Length == 0)
+            {
+                // シミュレーターや実機のコントローラーは、あとから有効になることがある
+                if (m_Origin != null) m_Hands = m_Origin.GetComponentsInChildren<NearFarInteractor>();
+                m_NextHandSearch = Time.time + 1f;
+            }
+
+            float nearest = float.PositiveInfinity;
+            foreach (var hand in m_Hands)
+            {
+                if (hand == null || !hand.isActiveAndEnabled) continue;
+                var p = hand.transform.position;
+                for (int i = 0; i < m_Slots.Count; i++)
+                    nearest = Mathf.Min(nearest, Vector3.Distance(p, SlotPosition(i, 1f, out _)));
+            }
+
+            if (float.IsPositiveInfinity(nearest)) m_WantExpanded = true; // 手が無いときは広げたままにする
+            else if (nearest <= m_ExpandDistance * m_Scale) m_WantExpanded = true;
+            else if (nearest > m_CollapseDistance * m_Scale) m_WantExpanded = false;
+
+            float k = 1f - Mathf.Exp(-m_ExpandSpeed * Time.deltaTime);
+            m_Expansion = Mathf.Lerp(m_Expansion, m_WantExpanded ? 1f : 0f, k);
+            if (Mathf.Abs(m_Expansion - (m_WantExpanded ? 1f : 0f)) < 0.001f) m_Expansion = m_WantExpanded ? 1f : 0f;
+        }
+
         void OnGrab(int index, SelectEnterEventArgs args)
         {
+            // ジップラインの 2 本目を持っている間は、カプセルを握っても掴まない（握って離すと確定・取り消し）
+            if (m_Placer.IsHoldingZiplineEnd) return;
             if (index >= m_Slots.Count) return;
             var id = m_Slots[index].itemId;
             if (id <= 0) return;

@@ -74,6 +74,7 @@ namespace Babel.Gameplay
         [SerializeField] float m_PartnerLeftReturnDelay = 3f;
         float m_LastReportedHeight = float.MinValue;
         float m_NextHeightReport;
+        bool m_RecordPending;
 
         public ItemCatalog Catalog => m_Catalog;
         public GameRules Rules => m_Rules;
@@ -148,7 +149,26 @@ namespace Babel.Gameplay
             base.OnDestroy();
         }
 
-        void OnStateChanged(GameState previous, GameState current) => StateChanged?.Invoke(current);
+        void OnStateChanged(GameState previous, GameState current)
+        {
+            // 終了時刻などほかの値が同じ更新で届き切ってから記録する
+            if (current is GameState.Cleared or GameState.Ended && previous != current) m_RecordPending = true;
+            StateChanged?.Invoke(current);
+        }
+
+        /// <summary>このゲームの結果を自己ベストとして記録する（各クライアントが自分の端末に）。</summary>
+        void SubmitRecord()
+        {
+            m_RecordPending = false;
+            if (m_State.Value is not (GameState.Cleared or GameState.Ended)) return;
+            PersonalRecords.Submit(Mode, new GameRecord
+            {
+                time = ElapsedSeconds,
+                height = m_MaxHeight.Value,
+                checkpoints = m_CurrentCheckpoint.Value + 1,
+                placed = m_PlacedTotal.Value,
+            });
+        }
         void OnCheckpointChanged(int previous, int current) => CheckpointChanged?.Invoke(current);
 
         // ================================================================
@@ -161,6 +181,7 @@ namespace Babel.Gameplay
                 return;
 
             ReportLocalHeight();
+            if (m_RecordPending) SubmitRecord();
 
             if (!IsOwner) return;
 
@@ -406,6 +427,20 @@ namespace Babel.Gameplay
         public void SendDebugCommand(DebugCommand command)
         {
             if (IsSpawned && DebugFlags.Enabled) DebugCommandRpc(command);
+        }
+
+        /// <summary>テスト用。指定したアイテムを VR のインベントリに入れる。</summary>
+        public void SendDebugGive(int itemId)
+        {
+            if (IsSpawned && DebugFlags.Enabled) DebugGiveRpc(itemId);
+        }
+
+        [Rpc(SendTo.Owner)]
+        void DebugGiveRpc(int itemId)
+        {
+            if (!DebugFlags.Enabled || m_Catalog.Get(itemId) == null || VRInventory.Instance == null) return;
+            VRInventory.Instance.AuthorityAdd(new[] { itemId });
+            AnnounceRpc($"テスト: {m_Catalog.Get(itemId).displayName} を渡しました");
         }
 
         /// <summary>PC クライアントで、接地中の高さが伸びたら報告する。</summary>

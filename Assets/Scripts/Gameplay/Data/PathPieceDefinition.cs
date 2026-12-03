@@ -2,6 +2,34 @@ using UnityEngine;
 
 namespace Babel.Gameplay
 {
+    /// <summary>道の難しさの種類。</summary>
+    public enum PieceStyle
+    {
+        /// <summary>ただの地形</summary>
+        Terrain,
+        /// <summary>PC の操作のうまさが要る</summary>
+        Athletic,
+        /// <summary>PC と VR の協力（ボタン・色）が要る</summary>
+        Puzzle,
+        /// <summary>両方</summary>
+        Both,
+        /// <summary>落ちにくくする等の助け</summary>
+        Assist,
+    }
+
+    public static class PieceStyleText
+    {
+        public static string ToJapanese(this PieceStyle s) => s switch
+        {
+            PieceStyle.Terrain => "地形",
+            PieceStyle.Athletic => "アスレチック",
+            PieceStyle.Puzzle => "パズル",
+            PieceStyle.Both => "アスレチック＋パズル",
+            PieceStyle.Assist => "助け",
+            _ => s.ToString(),
+        };
+    }
+
     /// <summary>
     /// 道オブジェクトの定義。<see cref="prefab"/> はネットワーク Prefab ではなく、
     /// 配置リストの同期を受けて各クライアントがローカルに生成する見た目＋当たり判定。
@@ -19,6 +47,12 @@ namespace Babel.Gameplay
         public GameObject miniature;
 
         [Range(1, 5)] public int difficulty = 1;
+
+        [Tooltip("これを置くと上へ登れるか。抽選で「登れる道」の割合（GameRules.climbableShare）をそろえるのに使う。")]
+        public bool climbable;
+
+        [Tooltip("何で難しいか。表示と調整用。")]
+        public PieceStyle style = PieceStyle.Terrain;
 
         [Tooltip("VR の色ボタンが必要なパズルを含むか。表示用。")]
         public bool requiresVR;

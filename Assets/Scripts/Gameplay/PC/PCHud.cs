@@ -10,19 +10,32 @@ namespace Babel.Gameplay
     public class PCHud : MonoBehaviour
     {
         [SerializeField] float m_MessageSeconds = 4f;
+        [Tooltip("床がせり上がり始めたときの警告を出しておく秒数")]
+        [SerializeField] float m_RiseWarningSeconds = 3.5f;
 
         PCInteractor m_Interactor;
         string m_Message;
         float m_MessageUntil;
+        float m_RiseWarningUntil = -1f;
         GameManager m_Bound;
         GUIStyle m_Box, m_Center, m_Big, m_Small;
 
-        void Start() => TryGetComponent(out m_Interactor);
+        /// <summary>床のせり上がり開始の警告を表示中か（テスト用）。</summary>
+        public bool IsRiseWarningShowing => Time.time < m_RiseWarningUntil;
+
+        void Start()
+        {
+            TryGetComponent(out m_Interactor);
+            RisingFloor.RiseStarted += OnRiseStarted;
+        }
 
         void OnDestroy()
         {
             if (m_Bound != null) m_Bound.Announced -= OnAnnounced;
+            RisingFloor.RiseStarted -= OnRiseStarted;
         }
+
+        void OnRiseStarted() => m_RiseWarningUntil = Time.time + m_RiseWarningSeconds;
 
         void OnAnnounced(string message)
         {
@@ -77,6 +90,14 @@ namespace Babel.Gameplay
             if (!string.IsNullOrEmpty(m_Message) && Time.time < m_MessageUntil)
                 Shadowed(new Rect(0, 60, w, 40), $"<color=#ffe680>{m_Message}</color>", m_Center);
 
+            // 床がせり上がり始めたときだけ、大きく点滅させて知らせる
+            if (IsRiseWarningShowing && game != null && game.State == GameState.Playing)
+            {
+                if (Mathf.Repeat(Time.time * 3f, 1f) < 0.65f)
+                    Shadowed(new Rect(0, h / 2 - 140, w, 60), "<color=#ff4030>床がせり上がり始めた！</color>", m_Big);
+                Shadowed(new Rect(0, h / 2 - 80, w, 30), "<color=#ffb080>追いつかれる前に登れ！</color>", m_Center);
+            }
+
             // 大きな結果表示
             if (game != null && game.IsSpawned)
             {
@@ -88,10 +109,12 @@ namespace Babel.Gameplay
                     case GameState.Cleared:
                         Shadowed(new Rect(0, h / 2 - 120, w, 60), "<color=#80ff90>CLEAR!</color>", m_Big);
                         Shadowed(new Rect(0, h / 2 - 60, w, 30), $"タイム {VRStatusDisplay.FormatTime(game.ElapsedSeconds)} / 配置 {game.PlacedTotal} 個   [R] もう一度  [L] 待機画面へ", m_Center);
+                        Shadowed(new Rect(0, h / 2 - 25, w, 30), PersonalRecords.ResultLine(game.Mode), m_Center);
                         break;
                     case GameState.Ended:
                         Shadowed(new Rect(0, h / 2 - 120, w, 60), "RESULT", m_Big);
                         Shadowed(new Rect(0, h / 2 - 60, w, 30), $"チェックポイント {game.CurrentCheckpoint + 1} / 最高 {game.MaxHeight:0} m / {VRStatusDisplay.FormatTime(game.ElapsedSeconds)}   [R] もう一度  [L] 待機画面へ", m_Center);
+                        Shadowed(new Rect(0, h / 2 - 25, w, 30), PersonalRecords.ResultLine(game.Mode), m_Center);
                         break;
                 }
             }
@@ -101,7 +124,7 @@ namespace Babel.Gameplay
             string emotes = "";
             if (emoteSet != null)
                 for (int i = 0; i < emoteSet.entries.Count && i < 4; i++) emotes += $"[{i + 1}] {emoteSet.entries[i].displayName}   ";
-            Shadowed(new Rect(0, h - 56, w, 22), "WASD 移動 / Space ジャンプ(2段) / E 使う / Esc カーソル", m_Small);
+            Shadowed(new Rect(0, h - 56, w, 22), "WASD 移動 / Shift 走る / Ctrl しゃがむ / Space ジャンプ(2段) / E 使う / Esc カーソル", m_Small);
             if (emotes.Length > 0) Shadowed(new Rect(0, h - 32, w, 22), "エモート: " + emotes, m_Small);
         }
 
@@ -128,15 +151,7 @@ namespace Babel.Gameplay
             string items = $"VR のアイテム {count}/{(inv != null ? inv.Capacity : 0)}";
             if (game.State == GameState.Playing && count == 0)
                 items += $"  <color=#ff8080>詰みまで {Mathf.Max(0, (float)game.StuckRemaining):0} 秒</color>";
-            string floor = "";
-            var rising = RisingFloor.Instance;
-            if (rising != null && rising.IsActive && game.State == GameState.Playing)
-            {
-                float d = rising.DistanceBelowLocalPC;
-                string color = d < 5f ? "#ff5050" : d < 10f ? "#ffb040" : "#ffe680";
-                floor = $"\n<color={color}>床がせり上がっている: 足元まで {Mathf.Max(0f, d):0.0} m</color>";
-            }
-            return $"<b>{mode}</b>  {state}  {VRStatusDisplay.FormatTime(game.ElapsedSeconds)}\n{cp}  高さ {game.MaxHeight:0.0} m\n{items}{floor}";
+            return $"<b>{mode}</b>  {state}  {VRStatusDisplay.FormatTime(game.ElapsedSeconds)}\n{cp}  高さ {game.MaxHeight:0.0} m\n{items}";
         }
 
         static void Shadowed(Rect r, string text, GUIStyle style)

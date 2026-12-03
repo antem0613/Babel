@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2da07a6de1439b5458e5d7a0ef41fd06, type: 3}
+  m_Name: 50_Rope
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.AttachmentDefinition
+  id: 50
+  displayName: "\u30ED\u30FC\u30D7"
+  capsuleColor: {r: 1, g: 0.85, b: 0.55, a: 1}
+  weight: 1
+  prefab: {fileID: 2283494530970813284, guid: eac5562ffc6f822439ab037c86d0c415, type: 3}
+  miniature: {fileID: 0}
+  difficulty: 2
+  climbable: 0
+  style: 1
+  requiresVR: 0
+  boundsCenter: {x: 0, y: 2.35, z: 0.7}
+  boundsSize: {x: 2, y: 4.7, z: 1.6}
+  anchors:
+  - {x: -0.9, y: 0, z: 0}
+  - {x: 0.9, y: 0, z: 0}
+  supportDistance: 0.4

@@ -79,9 +79,9 @@ MonoBehaviour:
   m_Catalog: {fileID: 11400000, guid: bc830653c6c70e8468782620f523727b, type: 2}
   m_Rules:
     mode: 0
-    inventoryCapacity: 5
-    initialFill: 5
-    refillPerCheckpoint: 3
+    inventoryCapacity: 8
+    initialFill: 6
+    refillPerCheckpoint: 5
     unlocks:
     - minHeight: 0
       maxDifficulty: 1

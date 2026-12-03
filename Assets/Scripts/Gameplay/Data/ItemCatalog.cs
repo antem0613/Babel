@@ -38,14 +38,22 @@ namespace Babel.Gameplay
 
         void OnValidate() => m_ById = null;
 
-        /// <summary>高さ height で抽選対象になる道と、その重み。</summary>
-        public List<(PathPieceDefinition def, float weight)> BuildPathPool(float height, GameRules rules)
+        /// <summary>高さ height で抽選対象になる道（追加オブジェクトは除く）と、その重み。</summary>
+        public List<(PathPieceDefinition def, float weight)> BuildPathPool(float height, GameRules rules) =>
+            BuildPool(height, rules, attachments: false);
+
+        /// <summary>高さ height で抽選対象になる追加オブジェクトと、その重み。</summary>
+        public List<(PathPieceDefinition def, float weight)> BuildAttachmentPool(float height, GameRules rules) =>
+            BuildPool(height, rules, attachments: true);
+
+        List<(PathPieceDefinition def, float weight)> BuildPool(float height, GameRules rules, bool attachments)
         {
             int maxDifficulty = rules.MaxDifficultyAt(height);
             var pool = new List<(PathPieceDefinition, float)>();
             foreach (var item in items)
             {
                 if (item is not PathPieceDefinition path || path.weight <= 0f) continue;
+                if ((path is AttachmentDefinition) != attachments) continue;
                 if (path.difficulty > maxDifficulty) continue;
                 float w = path.weight;
                 if (maxDifficulty > 1 && path.difficulty == maxDifficulty) w *= rules.latestDifficultyWeightMultiplier;
@@ -71,11 +79,22 @@ namespace Babel.Gameplay
 
             var rng = new System.Random(unchecked(seed * 486187739 + drawIndex * 16777619));
             var pool = BuildPathPool(height, rules);
+            var climbable = pool.FindAll(p => p.def.climbable);
+            var flat = pool.FindAll(p => !p.def.climbable);
+            var attachments = BuildAttachmentPool(height, rules);
 
             int destroyerSlot = -1;
             var destroyer = allowDestroyer ? FindDestroyer() : null;
             if (destroyer != null && rng.NextDouble() < rules.destroyerChancePerRefill)
                 destroyerSlot = rng.Next(count);
+
+            int attachmentSlot = -1;
+            if (attachments.Count > 0 && rng.NextDouble() < rules.attachmentChancePerRefill)
+            {
+                attachmentSlot = rng.Next(count);
+                // 破壊アイテムと同じ枠になったら隣へ（1 個しかなければ破壊アイテムを優先）
+                if (attachmentSlot == destroyerSlot) attachmentSlot = count > 1 ? (attachmentSlot + 1) % count : -1;
+            }
 
             for (int i = 0; i < count; i++)
             {
@@ -84,7 +103,16 @@ namespace Babel.Gameplay
                     result.Add(destroyer.id);
                     continue;
                 }
-                var pick = PickWeighted(pool, rng);
+                PathPieceDefinition pick;
+                if (i == attachmentSlot) pick = PickWeighted(attachments, rng);
+                else
+                {
+                    // まず「登れる道か」を割合で決め、その中で重みで選ぶ（片方が空ならもう片方）
+                    bool wantClimb = rng.NextDouble() < rules.climbableShare;
+                    var sub = wantClimb ? climbable : flat;
+                    if (sub.Count == 0) sub = wantClimb ? flat : climbable;
+                    pick = PickWeighted(sub, rng);
+                }
                 if (pick != null) result.Add(pick.id);
             }
             return result;

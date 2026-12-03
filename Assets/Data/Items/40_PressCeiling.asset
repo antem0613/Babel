@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 575ef2dc92ef5da44b96d7a75e948b02, type: 3}
+  m_Name: 40_PressCeiling
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
+  id: 40
+  displayName: "\u304A\u308A\u3066\u304F\u308B\u3066\u3093\u3058\u3087\u3046"
+  capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
+  weight: 1
+  prefab: {fileID: 5669830163573834470, guid: 171a85779b746934ea9c28c1502dde34, type: 3}
+  miniature: {fileID: 0}
+  difficulty: 3
+  climbable: 0
+  style: 1
+  requiresVR: 0
+  boundsCenter: {x: 0, y: 1.6, z: 0}
+  boundsSize: {x: 2.4, y: 3.2, z: 6}

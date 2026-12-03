@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 575ef2dc92ef5da44b96d7a75e948b02, type: 3}
+  m_Name: 21_SpiralStairs
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
+  id: 21
+  displayName: "\u3089\u305B\u3093\u304B\u3044\u3060\u3093"
+  capsuleColor: {r: 0.95, g: 0.92, b: 0.85, a: 1}
+  weight: 1
+  prefab: {fileID: 6086097260296390441, guid: e08ed2186602cd449bd2ef2085a8dc51, type: 3}
+  miniature: {fileID: 0}
+  difficulty: 1
+  climbable: 1
+  style: 0
+  requiresVR: 0
+  boundsCenter: {x: 0, y: 2.125, z: 0}
+  boundsSize: {x: 3, y: 4.25, z: 3}

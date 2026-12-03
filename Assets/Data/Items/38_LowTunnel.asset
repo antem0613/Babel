@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 575ef2dc92ef5da44b96d7a75e948b02, type: 3}
+  m_Name: 38_LowTunnel
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
+  id: 38
+  displayName: "\u3072\u304F\u3044\u30C8\u30F3\u30CD\u30EB"
+  capsuleColor: {r: 0.55, g: 0.8, b: 1, a: 1}
+  weight: 1
+  prefab: {fileID: 5742261521111084511, guid: ec6008864e0575e47a3b074533608c41, type: 3}
+  miniature: {fileID: 0}
+  difficulty: 2
+  climbable: 0
+  style: 1
+  requiresVR: 0
+  boundsCenter: {x: 0, y: 1, z: 0}
+  boundsSize: {x: 2.4, y: 2, z: 6}

@@ -15,7 +15,7 @@ namespace Babel.EditorTools
     /// 何度実行しても同じ結果になり、既存アセットの GUID は保たれる（参照が切れない）。
     /// 見た目を作り込むときは、生成された Prefab を手で編集するか、ここを書き換える。
     /// </summary>
-    public static class ContentBuilder
+    public static partial class ContentBuilder
     {
         public const string CatalogPath = DataDir + "/ItemCatalog.asset";
         public const string OpaqueMaterialPath = MaterialsDir + "/Opaque.mat";
@@ -41,8 +41,22 @@ namespace Babel.EditorTools
         class Mats
         {
             public Material path, pathDark, button, plate, lamp, door, pole, opaque, transparent, ground, checkpoint, goal;
+            public Material belt, crumble, rope, spring, wind, rail;
             public readonly Dictionary<ColorId, Material> solid = new();
             public readonly Dictionary<ColorId, Material> ghost = new();
+        }
+
+        /// <summary>道・追加オブジェクト・カタログだけを作り直す（ロビーや PC リグには触らない）。</summary>
+        [MenuItem("Babel/Setup/Build Pieces", priority = 101)]
+        public static void BuildPiecesMenu()
+        {
+            EnsureFolder(Root);
+            BuildMaterials();
+            var pieces = BuildPieces();
+            var destroyer = BuildDestroyer();
+            BuildCatalog(pieces, destroyer);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[ContentBuilder] {pieces.Count} pieces built");
         }
 
         [MenuItem("Babel/Setup/Build Content", priority = 100)]
@@ -88,6 +102,12 @@ namespace Babel.EditorTools
                 ground = Material("Ground", new Color(0.36f, 0.42f, 0.36f)),
                 checkpoint = Material("Checkpoint", new Color(1f, 0.85f, 0.2f)),
                 goal = Material("Goal", new Color(0.4f, 1f, 0.6f, 0.35f), transparent: true),
+                belt = Material("Belt", new Color(0.22f, 0.22f, 0.25f)),
+                crumble = Material("Crumble", new Color(0.72f, 0.55f, 0.38f)),
+                rope = Material("Rope", new Color(0.55f, 0.4f, 0.22f)),
+                spring = Material("Spring", new Color(0.3f, 0.85f, 0.9f)),
+                wind = Material("Wind", new Color(0.75f, 0.9f, 1f, 0.25f), transparent: true),
+                rail = Material("Rail", new Color(0.6f, 0.62f, 0.66f), smoothness: 0.6f),
             };
             foreach (ColorId c in Enum.GetValues(typeof(ColorId)))
             {
@@ -141,7 +161,7 @@ namespace Babel.EditorTools
                     float h = (i + 1) * 0.25f;
                     Box(r, $"Step{i}", new Vector3(0, h / 2f, -2f + i * 0.5f + 0.25f), new Vector3(2, h, 0.5f), i % 2 == 0 ? s_M.path : s_M.pathDark);
                 }
-            });
+            }, climbable: true);
 
             Piece(4, "Platform", "ひろば", 1, white, new Vector3(0, 0.25f, 0), new Vector3(3, 0.5f, 3), r =>
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(3, 0.5f, 3), s_M.path));
@@ -151,7 +171,7 @@ namespace Babel.EditorTools
                 float angle = Mathf.Atan2(1.5f, 4f) * Mathf.Rad2Deg;
                 var slab = Box(r, "Slope", new Vector3(0, 0.9f, 0), new Vector3(2, 0.3f, 4.3f), s_M.path);
                 slab.transform.localRotation = Quaternion.Euler(-angle, 0, 0);
-            });
+            }, climbable: true);
 
             Piece(6, "Corner", "まがりかど", 1, white, new Vector3(1, 0.25f, 0), new Vector3(4, 0.5f, 4), r =>
             {
@@ -164,7 +184,7 @@ namespace Babel.EditorTools
             {
                 Box(r, "SlabA", new Vector3(0, 0.25f, -1.5f), new Vector3(2, 0.5f, 1.5f), s_M.path);
                 Box(r, "SlabB", new Vector3(0, 0.25f, 1.5f), new Vector3(2, 0.5f, 1.5f), s_M.path);
-            });
+            }, style: PieceStyle.Athletic);
 
             Piece(8, "MovingFloor", "うごくゆか", 2, d2, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 7), r =>
             {
@@ -176,14 +196,14 @@ namespace Babel.EditorTools
                 mp.mode = MovingPlatform.Mode.PingPong;
                 mp.travel = new Vector3(0, 0, 3);
                 mp.period = 5f;
-            });
+            }, style: PieceStyle.Athletic);
 
             Piece(9, "Pillars", "あしば", 2, d2, new Vector3(0, 1f, 0), new Vector3(1, 2f, 5), r =>
             {
                 Box(r, "P1", new Vector3(0, 0.5f, -2), new Vector3(1, 1f, 1), s_M.path);
                 Box(r, "P2", new Vector3(0, 0.75f, 0), new Vector3(1, 1.5f, 1), s_M.path);
                 Box(r, "P3", new Vector3(0, 1f, 2), new Vector3(1, 2f, 1), s_M.path);
-            });
+            }, climbable: true, style: PieceStyle.Athletic);
 
             // ---- 難易度 3: PC だけで解けるパズル ----
             Piece(10, "ButtonDoor", "ボタンとびら", 3, d3, new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
@@ -191,7 +211,7 @@ namespace Babel.EditorTools
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 5), s_M.path);
                 var button = AddButton(r, new Vector3(-0.7f, 0.5f, -1.8f), SwitchMode.Timed, 6f, "とびらを開ける（6 秒）");
                 AddDoor(r, new Vector3(0, 0.5f, 1f), button, s_M.door);
-            });
+            }, style: PieceStyle.Puzzle);
 
             Piece(11, "TimedBridge", "じかんのはし", 3, d3, new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 5), r =>
             {
@@ -199,7 +219,7 @@ namespace Babel.EditorTools
                 Box(r, "End", new Vector3(0, 0.25f, 1.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
                 var button = AddButton(r, new Vector3(0.7f, 0.5f, -2.1f), SwitchMode.Timed, 5f, "はしを出す（5 秒）");
                 AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 2), button, s_M.pathDark, s_M.ghost[ColorId.Yellow]);
-            });
+            }, style: PieceStyle.Puzzle);
 
             Piece(12, "Elevator", "エレベーター", 3, d3, new Vector3(0, 2.5f, 1), new Vector3(2, 5f, 4), r =>
             {
@@ -215,7 +235,7 @@ namespace Babel.EditorTools
                 mp.travel = new Vector3(0, 4f, 0);
                 mp.speed = 1.5f;
                 mp.signal.source = plate;
-            });
+            }, climbable: true, style: PieceStyle.Puzzle);
 
             // ---- 難易度 4: VR の色ボタン 1 色 ----
             Piece(13, "RedBridge", "あかのはし", 4, ColorId.Red.ToColor(), new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 5), r =>
@@ -224,14 +244,14 @@ namespace Babel.EditorTools
                 Box(r, "End", new Vector3(0, 0.25f, 1.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
                 var rx = AddColorPole(r, new Vector3(-0.8f, 0.5f, -2.2f), ColorId.Red, SwitchMode.Hold, 0f);
                 AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 2), rx, s_M.solid[ColorId.Red], s_M.ghost[ColorId.Red]);
-            }, requiresVR: true);
+            }, requiresVR: true, style: PieceStyle.Puzzle);
 
             Piece(14, "BlueDoor", "あおのとびら", 4, ColorId.Blue.ToColor(), new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 5), s_M.path);
                 var rx = AddColorPole(r, new Vector3(-0.8f, 0.5f, -2.2f), ColorId.Blue, SwitchMode.Toggle, 0f);
                 AddDoor(r, new Vector3(0, 0.5f, 1f), rx, s_M.solid[ColorId.Blue]);
-            }, requiresVR: true);
+            }, requiresVR: true, style: PieceStyle.Puzzle);
 
             Piece(15, "GreenSteps", "みどりのだん", 4, ColorId.Green.ToColor(), new Vector3(0, 1.25f, 0.5f), new Vector3(2, 2.5f, 6), r =>
             {
@@ -250,7 +270,7 @@ namespace Babel.EditorTools
                 act.signal.source = rx;
                 act.targets = steps.ToArray();
                 act.offVisuals = ghosts.ToArray();
-            }, requiresVR: true);
+            }, requiresVR: true, climbable: true, style: PieceStyle.Puzzle);
 
             // ---- 難易度 5: 複数色・PC と VR の連携 ----
             Piece(16, "Alternating", "きいろとみどり", 5, d5, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 7), r =>
@@ -271,7 +291,7 @@ namespace Babel.EditorTools
                     act.targets = new[] { block };
                     act.offVisuals = new[] { ghost };
                 }
-            }, requiresVR: true);
+            }, requiresVR: true, style: PieceStyle.Both);
 
             Piece(17, "ComboDoor", "いっしょにあける", 5, d5, new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
             {
@@ -282,37 +302,48 @@ namespace Babel.EditorTools
                 gate.operation = LogicGate.Operation.And;
                 gate.inputs = new MonoBehaviour[] { button, red };
                 AddDoor(r, new Vector3(0, 0.5f, 1f), gate, s_M.door);
-            }, requiresVR: true);
+            }, requiresVR: true, style: PieceStyle.Both);
 
+            BuildNewPieces();
             return BuiltPieces;
         }
 
-        static void Piece(int id, string assetName, string displayName, int difficulty, Color capsule, Vector3 boundsCenter, Vector3 boundsSize, PieceBody body, bool requiresVR = false)
+        static void Piece(int id, string assetName, string displayName, int difficulty, Color capsule, Vector3 boundsCenter, Vector3 boundsSize, PieceBody body,
+            bool requiresVR = false, bool climbable = false, PieceStyle style = PieceStyle.Terrain, float weight = 1f)
+        {
+            var def = LoadOrCreate<PathPieceDefinition>($"{ItemsDir}/{id:00}_{assetName}.asset", out bool created);
+            SavePiece(def, created, id, assetName, displayName, difficulty, capsule, boundsCenter, boundsSize, body, requiresVR, climbable, style, weight);
+        }
+
+        static void SavePiece(PathPieceDefinition def, bool created, int id, string assetName, string displayName, int difficulty, Color capsule,
+            Vector3 boundsCenter, Vector3 boundsSize, PieceBody body, bool requiresVR, bool climbable, PieceStyle style, float weight)
         {
             EnsureFolder(PiecesDir);
             var root = new GameObject(assetName);
             try
             {
                 body(root.transform);
+                AddZiplineSockets(root.transform, id);
                 // パズル部品があればホストを付ける（配置時に uid が入る）
                 if (root.GetComponentInChildren<PuzzleElement>(true) != null && root.GetComponent<PuzzleHost>() == null)
                     root.AddComponent<PuzzleHost>();
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PiecesDir}/{assetName}.prefab");
 
-                var def = LoadOrCreate<PathPieceDefinition>($"{ItemsDir}/{id:00}_{assetName}.asset", out bool created);
                 // 形に結びつく値は毎回そろえる
                 def.id = id;
                 def.prefab = prefab;
                 def.requiresVR = requiresVR;
                 def.boundsCenter = boundsCenter;
                 def.boundsSize = boundsSize;
+                def.climbable = climbable;
+                def.style = style;
                 // 調整値は最初に作ったときだけ（以降はインスペクターで変えた値を残す）
                 if (created)
                 {
                     def.displayName = displayName;
                     def.difficulty = difficulty;
                     def.capsuleColor = capsule;
-                    def.weight = 1f;
+                    def.weight = weight;
                 }
                 EditorUtility.SetDirty(def);
                 BuiltPieces.Add(def);
@@ -321,6 +352,35 @@ namespace Babel.EditorTools
             {
                 UnityEngine.Object.DestroyImmediate(root);
             }
+        }
+
+        /// <summary>
+        /// 道ごとのジップラインのソケット（ゲートを立てられる場所、ローカル）。道の端や上の足場に置く。
+        /// </summary>
+        static readonly Dictionary<int, Vector3[]> k_ZiplineSockets = new()
+        {
+            [1] = new[] { new Vector3(0, 0.5f, -1.5f), new Vector3(0, 0.5f, 1.5f) },
+            [2] = new[] { new Vector3(0, 0.5f, -2.5f), new Vector3(0, 0.5f, 2.5f) },
+            [3] = new[] { new Vector3(0, 0.25f, -1.75f), new Vector3(0, 2f, 1.75f) },
+            [4] = new[] { new Vector3(0, 0.5f, 0) },
+            [6] = new[] { new Vector3(0, 0.5f, -1.5f), new Vector3(2.5f, 0.5f, 1f) },
+            [12] = new[] { new Vector3(0, 4.7f, 2f) },
+            [18] = new[] { new Vector3(0, 0.5f, 0) },
+            [22] = new[] { new Vector3(0, 1.5f, -1f), new Vector3(0, 3f, 1f) },
+            [24] = new[] { new Vector3(0, 4f, 0.8f) },
+            [25] = new[] { new Vector3(0, 0.5f, -3.5f), new Vector3(0, 0.5f, 3.5f) },
+            [29] = new[] { new Vector3(0, 3.6f, 3.25f) },
+            [31] = new[] { new Vector3(0, 2.3f, 3.75f) },
+            [32] = new[] { new Vector3(0, 3.3f, 1.75f) },
+            [34] = new[] { new Vector3(0, 3f, 3.5f) },
+            [43] = new[] { new Vector3(0, 3.3f, 1.35f) },
+        };
+
+        static void AddZiplineSockets(Transform root, int id)
+        {
+            if (!k_ZiplineSockets.TryGetValue(id, out var sockets)) return;
+            for (int i = 0; i < sockets.Length; i++)
+                Empty(root, $"ZiplineSocket{i}", sockets[i]).AddComponent<ZiplineSocket>();
         }
 
         static PCButton AddButton(Transform r, Vector3 basePos, SwitchMode mode, float duration, string prompt)

@@ -15,7 +15,7 @@ namespace Babel.Gameplay
 
         PCPlayerController m_Controller;
         PCPlayerPOV m_POV;
-        InputAction m_Move, m_LookMouse, m_LookStick, m_Jump, m_ToggleCursor;
+        InputAction m_Move, m_LookMouse, m_LookStick, m_Jump, m_Run, m_Crouch, m_ToggleCursor;
 
         void Awake()
         {
@@ -38,6 +38,16 @@ namespace Babel.Gameplay
             m_Jump.AddBinding("<Keyboard>/space");
             m_Jump.AddBinding("<Gamepad>/buttonSouth");
 
+            m_Run = new InputAction("Run", InputActionType.Button);
+            m_Run.AddBinding("<Keyboard>/leftShift");
+            m_Run.AddBinding("<Keyboard>/rightShift");
+            m_Run.AddBinding("<Gamepad>/leftStickPress");
+
+            m_Crouch = new InputAction("Crouch", InputActionType.Button);
+            m_Crouch.AddBinding("<Keyboard>/leftCtrl");
+            m_Crouch.AddBinding("<Keyboard>/rightCtrl");
+            m_Crouch.AddBinding("<Gamepad>/buttonEast");
+
             m_ToggleCursor = new InputAction("ToggleCursor", InputActionType.Button, "<Keyboard>/escape");
         }
 
@@ -47,7 +57,7 @@ namespace Babel.Gameplay
             m_Move.canceled += OnMove;
             m_Jump.performed += OnJump;
             m_ToggleCursor.performed += OnToggleCursor;
-            m_Move.Enable(); m_LookMouse.Enable(); m_LookStick.Enable(); m_Jump.Enable(); m_ToggleCursor.Enable();
+            m_Move.Enable(); m_LookMouse.Enable(); m_LookStick.Enable(); m_Jump.Enable(); m_Run.Enable(); m_Crouch.Enable(); m_ToggleCursor.Enable();
         }
 
         void OnDisable()
@@ -56,12 +66,12 @@ namespace Babel.Gameplay
             m_Move.canceled -= OnMove;
             m_Jump.performed -= OnJump;
             m_ToggleCursor.performed -= OnToggleCursor;
-            m_Move.Disable(); m_LookMouse.Disable(); m_LookStick.Disable(); m_Jump.Disable(); m_ToggleCursor.Disable();
+            m_Move.Disable(); m_LookMouse.Disable(); m_LookStick.Disable(); m_Jump.Disable(); m_Run.Disable(); m_Crouch.Disable(); m_ToggleCursor.Disable();
         }
 
         void OnDestroy()
         {
-            m_Move.Dispose(); m_LookMouse.Dispose(); m_LookStick.Dispose(); m_Jump.Dispose(); m_ToggleCursor.Dispose();
+            m_Move.Dispose(); m_LookMouse.Dispose(); m_LookStick.Dispose(); m_Jump.Dispose(); m_Run.Dispose(); m_Crouch.Dispose(); m_ToggleCursor.Dispose();
         }
 
         void OnMove(InputAction.CallbackContext ctx) => m_Controller.OnMove(ctx);
@@ -75,6 +85,9 @@ namespace Babel.Gameplay
 
         void Update()
         {
+            // 押している間だけ走る
+            m_Controller.SetRun(m_Run.IsPressed());
+            m_Controller.SetCrouch(m_Crouch.IsPressed());
             if (m_POV == null) return;
             if (!m_POV.enabled && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                 m_POV.enabled = true;

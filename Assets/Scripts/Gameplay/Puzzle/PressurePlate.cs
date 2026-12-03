@@ -26,6 +26,8 @@ namespace Babel.Gameplay
             bool pressed = false;
             for (int i = 0; i < n; i++)
                 if (s_Hits[i].gameObject == pc.gameObject) { pressed = true; break; }
+            // 床が消えているときに落ちながら通り抜けても数えない
+            if (requireActive != null && !requireActive.activeInHierarchy) pressed = false;
 
             // 状態が変わったときに送る。取りこぼし対策で、乗っている間は 1 秒ごとに再送する
             m_ResendTimer -= Time.fixedDeltaTime;
@@ -43,7 +45,27 @@ namespace Babel.Gameplay
             m_LocalPressed = false;
         }
 
-        public override void AuthorityPlate(bool pressed) => AuthoritySetStored(pressed);
+        /// <summary>降りたあとも on のままでいる秒数（0 なら降りたらすぐ off）。</summary>
+        [Min(0f)] public float holdSeconds;
+        [Tooltip("これが出ているときだけ乗ったとみなす（消える床の上の板に使う）")]
+        public GameObject requireActive;
+        [Tooltip("一度乗ったら on のまま（resetTargets を持つ板に乗るまで）")]
+        public bool latch;
+        [Tooltip("この板に乗ると、ここに並べた板を off に戻す（やり直しの起点）")]
+        public PuzzleElement[] resetTargets = new PuzzleElement[0];
+
+        public override void AuthorityPlate(bool pressed)
+        {
+            if (pressed)
+                foreach (var t in resetTargets) if (t != null) t.AuthorityForceOff();
+            if (latch)
+            {
+                if (pressed) AuthoritySetStored(true);
+                return;
+            }
+            if (!pressed && holdSeconds > 0f) AuthoritySetStored(true, holdSeconds);
+            else AuthoritySetStored(pressed);
+        }
 
         void OnDrawGizmosSelected()
         {

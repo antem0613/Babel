@@ -520,5 +520,54 @@ namespace Babel.Testing
             inv.DebugPlaceFirst(pos, (byte)(Mathf.RoundToInt(pc.transform.eulerAngles.y / 90f) & 3));
             return "debug place requested";
         }
+
+        /// <summary>
+        /// invhand [expand スロット|away|track] — 右手のトラッキングを止めて、腰のカプセル（広げたときの位置）へ伸ばす / 前へ離す。
+        /// track でトラッキングに戻す。インベントリの縮小・展開を見る用。
+        /// </summary>
+        public static string InvHand(string[] args)
+        {
+            var origin = Object.FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            var view = origin != null ? origin.GetComponent<VRInventoryView>() : null;
+            if (view == null) return "no VRInventoryView (VR role in a game scene)";
+            UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor right = null;
+            foreach (var n in origin.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>())
+                if (n.transform.parent.name.Contains("Right")) right = n;
+            if (right == null) return "no right hand";
+            var hand = right.transform.parent;
+            string mode = args.Length > 0 ? args[0] : "expand";
+            foreach (var mb in hand.GetComponents<MonoBehaviour>())
+                if (mb.GetType().Name.Contains("TrackedPoseDriver")) mb.enabled = mode == "track";
+            if (mode == "track") return "tracking restored";
+            var head = origin.Camera.transform;
+            float scale = VRPlayerScale.Of(origin.transform);
+            var target = mode == "away"
+                ? head.position + Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized * 1.2f * scale
+                : view.ExpandedSlotPosition(args.Length > 1 ? I(args[1]) : 0);
+            hand.position += target - right.transform.position;
+            return $"hand at {Fmt(right.transform.position)} expansion {view.Expansion:0.00}";
+        }
+
+        /// <summary>
+        /// headcam [pitch|off] — VR の頭の位置から、自分のアバターを映さない設定で、指定の角度だけ下を向いて映すカメラを置く。
+        /// </summary>
+        public static string HeadCam(string[] args)
+        {
+            var existing = GameObject.Find("Test Head Camera");
+            if (args.Length > 0 && args[0] == "off") { if (existing != null) Object.Destroy(existing); return "removed"; }
+            var origin = Object.FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            if (origin == null) return "no XR Origin";
+            var head = origin.Camera;
+            var go = existing != null ? existing : new GameObject("Test Head Camera");
+            if (!go.TryGetComponent<Camera>(out var cam)) cam = go.AddComponent<Camera>();
+            cam.CopyFrom(head);
+            cam.depth = 100;
+            cam.stereoTargetEye = StereoTargetEyeMask.None;
+            cam.fieldOfView = args.Length > 1 ? F(args[1]) : 90f;
+            float pitch = args.Length > 0 ? F(args[0]) : 50f;
+            var flat = Vector3.ProjectOnPlane(head.transform.forward, Vector3.up).normalized;
+            go.transform.SetPositionAndRotation(head.transform.position, Quaternion.LookRotation(flat) * Quaternion.Euler(pitch, 0f, 0f));
+            return $"head cam pitch {pitch}";
+        }
     }
 }

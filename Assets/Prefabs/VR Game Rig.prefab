@@ -125,7 +125,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRInventoryView
   m_Radius: 0.42
   m_WaistRatio: 0.58
-  m_ArcHalfAngle: 80
+  m_ArcHalfAngle: 40
   m_CapsuleSize: 0.13
   m_MiniatureSize: 0.08
   m_YawFollowSpeed: 4

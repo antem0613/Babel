@@ -1,3 +1,4 @@
+using System;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -12,6 +13,9 @@ namespace Babel.Gameplay
     public class RisingFloor : NetworkBehaviour
     {
         public static RisingFloor Instance { get; private set; }
+
+        /// <summary>プレイ中に上昇が始まった瞬間（全クライアント）。画面に警告を出すのに使う。</summary>
+        public static event Action RiseStarted;
 
         const NetworkVariableReadPermission k_Read = NetworkVariableReadPermission.Everyone;
         const NetworkVariableWritePermission k_Write = NetworkVariableWritePermission.Owner;
@@ -53,6 +57,15 @@ namespace Babel.Gameplay
 
         void Awake() => Instance = this;
 
+        public override void OnNetworkSpawn() => m_Active.OnValueChanged += OnActiveChanged;
+
+        public override void OnNetworkDespawn() => m_Active.OnValueChanged -= OnActiveChanged;
+
+        void OnActiveChanged(bool previous, bool current)
+        {
+            if (!previous && current && Game != null && Game.State == GameState.Playing) RiseStarted?.Invoke();
+        }
+
         public override void OnDestroy()
         {
             if (Instance == this) Instance = null;
@@ -90,7 +103,6 @@ namespace Babel.Gameplay
                 {
                     m_Active.Value = true;
                     SetBase(maxHeightWorld - Config.risingStartDepth, Config.risingSpeed);
-                    Game.AuthorityAnnounce("下から何かがせり上がってきた！急いで登れ！");
                 }
                 return;
             }

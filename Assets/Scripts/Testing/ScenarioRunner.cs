@@ -88,6 +88,21 @@ namespace Babel.Testing
             ["net-vr"] = r => r.NetVR(),
             ["rising-floor"] = r => r.RisingFloorScenario(),
             ["vr-color-buttons"] = r => r.VRColorButtonsScenario(),
+            ["pieces-data"] = r => r.PiecesData(),
+            ["draw-weights"] = r => r.DrawWeights(),
+            ["attach-rules"] = r => r.AttachRules(),
+            ["pad-bounce"] = r => r.PadBounce(),
+            ["conveyor-wind"] = r => r.ConveyorWind(),
+            ["crumble"] = r => r.Crumble(),
+            ["ladder-cable"] = r => r.LadderCable(),
+            ["pc-run"] = r => r.PCRun(),
+            ["pc-crouch"] = r => r.PCCrouch(),
+            ["crouch-pieces"] = r => r.CrouchPieces(),
+            ["cannon"] = r => r.CannonScenario(),
+            ["zipline-sockets"] = r => r.ZiplineSockets(),
+            ["vr-zipline"] = r => r.VRZipline(),
+            ["moving-pieces"] = r => r.MovingPieces(),
+            ["color-pieces"] = r => r.ColorPieces(),
         };
 
         public static IEnumerable<string> Names => Scenarios.Keys;
@@ -376,7 +391,8 @@ namespace Babel.Testing
         int FirstPathSlot()
         {
             var inv = VRInventory.Instance;
-            for (int i = 0; i < inv.Count; i++) if (Game.Catalog.Get(inv[i]) is PathPieceDefinition) return i;
+            // 追加オブジェクトは支えが要るので、どこにでも置ける道を選ぶ
+            for (int i = 0; i < inv.Count; i++) if (Game.Catalog.Get(inv[i]) is PathPieceDefinition and not AttachmentDefinition) return i;
             return -1;
         }
 
@@ -499,6 +515,7 @@ namespace Babel.Testing
         {
             if (Game.Mode != GameMode.Normal) { Check(false, "通常モードのシーンで実行"); yield break; }
             CheckSpiral();
+            PersonalRecords.Clear(GameMode.Normal);
             Game.SendDebugCommand(DebugCommand.Restart);
             yield return new WaitForSeconds(0.5f);
             var inv = VRInventory.Instance;
@@ -535,6 +552,9 @@ namespace Babel.Testing
             PC.Teleport(Game.Track.goal.transform.position + Vector3.up * 0.2f, Quaternion.identity);
             yield return new WaitForSeconds(0.8f);
             Check(Game.State == GameState.Cleared, "ゴールでクリア");
+            var best = PersonalRecords.Best(GameMode.Normal);
+            Check(best != null && PersonalRecords.LastIsNew && System.Math.Abs(best.time - Game.ElapsedSeconds) < 0.5,
+                $"初めてのクリアは自己ベストとして保存される（{(best != null ? VRStatusDisplay.FormatTime(best.time) : "なし")} / {VRStatusDisplay.FormatTime(Game.ElapsedSeconds)}）");
             Game.SendDebugCommand(DebugCommand.Restart);
             yield return new WaitForSeconds(0.6f);
             Check(Game.State == GameState.Playing && Game.CurrentCheckpoint == -1, "リスタートで最初から");
@@ -647,10 +667,19 @@ namespace Babel.Testing
             deck.transform.position = high + Vector3.down * 0.25f;
             deck.transform.localScale = new Vector3(4f, 0.5f, 4f);
             Destroy(deck, 30f);
+            int riseEvents = 0;
+            void OnRise() => riseEvents++;
+            RisingFloor.RiseStarted += OnRise;
+            var hud = FindFirstObjectByType<PCHud>();
+            Check(hud == null || !hud.IsRiseWarningShowing, "上昇前は警告が出ていない");
             PC.Teleport(high + Vector3.up * 0.2f, Quaternion.identity);
             float t = 0;
             while (!floor.IsActive && t < 4f) { t += Time.deltaTime; yield return null; }
+            yield return null;
+            RisingFloor.RiseStarted -= OnRise;
             Check(floor.IsActive, $"最高到達高さ {Game.Rules.risingStartHeight}m 超えで上昇開始（高さ {Game.MaxHeight:0.0}m）");
+            Check(riseEvents == 1, $"上昇開始の通知が 1 回だけ来る（{riseEvents} 回）");
+            Check(hud == null || hud.IsRiseWarningShowing, "上昇開始で PC の画面に警告が出る");
             Check(floor.Height < PC.transform.position.y - Game.Rules.risingStartDepth + 1f, $"開始位置は {Game.Rules.risingStartDepth}m 下（{PC.transform.position.y - floor.Height:0.0}m 下）");
 
             float h1 = floor.Height;

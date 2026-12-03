@@ -11,12 +11,16 @@ namespace Babel.Gameplay
         [SerializeField] float m_Down = 0.45f;
         [SerializeField] float m_FollowSpeed = 3f;
         [SerializeField] float m_MessageSeconds = 4f;
+        [Tooltip("床がせり上がり始めたときの警告を出しておく秒数")]
+        [SerializeField] float m_RiseWarningSeconds = 3.5f;
 
         Transform m_Head;
         Transform m_Panel;
         TextMeshPro m_Status;
         TextMeshPro m_Message;
+        TextMeshPro m_Warning;
         float m_MessageUntil;
+        float m_RiseWarningUntil = -1f;
         GameManager m_BoundGame;
         VRInventory m_BoundInventory;
         VRPathPlacer m_Placer;
@@ -34,7 +38,16 @@ namespace Babel.Gameplay
             m_Status = CreateText("Status", 0.32f, new Vector3(0f, 0.05f, 0f));
             m_Message = CreateText("Message", 0.4f, new Vector3(0f, -0.07f, 0f));
             m_Message.color = new Color(1f, 0.9f, 0.4f);
+            m_Warning = CreateText("Warning", 0.6f, new Vector3(0f, 0.2f, 0f));
+            m_Warning.color = new Color(1f, 0.3f, 0.2f);
+            m_Warning.fontStyle = FontStyles.Bold;
+            RisingFloor.RiseStarted += OnRiseStarted;
         }
+
+        void OnRiseStarted() => m_RiseWarningUntil = Time.time + m_RiseWarningSeconds;
+
+        /// <summary>床のせり上がり開始の警告を表示中か（テスト用）。</summary>
+        public bool IsRiseWarningShowing => Time.time < m_RiseWarningUntil;
 
         TextMeshPro CreateText(string name, float size, Vector3 offset)
         {
@@ -59,6 +72,7 @@ namespace Babel.Gameplay
             if (m_BoundGame != null) m_BoundGame.Announced -= ShowMessage;
             if (m_BoundInventory != null) m_BoundInventory.RequestAnswered -= OnAnswered;
             if (m_Placer != null) m_Placer.Feedback -= ShowMessage;
+            RisingFloor.RiseStarted -= OnRiseStarted;
         }
 
         void ShowMessage(string message)
@@ -91,6 +105,9 @@ namespace Babel.Gameplay
 
             m_Status.text = BuildStatus();
             if (Time.time > m_MessageUntil) m_Message.text = "";
+            var game = GameManager.Instance;
+            bool warn = IsRiseWarningShowing && game != null && game.State == GameState.Playing;
+            m_Warning.text = warn && Mathf.Repeat(Time.time * 3f, 1f) < 0.65f ? "床がせり上がり始めた！\n<size=60%>PC プレイヤーを急いで上へ</size>" : "";
         }
 
         void Bind()
@@ -127,21 +144,14 @@ namespace Babel.Gameplay
             {
                 case GameState.Waiting: return "PC プレイヤーを待っています";
                 case GameState.GameOver: return "ゲームオーバー";
-                case GameState.Cleared: return $"クリア！ {FormatTime(game.ElapsedSeconds)}\n<size=80%>A: もう一度   B: 待機画面へ</size>";
-                case GameState.Ended: return $"結果: CP {game.CurrentCheckpoint + 1} / 高さ {game.MaxHeight:0}m / {FormatTime(game.ElapsedSeconds)}\n<size=80%>A: もう一度   B: 待機画面へ</size>";
+                case GameState.Cleared: return $"クリア！ {FormatTime(game.ElapsedSeconds)}\n{PersonalRecords.ResultLine(game.Mode)}\n<size=80%>A: もう一度   B: 待機画面へ</size>";
+                case GameState.Ended: return $"結果: CP {game.CurrentCheckpoint + 1} / 高さ {game.MaxHeight:0}m / {FormatTime(game.ElapsedSeconds)}\n{PersonalRecords.ResultLine(game.Mode)}\n<size=80%>A: もう一度   B: 待機画面へ</size>";
             }
 
             string line = $"{progress}   アイテム {count}/{cap}   {FormatTime(game.ElapsedSeconds)}";
-            var rising = RisingFloor.Instance;
-            if (rising != null && rising.IsActive)
-            {
-                float pcY = float.NaN;
-                foreach (var p in FindObjectsByType<PCNetworkPlayer>(FindObjectsSortMode.None))
-                    if (p.IsSpawned) { pcY = p.transform.position.y; break; }
-                if (!float.IsNaN(pcY))
-                    line += $"\n<color=#ff9040>床が PC の足元まで {Mathf.Max(0f, pcY - rising.Height):0} m</color>";
-            }
             if (count == 0) line += $"\n<color=#ff8080>アイテム切れ: あと {Mathf.Max(0, (float)game.StuckRemaining):0} 秒で詰み</color>";
+            else if (m_Placer != null && m_Placer.Hint != null && !m_Placer.IsReturning)
+                line += $"\n<size=70%>{m_Placer.Hint}</size>";
             else if (m_Placer != null && m_Placer.IsActive)
                 line += m_Placer.IsReturning
                     ? $"\n<size=70%>{m_Placer.CurrentItemName}: 離すとカプセルに戻す</size>"

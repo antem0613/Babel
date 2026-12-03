@@ -45,11 +45,40 @@ namespace Babel.Testing
 
             GameObject Miniature() => capsule.Find("Miniature")?.gameObject;
             GameObject Ghost() => FindObjectsByType<PlacementIgnore>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(p => p.name.StartsWith("Ghost"))?.gameObject;
+            var view = origin.GetComponent<VRInventoryView>();
+            float scale = VRPlayerScale.Of(origin.transform);
+
+            // 手を腰へ伸ばす（広げたときのカプセルの位置へ）。広がり切ってから、カプセルにぴったり合わせる
+            IEnumerator HandToCapsule()
+            {
+                hand.position += view.ExpandedSlotPosition(slot) - interactor.transform.position;
+                yield return new WaitForSeconds(0.4f);
+                hand.position += capsule.position - interactor.transform.position;
+                yield return new WaitForSeconds(0.1f);
+            }
+
+            // --- 腰で縮小 → 手を伸ばすと展開。2 段で、奥の段は外側で少し高い ---
+            var head = origin.Camera.transform;
+            hand.position += head.position + head.forward * 1.2f * scale - interactor.transform.position;
+            yield return new WaitForSeconds(0.5f);
+            Check(view.Expansion < 0.05f && capsule.localScale.x < 0.6f, $"手が離れているとインベントリは腰に縮小（展開 {view.Expansion:0.00} / 大きさ {capsule.localScale.x:0.00}）");
+            hand.position += view.ExpandedSlotPosition(slot) - interactor.transform.position;
+            yield return new WaitForSeconds(0.5f);
+            Check(view.Expansion > 0.95f && capsule.localScale.x > 0.95f, $"手を腰へ伸ばすと展開（展開 {view.Expansion:0.00} / 大きさ {capsule.localScale.x:0.00}）");
+            int cap = capsules.childCount;
+            Check(cap == Game.Rules.inventoryCapacity, $"カプセルは上限数（{cap}）");
+            if (cap >= 2)
+            {
+                var front = capsules.GetChild(0).position;
+                var back = capsules.GetChild(cap - 1).position;
+                Vector2 Flat(Vector3 v) => new Vector2(v.x - head.position.x, v.z - head.position.z);
+                Check(back.y > front.y + 0.01f * scale && Flat(back).magnitude > Flat(front).magnitude + 0.05f * scale,
+                    $"奥の段は手前より外側で少し高い（高さ差 {(back.y - front.y) / scale:0.00} / 半径差 {(Flat(back).magnitude - Flat(front).magnitude) / scale:0.00}、等倍 m）");
+            }
 
             IEnumerator Grab()
             {
-                hand.position = capsule.position;
-                yield return new WaitForSeconds(0.2f);
+                yield return HandToCapsule();
                 select.QueueManualState(true, 1f);
                 yield return new WaitForSeconds(0.2f);
             }
@@ -95,8 +124,7 @@ namespace Babel.Testing
                 Check(ghostMat.renderQueue < gridMat.renderQueue && ghostMat.GetFloat("_ZWrite") > 0.5f,
                     $"プレビューはマス目より手前に描く（順番 {ghostMat.renderQueue} < {gridMat.renderQueue}、プレビューは奥行きを書く）");
             }
-            hand.position = capsule.position;
-            yield return new WaitForSeconds(0.2f);
+            yield return HandToCapsule();
             Check(placer.IsReturning && Miniature().activeSelf && !Ghost().activeSelf, "手をカプセルに戻すと中身が見え、プレビューが消える");
             Check(grid == null || !grid.gameObject.activeSelf, "戻す位置ではマス目も消える");
 
@@ -114,8 +142,7 @@ namespace Babel.Testing
             Check(Vector3.Distance(capsule.position, before + new Vector3(3f, 0f, 0f)) < 0.3f, $"掴んでいる間もカプセルが体についてくる（{Vector3.Distance(capsule.position, before):0.00} m 動いた）");
             origin.transform.position -= new Vector3(3f, 0f, 0f);
             yield return new WaitForSeconds(0.2f);
-            hand.position = capsule.position;
-            yield return new WaitForSeconds(0.2f);
+            yield return HandToCapsule();
             yield return Release();
             Check(!placer.IsActive && inv.Count == countBefore && registry.Count == piecesBefore, $"カプセルで離すと置かずに戻る（{inv.Count}/{countBefore}, {registry.Count}/{piecesBefore}）");
             Check(Miniature() != null && Miniature().activeSelf, "戻したあとカプセルの中身が見える");

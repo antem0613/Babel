@@ -15,6 +15,12 @@ public class PCNetworkPlayer : NetworkPlayer
     [Header("Avatar Transform References"), Tooltip("見た目のモデル。ルートの子として置き、ローカル位置は固定。")]
     public Transform body;
 
+    /// <summary>しゃがんでいるか。PC 本人が書く。見た目はアニメーションで表す（アバターは縮めない）。</summary>
+    readonly Unity.Netcode.NetworkVariable<bool> m_Crouching = new(false,
+        Unity.Netcode.NetworkVariableReadPermission.Everyone, Unity.Netcode.NetworkVariableWritePermission.Owner);
+
+    public bool IsCrouching => m_Crouching.Value;
+
     /// <summary>
     /// ローカルで操作しているキャラクター。シーン遷移で入れ替わるので null になったら探し直す。
     /// </summary>
@@ -35,6 +41,7 @@ public class PCNetworkPlayer : NetworkPlayer
         {
             var t = m_PlayerController.transform;
             transform.SetPositionAndRotation(t.position, t.rotation);
+            if (m_Crouching.Value != m_PlayerController.IsCrouching) m_Crouching.Value = m_PlayerController.IsCrouching;
         }
     }
 

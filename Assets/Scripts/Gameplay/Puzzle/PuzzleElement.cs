@@ -38,6 +38,9 @@ namespace Babel.Gameplay
             Store.AuthoritySet(Host.Uid, Index, on, offAt);
         }
 
+        /// <summary>保存した状態を off に戻す（権限者のみ。ほかの部品からのやり直し用）。</summary>
+        public void AuthorityForceOff() => AuthoritySetStored(false);
+
         /// <summary>PC の「使う」。</summary>
         public virtual void AuthorityInteract() { }
 

@@ -43,6 +43,7 @@ namespace Babel.Testing
             if (kb.f7Key.wasPressedThisFrame) game.SendDebugCommand(DebugCommand.ClearInventory);
             if (kb.f9Key.wasPressedThisFrame) game.SendDebugCommand(DebugCommand.GiveDestroyer);
             if (kb.f11Key.wasPressedThisFrame) game.SendDebugCommand(DebugCommand.RaiseFloor);
+            if (kb.f12Key.wasPressedThisFrame) GiveNextNewItem(game, kb.shiftKey.isPressed ? -1 : 1);
 
             var hub = ColorSignalHub.Instance;
             if (hub != null)
@@ -55,6 +56,20 @@ namespace Babel.Testing
                     hub.DebugSetHeld(color, held);
                 }
             }
+        }
+
+        int m_GiveIndex = -1;
+
+        /// <summary>F12 / Shift+F12: 追加した道（ID 18〜）と追加オブジェクトを 1 つずつ VR に渡す（VR で置いて試す用）。</summary>
+        void GiveNextNewItem(GameManager game, int step)
+        {
+            var ids = new System.Collections.Generic.List<int>();
+            foreach (var item in game.Catalog.items)
+                if (item is PathPieceDefinition p && p.id >= 18) ids.Add(p.id);
+            if (ids.Count == 0) return;
+            ids.Sort();
+            m_GiveIndex = (m_GiveIndex + step + ids.Count) % ids.Count;
+            game.SendDebugGive(ids[m_GiveIndex]);
         }
 
         void PlaceInFront()
@@ -91,7 +106,7 @@ namespace Babel.Testing
             string text =
                 $"<b>TEST</b>  ロール <b>{RoleResolver.Current}</b>  {net}  {auth}\n" +
                 $"状態 {state}\n" +
-                "F1 開始  F2 目の前に配置  F3 補充  F4 ギブアップ  F5 次のCP  F6 最初から  F7 空にする  F8 表示  F9 破壊アイテム  F11 床を足元へ\n" +
+                "F1 開始  F2 目の前に配置  F3 補充  F4 ギブアップ  F5 次のCP  F6 最初から  F7 空にする  F8 表示  F9 破壊アイテム  F11 床を足元へ  F12 新しい道を渡す（Shift で戻る）\n" +
                 "F10 自動検証  Z X C V = 色ボタン 赤 青 黄 緑（押している間）";
             GUI.Box(new Rect(Screen.width - 560, 12, 548, 82), text, m_Style);
         }

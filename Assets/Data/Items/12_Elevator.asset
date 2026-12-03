@@ -19,6 +19,8 @@ MonoBehaviour:
   prefab: {fileID: 4535467095662161352, guid: df5d19d9ea98e36499c2c47f4d5e62c6, type: 3}
   miniature: {fileID: 0}
   difficulty: 3
+  climbable: 1
+  style: 2
   requiresVR: 0
   boundsCenter: {x: 0, y: 2.5, z: 1}
   boundsSize: {x: 2, y: 5, z: 4}

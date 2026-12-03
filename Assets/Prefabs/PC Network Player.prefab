@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 8277722681711713470}
   - component: {fileID: 7827116853697751135}
   - component: {fileID: 7323189607769256167}
+  - component: {fileID: 3726285559634861623}
   m_Layer: 0
   m_Name: PC Network Player
   m_TagString: Untagged
@@ -162,6 +163,21 @@ MonoBehaviour:
   m_Animator: {fileID: 798213151926539092}
   m_Cooldown: 0.3
   m_HideForOwnerInFirstPerson: 1
+--- !u!114 &3726285559634861623
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5733176236019770861}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 38fd8a3ffb54d184db8c4a4423069ef3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCSeeThroughOutline
+  m_Color: {r: 0.3, g: 0.9, b: 1, a: 1}
+  m_Width: 0.6
+  m_FillAlpha: 0.15
 --- !u!1001 &8087391982991385817
 PrefabInstance:
   m_ObjectHideFlags: 0
