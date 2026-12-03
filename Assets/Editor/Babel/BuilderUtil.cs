@@ -8,9 +8,9 @@ namespace Babel.EditorTools
     /// <summary>ビルダー共通の小道具。</summary>
     static class BuilderUtil
     {
-        public const string Root = "Assets/Babel";
+        public const string Root = "Assets";
         public const string MaterialsDir = Root + "/Materials";
-        public const string PiecesDir = Root + "/Pieces";
+        public const string PiecesDir = Root + "/Prefabs/Pieces";
         public const string DataDir = Root + "/Data";
         public const string ItemsDir = DataDir + "/Items";
         public const string AnimationDir = Root + "/Animation";

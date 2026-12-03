@@ -130,7 +130,7 @@ MonoBehaviour:
   m_MiniatureSize: 0.08
   m_YawFollowSpeed: 4
   m_ReturnRadius: 0.2
-  m_ReturnRayDistance: 3
+  m_ReturnRayDistance: 1
 --- !u!114 &1758963717502388775
 MonoBehaviour:
   m_ObjectHideFlags: 0

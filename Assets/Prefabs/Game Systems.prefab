@@ -50,7 +50,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 562671696
+  GlobalObjectIdHash: 1546364887
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 8
@@ -110,6 +110,7 @@ MonoBehaviour:
     placementTouchMargin: 0.05
     playerRadius: 0.45
     playerHeight: 1.9
+    vrPlayerScale: 10
     fallRespawnDistance: 30
   m_Track: {fileID: 0}
   m_Visuals:
@@ -117,9 +118,10 @@ MonoBehaviour:
     opaque: {fileID: 2100000, guid: 46fc38e53255d6e4499be1234fe78bd8, type: 2}
     font: {fileID: 11400000, guid: ea2e161aed484864886ae060b3828dab, type: 2}
     grid: {fileID: 2100000, guid: 66ddd9f80bfb41ce926ef41ce2690895, type: 2}
-    ghostValid: {r: 1, g: 1, b: 1, a: 0.45}
+    ghostValid: {r: 0.495283, g: 1, b: 0.82998073, a: 0.45}
     ghostInvalid: {r: 1, g: 0.2, b: 0.2, a: 0.45}
     destroyTarget: {r: 1, g: 0.15, b: 0.1, a: 0.35}
+    gridColor: {r: 1, g: 1, b: 1, a: 0.2}
     capsuleEmpty: {r: 1, g: 1, b: 1, a: 0.08}
     capsuleAlpha: 0.25
   m_RequireBothRoles: 1

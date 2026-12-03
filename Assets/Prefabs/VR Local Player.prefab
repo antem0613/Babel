@@ -3262,14 +3262,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1416024601779446963}
   serializedVersion: 2
-  m_LocalRotation: {x: 1, y: 0, z: 0, w: 0}
+  m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
   m_LocalPosition: {x: 0, y: 0, z: -0.05}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 7584726561127764427}
   m_Father: {fileID: 6223964056701332197}
-  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 180}
+  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
 --- !u!114 &8769490790261894224
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6117,7 +6117,7 @@ MonoBehaviour:
   m_LinePropertyAnimationSpeed: 8
   m_NoValidHitProperties:
     m_SmoothlyCurveLine: 1
-    m_LineBendRatio: 0
+    m_LineBendRatio: 0.253
     m_AdjustWidth: 1
     m_StarWidth: 0.003
     m_EndWidth: 0.003
@@ -12736,14 +12736,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3902028357202646767}
   serializedVersion: 2
-  m_LocalRotation: {x: 1, y: 0, z: 0, w: 0}
+  m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
   m_LocalPosition: {x: 0, y: 0, z: -0.05}
   m_LocalScale: {x: -1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 7454482740401338320}
   m_Father: {fileID: 7360608026368553268}
-  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 180}
+  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
 --- !u!114 &7289750704443338752
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13150,7 +13150,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit.Samples.StarterAssets::UnityEngine.XR.Interaction.Toolkit.Samples.StarterAssets.ControllerInputActionManager
   rayInteractor: {fileID: 0}
-  nearFarInteractor: {fileID: 0}
+  nearFarInteractor: {fileID: 2004768087043276830}
   teleportInteractor: {fileID: 0}
   teleportMode: {fileID: 0}
   teleportModeCancel: {fileID: 0}
@@ -17736,7 +17736,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   rayInteractor: {fileID: 0}
-  nearFarInteractor: {fileID: 0}
+  nearFarInteractor: {fileID: 2822923916315747514}
   teleportInteractor: {fileID: 0}
   teleportMode: {fileID: 0}
   teleportModeCancel: {fileID: 0}
@@ -25980,7 +25980,7 @@ MonoBehaviour:
   m_LineOriginTransform: {fileID: 7122757464538152890}
   m_VisualPointCount: 20
   m_MaxVisualCurveDistance: 10
-  m_RestingVisualLineLength: 0
+  m_RestingVisualLineLength: 0.25
   m_LineDynamicsMode: 1
   m_RetractDelay: 1
   m_RetractDuration: 1
@@ -25996,7 +25996,7 @@ MonoBehaviour:
   m_LinePropertyAnimationSpeed: 8
   m_NoValidHitProperties:
     m_SmoothlyCurveLine: 1
-    m_LineBendRatio: 0
+    m_LineBendRatio: 0.253
     m_AdjustWidth: 1
     m_StarWidth: 0.003
     m_EndWidth: 0.003
