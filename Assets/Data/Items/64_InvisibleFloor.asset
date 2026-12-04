@@ -29,6 +29,9 @@ MonoBehaviour:
   abilities: {fileID: 11400000, guid: 17a2287574e52e24f9d97375c6579bf8, type: 2}
   canBeClimbable: 0
   canBeFlat: 1
-  maxSize: {x: 10, y: 5, z: 10}
+  maxSize: {x: 10, y: 5, z: 12}
   sideStepChance: 0.4
   gapChance: 0.15
+  maxStraight: 2
+  jumpMargin: 1.3
+  maxRows: 9

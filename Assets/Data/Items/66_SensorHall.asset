@@ -30,3 +30,6 @@ MonoBehaviour:
   canBeClimbable: 0
   canBeFlat: 1
   maxSize: {x: 10, y: 5, z: 10}
+  speedRange: {x: 1.5, y: 3}
+  minSpacing: 2
+  safeEnd: 1.2

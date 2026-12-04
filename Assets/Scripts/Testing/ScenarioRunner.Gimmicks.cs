@@ -54,7 +54,7 @@ namespace Babel.Testing
                 Check(valid >= 950, $"{n}: 1000 通り中 {valid} 通りが渡れる形（{string.Join(", ", invalids)}）");
                 Check(problems.Count == 0,
                     $"{n}: 大きさの制限内・地面より上・ソケット 2 つ（{string.Join(", ", problems.Take(5))}）");
-                Check(shapes.Count >= 8, $"{n}: 外形が {shapes.Count} 種類ある");
+                Check(shapes.Count >= (id == 64 ? 6 : 8), $"{n}: 外形が {shapes.Count} 種類ある");
                 Check(expectTags.All(tags.Contains), $"{n}: パターンに {string.Join("・", expectTags)} がある（{string.Join(",", tags)}）");
                 Check(diffs.Count > 0 && diffs.Min() >= minD && diffs.Max() <= maxD && diffs.Distinct().Count() >= 2,
                     $"{n}: 難易度は {minD}〜{maxD} でパターンで変わる（{(diffs.Count > 0 ? diffs.Min() : 0)}〜{(diffs.Count > 0 ? diffs.Max() : 0)}）");
@@ -76,6 +76,20 @@ namespace Babel.Testing
                 }
                 Object.Destroy(go);
             }
+            // みえないゆか: どのパターンも、入口の床から出口の床まで走ってジャンプ 1 回では届かない長さ
+            {
+                var fdef = (InvisibleFloorDefinition)Game.Catalog.Get(64);
+                float shortest = float.MaxValue;
+                for (int v = 1; v <= 1000; v++)
+                {
+                    var l = fdef.GetLayout(v);
+                    if (!l.valid) continue;
+                    InvisibleFloorDefinition.CellsOf(l, out _, out int rows);
+                    shortest = Mathf.Min(shortest, rows);
+                }
+                Check(shortest >= fdef.BlindReach * fdef.jumpMargin, $"みえないゆか: 入口から出口の床まで {shortest:0}m 以上（走ってジャンプで届く {fdef.BlindReach:0.0}m の {fdef.jumpMargin} 倍以上）");
+            }
+
             Check(((PathPieceDefinition)Game.Catalog.Get(64)).requiresVR, "みえないゆかは VR の案内が要る道");
 
             // みえないゆか: プレビュー・ミニチュアでも PC の画面には足場を作らない
@@ -151,6 +165,35 @@ namespace Babel.Testing
                 yield return TeleportAndSettle(tile.bounds.center + Vector3.up * 0.6f, floor.eulerAngles.y);
                 yield return new WaitForSeconds(0.5f);
                 Check(PC.IsGrounded && PC.transform.position.y > tile.bounds.max.y - 0.1f, "見えない足場の上に立てる");
+                yield return BackToSpawn();
+            }
+
+            // みえないゆか: 足場の無い列で、入口の床の端から走ってジャンプしても出口の床に届かない（実際に跳んで測る）
+            if (floor != null)
+            {
+                var fdef = (InvisibleFloorDefinition)Game.Catalog.Get(64);
+                var fl = fdef.GetLayout(floor.GetComponent<PieceVariant>().variant);
+                var cells = InvisibleFloorDefinition.CellsOf(fl, out int cols, out int rows);
+                // 足場が一番少ない列を選ぶ（途中で足場に着地しないように）
+                int lane = Enumerable.Range(0, cols).OrderBy(c => cells.Count(x => x.c == c)).First();
+                float x = lane - (cols - 1) * 0.5f;
+                yield return TeleportAndSettle(floor.TransformPoint(new Vector3(x, 0.55f, 0.1f)), floor.eulerAngles.y);
+                PC.debugForceRun = true;
+                PC.SetMoveInput(new Vector2(0, 1));
+                bool jumped = false;
+                float takeoff = 0f, farthest = 0f;
+                for (float t = 0; t < 3f; t += Time.deltaTime)
+                {
+                    var local = floor.InverseTransformPoint(PC.transform.position);
+                    if (!jumped && local.z > 0.9f) { PC.Jump(); jumped = true; takeoff = local.z; }
+                    // 跳んだ高さ（入口の床の上面）まで戻ってくるまでの距離
+                    if (jumped && local.y >= 0.5f) farthest = Mathf.Max(farthest, local.z);
+                    if (jumped && local.y < 0.3f) break;
+                    yield return null;
+                }
+                PC.SetMoveInput(Vector2.zero);
+                PC.debugForceRun = false;
+                Check(jumped && farthest < 1f + rows, $"走ってジャンプしても、みえないゆかの出口の床（{rows}m 先）には届かない（{farthest - takeoff:0.0}m）");
                 yield return BackToSpawn();
             }
 

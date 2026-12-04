@@ -31,3 +31,4 @@ MonoBehaviour:
   canBeFlat: 1
   maxSize: {x: 10, y: 5, z: 10}
   speedRange: {x: 20, y: 60}
+  minSpan: 6.5

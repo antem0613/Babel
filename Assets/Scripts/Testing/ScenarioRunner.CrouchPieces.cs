@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using Babel.Gameplay;
 using UnityEngine;
 
@@ -130,7 +131,7 @@ namespace Babel.Testing
             yield return BackToSpawn();
 
             // センサーのつうろ: 立ったまま高い帯に触れるとスタートへ戻される。しゃがめばくぐれる。青で高い帯が消える
-            var beam0 = sensors.Find("HighBeam0");
+            var beam0 = sensors.GetComponentsInChildren<Transform>(true).First(t => t.name == "HighBeam0");
             float trip = PCSensor.LastTripTime;
             PC.Teleport(beam0.position - Vector3.up * 1.3f + Vector3.up * 0.05f, Quaternion.Euler(0, sensors.eulerAngles.y, 0));
             yield return new WaitForSeconds(0.2f);
@@ -142,7 +143,7 @@ namespace Babel.Testing
             yield return new WaitForSeconds(0.3f);
             PC.debugForceCrouch = false;
             Check(PCSensor.LastTripTime == trip, "しゃがめば高い帯の下をくぐれる");
-            var lowBeam = sensors.Find("LowBeam1");
+            var lowBeam = sensors.GetComponentsInChildren<Transform>(true).First(t => t.name == "LowBeam1");
             PC.debugForceCrouch = true;
             PC.Teleport(lowBeam.position - Vector3.up * 0.3f + Vector3.up * 0.05f, Quaternion.Euler(0, sensors.eulerAngles.y, 0));
             yield return new WaitForSeconds(0.3f);

@@ -106,6 +106,7 @@ namespace Babel.Testing
             ["generated-gimmicks"] = r => r.GeneratedGimmicks(),
             ["generated-combo"] = r => r.GeneratedCombo(),
             ["puzzle-tuning"] = r => r.PuzzleTuning(),
+            ["skip-guards"] = r => r.SkipGuards(),
             ["cannon"] = r => r.CannonScenario(),
             ["zipline-sockets"] = r => r.ZiplineSockets(),
             ["vr-zipline"] = r => r.VRZipline(),

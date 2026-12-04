@@ -23,5 +23,5 @@ MonoBehaviour:
   style: 2
   requiresVR: 1
   boundsCenter: {x: 0, y: 1.6, z: 0}
-  boundsSize: {x: 2.6, y: 3.2, z: 8}
+  boundsSize: {x: 3.6, y: 3.2, z: 10}
   randomizeVariant: 1

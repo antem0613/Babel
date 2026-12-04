@@ -272,8 +272,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 63deed13de5c7ec47973fcc9ba535993, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.CrumblingBlock
-  delay: 1.2
-  respawn: 4
+  delay: 0.6
   shake: 0.05
 --- !u!1 &4005870407795942453
 GameObject:
@@ -399,8 +398,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 63deed13de5c7ec47973fcc9ba535993, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.CrumblingBlock
-  delay: 1.2
-  respawn: 4
+  delay: 0.6
   shake: 0.05
 --- !u!1 &4387924484325630498
 GameObject:
@@ -526,8 +524,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 63deed13de5c7ec47973fcc9ba535993, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.CrumblingBlock
-  delay: 1.2
-  respawn: 4
+  delay: 0.6
   shake: 0.05
 --- !u!1 &5029173447893711448
 GameObject:
@@ -764,6 +761,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 63deed13de5c7ec47973fcc9ba535993, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.CrumblingBlock
-  delay: 1.2
-  respawn: 4
+  delay: 0.6
   shake: 0.05

@@ -384,6 +384,8 @@ public class PCPlayerController : MonoBehaviour
         }
 
         var flags = characterController.Move(moveDelta);
+        // 天井に頭をぶつけたら上昇は止まる（低い天井の下では高く・遠くへ跳べない）
+        if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0f) verticalVelocity = 0f;
         // 壁に当たったら飛ばされた勢いは消える
         if ((flags & CollisionFlags.Sides) != 0 && Time.time >= momentumGraceUntil) airMomentum = Vector3.zero;
     }

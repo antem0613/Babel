@@ -3,15 +3,14 @@ using UnityEngine;
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// PC が乗るとしばらくして崩れ（当たり判定と見た目が消える）、時間がたつと元に戻る床。
+    /// PC が乗るとしばらくして崩れ（当たり判定と見た目が消える）床。崩れた床は PC がリスポーンしたときに元に戻る
+    /// （<see cref="GameManager.PCRespawned"/>。全クライアントに届く）。
     /// 乗っているかは各クライアントが PC の位置（自分の PC かネットワーク上の PC アバター）から判定するので、同期は要らない。
     /// </summary>
     public class CrumblingBlock : MonoBehaviour
     {
         [Tooltip("乗ってから崩れるまでの秒数")]
         [Min(0.05f)] public float delay = 1.5f;
-        [Tooltip("崩れてから戻るまでの秒数")]
-        [Min(0.5f)] public float respawn = 4f;
         [Tooltip("崩れる前に揺れる大きさ（m）")]
         public float shake = 0.05f;
 
@@ -36,13 +35,18 @@ namespace Babel.Gameplay
             if (m_Visual != null) m_VisualBase = m_Visual.localPosition;
         }
 
+        void OnEnable() => GameManager.PCRespawned += Restore;
+        void OnDisable() => GameManager.PCRespawned -= Restore;
+
+        /// <summary>崩れた床・崩れかけの床を元に戻す（PC がリスポーンしたとき）。</summary>
+        public void Restore()
+        {
+            if (IsGone || IsCrumbling) SetSolid(true);
+        }
+
         void Update()
         {
-            if (IsGone)
-            {
-                if (Time.time - m_GoneAt >= respawn && !AnyPCInside()) SetSolid(true);
-                return;
-            }
+            if (IsGone) return;
 
             if (m_StoodTime < 0f)
             {
@@ -105,15 +109,6 @@ namespace Babel.Gameplay
                 if (p.x < b.min.x - 0.3f || p.x > b.max.x + 0.3f || p.z < b.min.z - 0.3f || p.z > b.max.z + 0.3f) continue;
                 return true;
             }
-            return false;
-        }
-
-        bool AnyPCInside()
-        {
-            var b = WorldBounds();
-            b.Expand(new Vector3(0.7f, 2f, 0.7f));
-            foreach (var p in PlacementRules.PCFeetPositions())
-                if (b.Contains(p)) return true;
             return false;
         }
     }

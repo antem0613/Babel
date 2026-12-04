@@ -63,7 +63,6 @@ namespace Babel.Gameplay
                     if (tiles[i] != null)
                     {
                         tiles[i].delay = isFake ? fakeDelay : realDelay;
-                        tiles[i].respawn = 3f;
                     }
                     if (i < marks.Length && marks[i] != null)
                     {

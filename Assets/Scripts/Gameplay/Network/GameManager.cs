@@ -567,6 +567,25 @@ namespace Babel.Gameplay
             var pc = PCPlayerController.Local;
             if (pc != null) pc.Teleport(position, rotation);
             m_LastReportedHeight = float.MinValue;
+            PCRespawned?.Invoke();
         }
+
+        /// <summary>PC がリスポーンした（落ちて戻った・リトライ・開始）。全クライアントで呼ばれる（崩れた床を戻すなど）。</summary>
+        public static event System.Action PCRespawned;
+
+        /// <summary>PC クライアントで、落ちてリスポーンしたことを全員に知らせる（自分の画面ではすぐに呼ぶ）。</summary>
+        public static void NotifyPCRespawned()
+        {
+            PCRespawned?.Invoke();
+            var game = Instance;
+            if (game != null && game.IsSpawned) game.PCRespawnedOwnerRpc();
+        }
+
+        // 全員に配る（PC の画面では 2 回呼ばれるが、元に戻すだけなので害は無い）
+        [Rpc(SendTo.Owner)]
+        void PCRespawnedOwnerRpc() => PCRespawnedEveryoneRpc();
+
+        [Rpc(SendTo.Everyone)]
+        void PCRespawnedEveryoneRpc() => PCRespawned?.Invoke();
     }
 }

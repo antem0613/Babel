@@ -190,16 +190,17 @@ namespace Babel.EditorTools
                 Box(r, "SlabB", new Vector3(0, 0.25f, 1.5f), new Vector3(2, 0.5f, 1.5f), s_M.path);
             }, style: PieceStyle.Athletic);
 
-            Piece(8, "MovingFloor", "うごくゆか", 2, d2, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 7), r =>
+            // 入口と出口の床の間は 6.5m（走ってジャンプでも届かない）
+            Piece(8, "MovingFloor", "うごくゆか", 2, d2, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8.5f), r =>
             {
-                Box(r, "Start", new Vector3(0, 0.25f, -3), new Vector3(2, 0.5f, 1), s_M.path);
-                Box(r, "End", new Vector3(0, 0.25f, 3), new Vector3(2, 0.5f, 1), s_M.path);
-                var mover = Empty(r, "Mover", new Vector3(0, 0, -1.5f));
+                Box(r, "Start", new Vector3(0, 0.25f, -3.75f), new Vector3(2, 0.5f, 1), s_M.path);
+                Box(r, "End", new Vector3(0, 0.25f, 3.75f), new Vector3(2, 0.5f, 1), s_M.path);
+                var mover = Empty(r, "Mover", new Vector3(0, 0, -2.35f));
                 Box(mover.transform, "Floor", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 1.8f), s_M.pathDark);
                 var mp = mover.AddComponent<MovingPlatform>();
                 mp.mode = MovingPlatform.Mode.PingPong;
-                mp.travel = new Vector3(0, 0, 3);
-                mp.period = 5f;
+                mp.travel = new Vector3(0, 0, 4.7f);
+                mp.period = 6f;
             }, style: PieceStyle.Athletic);
 
             Piece(9, "Pillars", "あしば", 2, d2, new Vector3(0, 1f, 0), new Vector3(1, 2f, 5), r =>
@@ -218,13 +219,14 @@ namespace Babel.EditorTools
                 Tune(r, button, "duration", 4.5f, 7f, 0.5f, harderWhenHigh: false);
             }, style: PieceStyle.Puzzle);
 
-            Piece(11, "TimedBridge", "じかんのはし", 3, d3, new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 5), r =>
+            // 橋の長さは 6.5m（走ってジャンプでも届かない）
+            Piece(11, "TimedBridge", "じかんのはし", 3, d3, new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 9.5f), r =>
             {
-                Box(r, "Start", new Vector3(0, 0.25f, -1.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
-                Box(r, "End", new Vector3(0, 0.25f, 1.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
-                var button = AddButton(r, new Vector3(0.7f, 0.5f, -2.1f), SwitchMode.Timed, 5f, "はしを出す（{秒} 秒）");
+                Box(r, "Start", new Vector3(0, 0.25f, -4f), new Vector3(2, 0.5f, 1.5f), s_M.path);
+                Box(r, "End", new Vector3(0, 0.25f, 4f), new Vector3(2, 0.5f, 1.5f), s_M.path);
+                var button = AddButton(r, new Vector3(0.7f, 0.5f, -4.35f), SwitchMode.Timed, 5f, "はしを出す（{秒} 秒）");
                 Tune(r, button, "duration", 3.5f, 6f, 0.5f, harderWhenHigh: false);
-                AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 2), button, s_M.pathDark, s_M.ghost[ColorId.Yellow]);
+                AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 6.5f), button, s_M.pathDark, s_M.ghost[ColorId.Yellow]);
             }, style: PieceStyle.Puzzle);
 
             Piece(12, "Elevator", "エレベーター", 3, d3, new Vector3(0, 2.5f, 1), new Vector3(2, 5f, 4), r =>
@@ -244,12 +246,12 @@ namespace Babel.EditorTools
             }, climbable: true, style: PieceStyle.Puzzle);
 
             // ---- 難易度 4: VR の色ボタン 1 色 ----
-            Piece(13, "RedBridge", "いろのはし", 4, ColorId.Red.ToColor(), new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 5), r =>
+            Piece(13, "RedBridge", "いろのはし", 4, ColorId.Red.ToColor(), new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 9.5f), r =>
             {
-                Box(r, "Start", new Vector3(0, 0.25f, -1.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
-                Box(r, "End", new Vector3(0, 0.25f, 1.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
-                var rx = AddColorPole(r, new Vector3(-0.8f, 0.5f, -2.2f), ColorId.Red, SwitchMode.Hold, 0f);
-                AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 2), rx, s_M.solid[ColorId.Red], s_M.ghost[ColorId.Red]);
+                Box(r, "Start", new Vector3(0, 0.25f, -4f), new Vector3(2, 0.5f, 1.5f), s_M.path);
+                Box(r, "End", new Vector3(0, 0.25f, 4f), new Vector3(2, 0.5f, 1.5f), s_M.path);
+                var rx = AddColorPole(r, new Vector3(-0.8f, 0.5f, -4.45f), ColorId.Red, SwitchMode.Hold, 0f);
+                AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 6.5f), rx, s_M.solid[ColorId.Red], s_M.ghost[ColorId.Red]);
             }, requiresVR: true, style: PieceStyle.Puzzle);
 
             Piece(14, "BlueDoor", "いろのとびら", 4, ColorId.Blue.ToColor(), new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
@@ -259,17 +261,18 @@ namespace Babel.EditorTools
                 AddDoor(r, new Vector3(0, 0.5f, 1f), rx, s_M.solid[ColorId.Blue]);
             }, requiresVR: true, style: PieceStyle.Puzzle);
 
-            Piece(15, "GreenSteps", "いろのだん", 4, ColorId.Green.ToColor(), new Vector3(0, 1.25f, 0.5f), new Vector3(2, 2.5f, 6), r =>
+            // 出口は入口より 2m 高い（ジャンプ 1 回では届かない）。0.4m ずつの段を 4 つ
+            Piece(15, "GreenSteps", "いろのだん", 4, ColorId.Green.ToColor(), new Vector3(0, 1.25f, 0.75f), new Vector3(2, 2.5f, 6.5f), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -1.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
-                Box(r, "End", new Vector3(0, 1.0f, 3f), new Vector3(2, 2f, 1f), s_M.path);
+                Box(r, "End", new Vector3(0, 1.25f, 3.5f), new Vector3(2, 2.5f, 1f), s_M.path);
                 var rx = AddColorPole(r, new Vector3(-0.8f, 0.5f, -2.2f), ColorId.Green, SwitchMode.Timed, 6f);
                 Tune(r, rx, "duration", 4f, 7f, 0.5f, harderWhenHigh: false);
                 var steps = new List<GameObject>();
                 var ghosts = new List<GameObject>();
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < 4; i++)
                 {
-                    var pos = new Vector3(0, 0.75f + i * 0.5f, -0.5f + i * 1f);
+                    var pos = new Vector3(0, 0.5f + 0.4f * (i + 1) - 0.125f, -0.5f + i * 1f);
                     steps.Add(Box(r, $"Step{i}", pos, new Vector3(2, 0.25f, 1f), s_M.solid[ColorId.Green]));
                     ghosts.Add(Box(r, $"StepGhost{i}", pos, new Vector3(2, 0.25f, 1f), s_M.ghost[ColorId.Green], collider: false));
                 }
@@ -280,18 +283,19 @@ namespace Babel.EditorTools
             }, requiresVR: true, climbable: true, style: PieceStyle.Puzzle);
 
             // ---- 難易度 5: 複数色・PC と VR の連携 ----
-            Piece(16, "Alternating", "かわりばんこのいろ", 5, d5, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 7), r =>
+            // 色の床は 7 枚（7m。走ってジャンプでも届かない）
+            Piece(16, "Alternating", "かわりばんこのいろ", 5, d5, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 9), r =>
             {
-                Box(r, "Start", new Vector3(0, 0.25f, -3f), new Vector3(2, 0.5f, 1f), s_M.path);
-                Box(r, "End", new Vector3(0, 0.25f, 3f), new Vector3(2, 0.5f, 1f), s_M.path);
-                var yellow = AddColorPole(r, new Vector3(-0.8f, 0.5f, -3.2f), ColorId.Yellow, SwitchMode.Hold, 0f);
-                var green = AddColorPole(r, new Vector3(0.8f, 0.5f, -3.2f), ColorId.Green, SwitchMode.Hold, 0f);
-                for (int i = 0; i < 4; i++)
+                Box(r, "Start", new Vector3(0, 0.25f, -4f), new Vector3(2, 0.5f, 1f), s_M.path);
+                Box(r, "End", new Vector3(0, 0.25f, 4f), new Vector3(2, 0.5f, 1f), s_M.path);
+                var yellow = AddColorPole(r, new Vector3(-0.8f, 0.5f, -4.2f), ColorId.Yellow, SwitchMode.Hold, 0f);
+                var green = AddColorPole(r, new Vector3(0.8f, 0.5f, -4.2f), ColorId.Green, SwitchMode.Hold, 0f);
+                for (int i = 0; i < 7; i++)
                 {
                     var color = i % 2 == 0 ? ColorId.Yellow : ColorId.Green;
                     var rx = color == ColorId.Yellow ? yellow : green;
-                    var block = Box(r, $"Block{i}", new Vector3(0, 0.3f, -1.5f + i), new Vector3(2, 0.4f, 1f), s_M.solid[color]);
-                    var ghost = Box(r, $"BlockGhost{i}", new Vector3(0, 0.3f, -1.5f + i), new Vector3(2, 0.4f, 1f), s_M.ghost[color], collider: false);
+                    var block = Box(r, $"Block{i}", new Vector3(0, 0.3f, -3f + i), new Vector3(2, 0.4f, 1f), s_M.solid[color]);
+                    var ghost = Box(r, $"BlockGhost{i}", new Vector3(0, 0.3f, -3f + i), new Vector3(2, 0.4f, 1f), s_M.ghost[color], collider: false);
                     var holder = Empty(r, $"Switch{i}", Vector3.zero);
                     var act = holder.AddComponent<SignalActivator>();
                     act.signal.source = rx;
@@ -388,10 +392,10 @@ namespace Babel.EditorTools
             [43] = new[] { new Vector3(0, 3.3f, 1.35f) },
             [45] = new[] { new Vector3(0, 0.5f, -3f), new Vector3(0, 0.5f, 3f) },
             [46] = new[] { new Vector3(0, 0.5f, -3.5f), new Vector3(0, 0.5f, 3.5f) },
-            [47] = new[] { new Vector3(0, 0.5f, -4f), new Vector3(0, 0.5f, 4f) },
+            [47] = new[] { new Vector3(0, 0.5f, -4.5f), new Vector3(0, 0.5f, 4.5f) },
             [48] = new[] { new Vector3(0, 0.5f, -1f) },
             [54] = new[] { new Vector3(0, 0.5f, -4f), new Vector3(0, 0.5f, 4f) },
-            [56] = new[] { new Vector3(0, 0.5f, -4f), new Vector3(0, 0.5f, 4f) },
+            [56] = new[] { new Vector3(0, 0.5f, -4.2f), new Vector3(0, 0.5f, 4.2f) },
         };
 
         /// <summary>色付きで半透明の見た目（色ボタンで出る床の「まだ出ていない」姿など）か。</summary>

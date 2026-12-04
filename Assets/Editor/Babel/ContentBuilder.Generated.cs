@@ -23,7 +23,7 @@ namespace Babel.EditorTools
             var crumble = Generated<CrumbleRoadDefinition>(61, "CrumbleRoad", "くずれるゆか", 2, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: false, canFlat: true);
             var plank = Generated<RotatingPlankDefinition>(62, "RotatingPlank", "まわるあしば", 2, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: false, canFlat: true);
             var bars = Generated<SpinBarsDefinition>(63, "SpinBars", "まわるバー", 2, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: false, canFlat: true);
-            Generated<InvisibleFloorDefinition>(64, "InvisibleFloor", "みえないゆか", 3, k_D4, skin, abilities, PieceStyle.Puzzle, canClimb: false, canFlat: true, requiresVR: true);
+            Generated<InvisibleFloorDefinition>(64, "InvisibleFloor", "みえないゆか", 3, k_D4, skin, abilities, PieceStyle.Puzzle, canClimb: false, canFlat: true, requiresVR: true, maxSize: new Vector3(10f, 5f, 12f));
             var bobbing = Generated<BobbingStairsDefinition>(65, "BobbingStairs", "うごくかいだん", 3, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: true, canFlat: false);
             var sensors = Generated<SensorHallGenDefinition>(66, "SensorHall", "センサーのつうろ", 2, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: false, canFlat: true);
 

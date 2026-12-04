@@ -124,7 +124,6 @@ namespace Babel.Gameplay
             {
                 var cb = g.AddComponent<CrumblingBlock>();
                 cb.delay = b.delay;
-                cb.respawn = b.respawn;
             }
             if (b.rotate || b.bob) g.AddComponent<PlatformMotion>();
             if (b.rotate)
@@ -140,6 +139,13 @@ namespace Babel.Gameplay
                 mp.travel = b.travel;
                 mp.period = Mathf.Max(0.5f, b.period);
                 mp.phase = b.bobPhase;
+            }
+            if (b.sweep)
+            {
+                var ls = g.AddComponent<LaserSweep>();
+                ls.travel = b.sweepTravel;
+                ls.period = Mathf.Max(0.2f, b.sweepPeriod);
+                ls.phase = b.sweepPhase;
             }
             if (b.knockback)
             {

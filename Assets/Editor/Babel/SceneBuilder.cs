@@ -328,7 +328,7 @@ namespace Babel.EditorTools
             AddSystems(GameRules.Sandbox(), requireBothRoles: false);
             AddRigs();
             AddTestHarness(PlayerRole.PC, requireBothRoles: false,
-                "pieces-data", "draw-weights", "attach-rules", "pc-run", "pc-crouch", "pad-bounce", "conveyor-wind", "crumble", "ladder-cable", "cannon", "zipline-sockets", "moving-pieces", "color-pieces", "crouch-pieces", "run-pieces", "supply-pieces", "visibility-pieces", "warp", "generated-pieces", "generated-gimmicks", "generated-combo", "puzzle-tuning");
+                "pieces-data", "draw-weights", "attach-rules", "pc-run", "pc-crouch", "pad-bounce", "conveyor-wind", "crumble", "ladder-cable", "cannon", "zipline-sockets", "moving-pieces", "color-pieces", "crouch-pieces", "run-pieces", "supply-pieces", "visibility-pieces", "warp", "generated-pieces", "generated-gimmicks", "generated-combo", "puzzle-tuning", "skip-guards");
             FinishScene(scene, T06);
         }
 

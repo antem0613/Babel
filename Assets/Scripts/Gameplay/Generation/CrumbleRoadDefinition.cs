@@ -15,10 +15,9 @@ namespace Babel.Gameplay
         [Tooltip("崩れる床の割合の範囲")]
         public Vector2 densityRange = new(0.3f, 1f);
         [Tooltip("乗ってから崩れるまでの秒数の範囲")]
-        public Vector2 delayRange = new(0.6f, 1.6f);
+        public Vector2 delayRange = new(0.3f, 0.8f);
         [Tooltip("床 1 枚の長さ（m）")]
         public float tileLength = 1f;
-        public float respawn = 4f;
         [Range(0f, 1f)] public float turnChance = 0.35f;
 
         protected override void Build(PieceLayout layout, PieceRng rng)
@@ -28,7 +27,7 @@ namespace Babel.Gameplay
             float density = rng.Range(densityRange.x, densityRange.y);
             // 床 1 枚を歩いて渡り切る時間より短いと、止まらなくても落ちてしまう
             float walk = abilities != null ? abilities.walkSpeed : 3f;
-            float minDelay = tileLength / walk + 0.2f;
+            float minDelay = tileLength / walk + 0.05f;
             float delay = Mathf.Max(minDelay, Mathf.Round(rng.Range(delayRange.x, delayRange.y) * 10f) / 10f);
 
             var spine = new PathSpine(layout, width);
@@ -39,7 +38,7 @@ namespace Babel.Gameplay
             spine.tileStyle = () =>
             {
                 if (!rng.Chance(density)) return (PartRole.Floor, 0);
-                int g = layout.NewGroup(new GroupBehaviour { crumble = true, delay = delay, respawn = respawn });
+                int g = layout.NewGroup(new GroupBehaviour { crumble = true, delay = delay });
                 crumbles++;
                 return (PartRole.Crumble, g);
             };

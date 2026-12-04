@@ -337,15 +337,18 @@ namespace Babel.Testing
             var col = tile.GetComponent<Collider>();
 
             PC.Teleport(tile.position + Vector3.up * 0.3f, Quaternion.identity);
-            yield return new WaitForSeconds(0.5f);
+            yield return new WaitForSeconds(0.25f);
             Check(block.IsCrumbling && !block.IsGone, "乗るとくずれ始める（すぐには消えない）");
-            yield return new WaitForSeconds(1.2f);
-            Check(block.IsGone && !col.enabled, "しばらくすると消える");
+            yield return new WaitForSeconds(0.6f);
+            Check(block.IsGone && !col.enabled, $"{block.delay:0.0} 秒で消える");
             yield return new WaitForSeconds(0.4f);
             Check(PC.transform.position.y < tile.position.y, $"消えると下に落ちる（足元 {PC.transform.position.y:0.0}）");
             yield return BackToSpawn();
-            yield return new WaitForSeconds(4.2f);
-            Check(!block.IsGone && col.enabled, "時間がたつと元に戻る");
+            yield return new WaitForSeconds(5f);
+            Check(block.IsGone && !col.enabled, "時間がたっても、崩れた床は戻らない");
+            PC.GetComponent<PCRespawner>().Respawn();
+            yield return new WaitForSeconds(0.3f);
+            Check(!block.IsGone && col.enabled, "PC がリスポーンすると、崩れた床が元に戻る");
 
             var step = stairs.Find("Step0").GetComponent<CrumblingBlock>();
             PC.Teleport(step.transform.position + Vector3.up * 0.2f, Quaternion.identity);

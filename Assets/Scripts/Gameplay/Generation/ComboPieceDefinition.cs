@@ -117,6 +117,7 @@ namespace Babel.Gameplay
                     b.pivot = P(b.pivot);
                     b.yaw += yaw;
                     b.travel = rot * b.travel;
+                    b.sweepTravel = rot * b.sweepTravel;
                     b.respawnPoint = P(b.respawnPoint);
                     b.respawnYaw += yaw;
                     remap[kv.Key] = l.NewGroup(b);

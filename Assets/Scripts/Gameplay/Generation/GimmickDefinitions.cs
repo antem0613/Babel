@@ -30,25 +30,30 @@ namespace Babel.Gameplay
 
     /// <summary>
     /// まわるあしば（生成版）: 入口と出口の床の間を、縦軸のまわりを回る板でつなぐ。
-    /// 板の数（1〜2）・長さ・幅・回る速さと向き・十字の板かどうかがパターンで変わる。
+    /// 入口と出口の床の間は、走ってジャンプでも届かない長さ（<see cref="minSpan"/> m 以上）にする。
+    /// 1 枚の長い板か、端どうしで受け渡す 2 枚の板（同じ速さ・同じ向きで回り、そろったときに先端がつながる）。
+    /// 板の長さ・幅・十字の板かどうか・回る速さと向きがパターンで変わる。
     /// </summary>
     [CreateAssetMenu(menuName = "Babel/Generated/Rotating Plank", fileName = "RotatingPlank")]
     public class RotatingPlankDefinition : GeneratedPieceDefinition
     {
         public Vector2 speedRange = new(20f, 60f);
+        [Tooltip("入口の床から出口の床までの長さの最小（m）。走ってジャンプで届く距離より長く")]
+        public float minSpan = 6.5f;
 
         protected override void Build(PieceLayout l, PieceRng rng)
         {
             float width = rng.Step(1.5f, 2.5f, 0.5f);
             int count = rng.Chance(0.35f) ? 2 : 1;
-            float plankLength = count == 2 ? rng.Step(2.5f, 3f, 0.5f) : rng.Step(3f, 5f, 0.5f);
+            float plankLength = count == 2 ? rng.Step(minSpan * 0.5f, minSpan * 0.5f + 0.5f, 0.25f) : rng.Step(minSpan, minSpan + 1f, 0.5f);
             float plankWidth = rng.Step(0.8f, 1.4f, 0.2f);
-            bool cross = rng.Chance(0.3f);
+            bool cross = count == 1 && rng.Chance(0.3f);
             float speed = rng.Step(speedRange.x, speedRange.y, 5f) * GimmickParts.Sign(rng);
+            float phase = rng.Range(0f, 360f);
 
             float padIn = rng.Step(1f, 2f, 0.5f), padOut = rng.Step(1f, 2f, 0.5f);
             // 全長が上限に収まるように、入口と出口の床を短くする
-            float planks = count * plankLength + (count - 1);
+            float planks = count * plankLength;
             while (planks + padIn + padOut > maxSize.z && (padIn > 1f || padOut > 1f))
             {
                 if (padIn >= padOut) padIn -= 0.5f; else padOut -= 0.5f;
@@ -59,17 +64,13 @@ namespace Babel.Gameplay
             for (int i = 0; i < count; i++)
             {
                 var pivot = new Vector3(0f, 0f, z + plankLength * 0.5f);
-                int g = l.NewGroup(new GroupBehaviour { pivot = pivot, rotate = true, degreesPerSecond = speed, rotatePhase = rng.Range(0f, 360f) });
+                // 2 枚のときは同じ速さ・同じずらしで回す（いつも平行で、入口から出口の向きにそろったとき先端がつながる）
+                int g = l.NewGroup(new GroupBehaviour { pivot = pivot, rotate = true, degreesPerSecond = speed, rotatePhase = phase });
                 l.AddBox(PartRole.FloorAlt, pivot + new Vector3(0f, Top - 0.25f, 0f), new Vector3(plankWidth, 0.5f, plankLength), Quaternion.identity, true, g);
                 if (cross) l.AddBox(PartRole.FloorAlt, pivot + new Vector3(0f, Top - 0.25f, 0f), new Vector3(plankLength, 0.5f, plankWidth), Quaternion.identity, true, g);
                 // 回った板が届く範囲も外形に含める（ほかの道と重ならないように）
                 l.AddBoundsOnly(pivot + new Vector3(0f, Top - 0.25f, 0f), new Vector3(plankLength, 0.5f, plankLength));
                 z += plankLength;
-                if (i < count - 1)
-                {
-                    GimmickParts.Pad(l, z, 1f, width);
-                    z += 1f;
-                }
             }
             GimmickParts.Pad(l, z, padOut, width);
             z += padOut;
@@ -133,51 +134,41 @@ namespace Babel.Gameplay
 
     /// <summary>
     /// みえないゆか（生成版）: 1m 四方の足場が VR にしか見えない。PC は VR の案内で渡る。
-    /// 広さ（幅 3〜4・長さ 5〜8）と、足場の道筋（横移動・1m のすきま）がパターンで変わる。
+    /// 広さ（幅 4〜5・足場の長さ 7〜9m）と、足場の道筋（ジグザグ・1m のすきま）がパターンで変わる。
+    /// 入口の床から出口の床までは、走ってジャンプしても 1 回では届かない長さにする（<see cref="jumpMargin"/>）。
     /// </summary>
     [CreateAssetMenu(menuName = "Babel/Generated/Invisible Floor", fileName = "InvisibleFloor")]
     public class InvisibleFloorDefinition : GeneratedPieceDefinition
     {
-        [Range(0f, 1f)] public float sideStepChance = 0.4f;
+        [Range(0f, 1f)] public float sideStepChance = 0.5f;
         [Range(0f, 1f)] public float gapChance = 0.15f;
+        [Tooltip("同じ列にまっすぐ続けてよい足場の数")]
+        public int maxStraight = 2;
+        [Tooltip("入口の床から出口の床までの長さを、走ってジャンプで届く距離の何倍以上にするか")]
+        public float jumpMargin = 1.3f;
+        [Tooltip("足場の段数の上限")]
+        public int maxRows = 9;
+
+        /// <summary>走ってジャンプで届く距離（m）。</summary>
+        public float BlindReach => abilities != null ? abilities.RunJumpDistance : 5.1f;
 
         protected override void Build(PieceLayout l, PieceRng rng)
         {
-            int cols = rng.Range(3, 5);
-            int rows = rng.Range(5, 9);
+            int cols = rng.Range(4, 6);
+            // 走ってジャンプ 1 回で入口から出口の床に届かない段数から
+            int minRows = MinRows;
+            int rows = rng.Range(minRows, Mathf.Max(minRows, maxRows) + 1);
+            var cells = Route(rng, cols, rows, out int sides, out int gaps);
+
             float width = cols;
             GimmickParts.Pad(l, 0f, 1f, width);
             int g = l.NewGroup(new GroupBehaviour { roleOnly = true, visibleTo = PlayerRole.VR });
-
-            var cells = new HashSet<(int c, int r)>();
-            int col = cols / 2;
-            int sides = 0, gaps = 0;
-            for (int r = 0; r < rows; r++)
-            {
-                cells.Add((col, r));
-                if (rng.Chance(sideStepChance))
-                {
-                    int next = Mathf.Clamp(col + (rng.Chance(0.5f) ? 1 : -1), 0, cols - 1);
-                    if (next != col)
-                    {
-                        cells.Add((next, r));
-                        col = next;
-                        sides++;
-                    }
-                }
-                // 1 段とばす（1m のすきまをジャンプで越える）
-                if (r + 2 < rows && rng.Chance(gapChance))
-                {
-                    r++;
-                    gaps++;
-                    l.transitions.Add(new Transition { gap = 1f, headroom = float.PositiveInfinity });
-                }
-            }
             foreach (var (c, r) in cells)
             {
                 float x = c - (cols - 1) * 0.5f;
                 l.AddBox(PartRole.Floor, new Vector3(x, Top - 0.15f, 1f + r + 0.5f), new Vector3(1f, 0.3f, 1f), Quaternion.identity, true, g);
             }
+            for (int i = 0; i < gaps; i++) l.transitions.Add(new Transition { gap = 1f, headroom = float.PositiveInfinity });
             float end = 1f + rows;
             GimmickParts.Pad(l, end, 1f, width);
             GimmickParts.Finish(l, end + 1f);
@@ -185,7 +176,60 @@ namespace Babel.Gameplay
             l.tags.Add("invisible");
             l.tags.Add(gaps > 0 ? "gap" : "nogap");
             l.execution = 1f + gaps * 0.4f;
-            l.coop = 2.6f + (rows - 5) / 3f * 0.8f + sides * 0.1f;
+            l.coop = 2.6f + (rows - minRows) / 2f * 0.8f + sides * 0.08f;
+        }
+
+        /// <summary>足場の道筋。行ごとに 1 枚、横へずれるときはずれた先の足場も足す（足場どうしは辺でつながる）。</summary>
+        HashSet<(int c, int r)> Route(PieceRng rng, int cols, int rows, out int sides, out int gaps)
+        {
+            var cells = new HashSet<(int c, int r)>();
+            int col = rng.Range(0, cols);
+            int straight = 0;
+            sides = 0;
+            gaps = 0;
+            for (int r = 0; r < rows; r++)
+            {
+                cells.Add((col, r));
+                straight++;
+                if (straight >= maxStraight || rng.Chance(sideStepChance))
+                {
+                    int dir = col == 0 ? 1 : col == cols - 1 ? -1 : rng.Chance(0.5f) ? 1 : -1;
+                    int steps = rng.Chance(0.4f) ? 2 : 1;
+                    for (int s = 0; s < steps; s++)
+                    {
+                        int next = col + dir;
+                        if (next < 0 || next >= cols) break;
+                        cells.Add((next, r));
+                        col = next;
+                    }
+                    sides++;
+                    straight = 0;
+                }
+                // 1 段とばす（1m のすきまをジャンプで越える）。同じ列でまっすぐ跳ぶので、まっすぐの数に数える
+                if (r + 2 < rows && straight < maxStraight && rng.Chance(gapChance))
+                {
+                    r++;
+                    gaps++;
+                }
+            }
+            return cells;
+        }
+
+        /// <summary>入口の床から出口の床まで（= 段数 m）を、走ってジャンプで届く距離の jumpMargin 倍以上にする段数。</summary>
+        public int MinRows => Mathf.CeilToInt(BlindReach * jumpMargin);
+
+        /// <summary>形のデータから足場のマス目を読み直す（テスト用）。</summary>
+        public static HashSet<(int c, int r)> CellsOf(PieceLayout l, out int cols, out int rows)
+        {
+            var cells = new HashSet<(int c, int r)>();
+            cols = Mathf.RoundToInt(l.parts[0].size.x);
+            rows = Mathf.RoundToInt(l.exitPosition.z) - 2; // 入口の床 1m ＋ 足場 rows ＋ 出口の床 1m
+            foreach (var p in l.parts)
+            {
+                if (p.group == 0 || !l.groups.TryGetValue(p.group, out var gb) || !gb.roleOnly) continue;
+                cells.Add((Mathf.RoundToInt(p.position.x + (cols - 1) * 0.5f), Mathf.RoundToInt(p.position.z - 1.5f)));
+            }
+            return cells;
         }
     }
 
@@ -242,45 +286,63 @@ namespace Babel.Gameplay
     }
 
     /// <summary>
-    /// センサーのつうろ（生成版）: 高い帯（しゃがんでくぐる）と低い帯（跳び越える）が並ぶ。触れるとこの道のスタートへ戻される。
-    /// 通路の長さ・幅と、帯の数・並び・間隔がパターンで変わる（色ボタンで帯を消す協力版は手作りのまま）。
+    /// センサーのつうろ（生成版）: レーザーの帯が出口側から入口側へ迫ってきて、端まで来ると出口側から繰り返し出てくる。
+    /// 高い帯はしゃがんでくぐり、低い帯は跳び越える。触れるとこの道のスタートへ戻される。
+    /// 通路の長さ・幅と、帯の数・高さの並び・迫る速さがパターンで変わる（色ボタンで帯を消す協力版は手作りのまま）。
     /// </summary>
     [CreateAssetMenu(menuName = "Babel/Generated/Sensor Hall", fileName = "SensorHall")]
     public class SensorHallGenDefinition : GeneratedPieceDefinition
     {
+        public Vector2 speedRange = new(1.5f, 3f);
+        [Tooltip("帯どうしの間の最小（m）。しゃがむ・跳ぶの切り替えが間に合う間隔")]
+        public float minSpacing = 2f;
+        [Tooltip("入口・出口の床の上には帯が来ない幅（m）")]
+        public float safeEnd = 1.2f;
+
         protected override void Build(PieceLayout l, PieceRng rng)
         {
             float width = rng.Step(2f, 3f, 0.5f);
-            float length = rng.Step(5f, 9f, 0.5f);
-            int maxBeams = Mathf.Clamp(Mathf.FloorToInt((length - 2f) / 1.5f), 2, 5);
-            int beams = rng.Range(2, maxBeams + 1);
+            float length = rng.Step(7f, Mathf.Min(10f, maxSize.z), 0.5f);
+            float zFar = length - safeEnd, zNear = safeEnd;
+            float run = zFar - zNear;
+            int maxBeams = Mathf.Clamp(Mathf.FloorToInt(run / minSpacing), 1, 4);
+            int beams = rng.Range(Mathf.Min(2, maxBeams), maxBeams + 1);
+            float speed = rng.Step(speedRange.x, speedRange.y, 0.25f);
+            float period = run / speed;
+
             GimmickParts.Pad(l, 0f, length, width);
             var respawn = new Vector3(0f, Top + 0.05f, 0.5f);
+            // 帯が出てくる所と消える所の柱（見た目の目印）
+            foreach (float pz in new[] { zFar, zNear })
+            {
+                l.AddBox(PartRole.Pole, new Vector3(-width * 0.5f - 0.1f, Top + 0.9f, pz), new Vector3(0.12f, 1.8f, 0.12f), Quaternion.identity);
+                l.AddBox(PartRole.Pole, new Vector3(width * 0.5f + 0.1f, Top + 0.9f, pz), new Vector3(0.12f, 1.8f, 0.12f), Quaternion.identity);
+            }
             int highs = 0;
             for (int i = 0; i < beams; i++)
             {
-                float z = 1.5f + (length - 3f) * (beams == 1 ? 0.5f : (float)i / (beams - 1));
                 bool high = rng.Chance(0.5f);
                 if (high) highs++;
                 float h = high ? 0.6f : 0.3f;
                 float cy = Top + (high ? 1.35f : 0.3f);
-                l.AddBox(PartRole.Pole, new Vector3(-width * 0.5f - 0.1f, Top + 0.75f, z), new Vector3(0.12f, 1.5f, 0.12f), Quaternion.identity);
-                l.AddBox(PartRole.Pole, new Vector3(width * 0.5f + 0.1f, Top + 0.75f, z), new Vector3(0.12f, 1.5f, 0.12f), Quaternion.identity);
-                var pivot = new Vector3(0f, cy, z);
+                var pivot = new Vector3(0f, cy, zFar);
                 int g = l.NewGroup(new GroupBehaviour
                 {
                     pivot = pivot,
+                    sweep = true, sweepTravel = new Vector3(0f, 0f, -run), sweepPeriod = period, sweepPhase = (float)i / beams,
                     sensor = true, sensorSize = new Vector3(width + 0.1f, h, 0.24f), respawnPoint = respawn,
                 });
                 l.AddBox(PartRole.Hazard, pivot, new Vector3(width + 0.1f, h, 0.06f), Quaternion.identity, false, g);
                 if (high) l.transitions.Add(new Transition { headroom = cy - h * 0.5f - Top });
                 else l.transitions.Add(new Transition { rise = cy + h * 0.5f - Top, headroom = float.PositiveInfinity });
             }
+            // 動く帯が通る範囲も外形に含める
+            l.AddBoundsOnly(new Vector3(0f, Top + 0.85f, (zFar + zNear) * 0.5f), new Vector3(width + 0.1f, 1.7f, run));
             GimmickParts.Finish(l, length);
 
             l.tags.Add("sensor");
             l.tags.Add(highs == 0 ? "low" : highs == beams ? "high" : "mixed");
-            l.execution = 1.6f + beams * 0.35f + (highs > 0 && highs < beams ? 0.3f : 0f);
+            l.execution = 1.4f + beams * 0.35f + (speed - speedRange.x) / (speedRange.y - speedRange.x) * 0.8f + (highs > 0 && highs < beams ? 0.3f : 0f);
         }
     }
 }

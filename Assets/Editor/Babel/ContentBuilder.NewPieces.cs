@@ -90,8 +90,7 @@ namespace Babel.EditorTools
                 {
                     var tile = Box(r, $"Tile{i}", new Vector3(0, 0.25f, -1.5f + i), new Vector3(1.96f, 0.5f, 0.96f), s_M.crumble);
                     var cb = tile.AddComponent<CrumblingBlock>();
-                    cb.delay = 1.2f;
-                    cb.respawn = 4f;
+                    cb.delay = 0.6f;
                 }
             }, style: PieceStyle.Athletic);
 
@@ -201,18 +200,20 @@ namespace Babel.EditorTools
                 }
             }, requiresVR: true, climbable: true, style: PieceStyle.Puzzle);
 
-            Piece(33, "Conveyor", "ベルトコンベア", 4, k_D4, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8), r =>
+            // ベルトは 6.5m（走ってジャンプでも越えられない）。走る速さ（5.5m/s）より速く手前へ流れるので、
+            // VR が黄色で向きを変えないと進めない
+            Piece(33, "Conveyor", "ベルトコンベア", 4, k_D4, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8.5f), r =>
             {
-                Box(r, "Start", new Vector3(0, 0.25f, -3.5f), new Vector3(2, 0.5f, 1), s_M.path);
-                Box(r, "End", new Vector3(0, 0.25f, 3.5f), new Vector3(2, 0.5f, 1), s_M.path);
-                var reverse = AddColorPole(r, new Vector3(-0.8f, 0.5f, -3.6f), ColorId.Yellow, SwitchMode.Toggle, 0f);
-                var belt = Box(r, "Belt", new Vector3(0, 0.2f, 0), new Vector3(2, 0.4f, 6), s_M.belt);
+                Box(r, "Start", new Vector3(0, 0.25f, -3.75f), new Vector3(2, 0.5f, 1), s_M.path);
+                Box(r, "End", new Vector3(0, 0.25f, 3.75f), new Vector3(2, 0.5f, 1), s_M.path);
+                var reverse = AddColorPole(r, new Vector3(-0.8f, 0.5f, -3.85f), ColorId.Yellow, SwitchMode.Toggle, 0f);
+                var belt = Box(r, "Belt", new Vector3(0, 0.2f, 0), new Vector3(2, 0.4f, 6.5f), s_M.belt);
                 var surface = belt.AddComponent<PCSurface>();
-                surface.beltSpeed = -2f; // 手前（-Z）へ流れる。黄色で逆になる
+                surface.beltSpeed = -6.5f; // 手前（-Z）へ流れる。黄色で逆になる
                 surface.beltReverse.source = reverse;
-                Tune(r, surface, "beltSpeed", -2.6f, -1.4f, 0.2f, harderWhenHigh: false);
+                Tune(r, surface, "beltSpeed", -7.5f, -6f, 0.25f, harderWhenHigh: false);
                 for (int i = 0; i < 5; i++)
-                    Box(r, $"Stripe{i}", new Vector3(0, 0.41f, -2.4f + i * 1.2f), new Vector3(1.8f, 0.02f, 0.15f), s_M.pathDark, collider: false);
+                    Box(r, $"Stripe{i}", new Vector3(0, 0.41f, -2.6f + i * 1.3f), new Vector3(1.8f, 0.02f, 0.15f), s_M.pathDark, collider: false);
             }, requiresVR: true, style: PieceStyle.Athletic);
 
             // ---- 難易度 5: 両方が要る ----
@@ -225,8 +226,7 @@ namespace Babel.EditorTools
                     float top = (i + 1) * 0.25f;
                     var step = Box(r, $"Step{i}", new Vector3(0, top - 0.125f, -2.75f + i * 0.5f), new Vector3(2, 0.25f, 0.5f), s_M.crumble);
                     var cb = step.AddComponent<CrumblingBlock>();
-                    cb.delay = 0.6f;
-                    cb.respawn = 3f;
+                    cb.delay = 0.3f;
                 }
             }, climbable: true, style: PieceStyle.Athletic);
 
@@ -247,19 +247,20 @@ namespace Babel.EditorTools
             // 1 枚目はその色を押せば出る。2 枚目からは「その色を押している」かつ「PC が前の床に乗った」とき出る。
             // 乗ったことは覚えていて、スタートの床に戻るとやり直しになる。
             // 床は全部見える: まだ乗れない床はごく薄く、次に押せる床は半透明、押している間は実体
-            Piece(36, "SwitchCrossing", "スイッチわたり", 5, k_D5, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8), r =>
+            // 入口と出口の床の間は 6.5m（走ってジャンプでも届かない）
+            Piece(36, "SwitchCrossing", "スイッチわたり", 5, k_D5, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8.5f), r =>
             {
-                Box(r, "Start", new Vector3(0, 0.25f, -3.5f), new Vector3(2, 0.5f, 1), s_M.path);
-                Box(r, "End", new Vector3(0, 0.25f, 3.5f), new Vector3(2, 0.5f, 1), s_M.path);
+                Box(r, "Start", new Vector3(0, 0.25f, -3.75f), new Vector3(2, 0.5f, 1), s_M.path);
+                Box(r, "End", new Vector3(0, 0.25f, 3.75f), new Vector3(2, 0.5f, 1), s_M.path);
                 var colors = new[] { ColorId.Red, ColorId.Blue, ColorId.Yellow, ColorId.Green };
                 var receivers = new ColorReceiver[4];
                 for (int i = 0; i < 4; i++)
-                    receivers[i] = AddColorPole(r, new Vector3(-0.8f + i * 0.53f, 0.5f, -3.7f), colors[i], SwitchMode.Hold, 0f);
+                    receivers[i] = AddColorPole(r, new Vector3(-0.8f + i * 0.53f, 0.5f, -3.95f), colors[i], SwitchMode.Hold, 0f);
                 var plates = new List<PuzzleElement>();
                 PressurePlate previous = null;
                 for (int i = 0; i < 4; i++)
                 {
-                    var pos = new Vector3(0, 0.3f, -2.25f + i * 1.5f);
+                    var pos = new Vector3(0, 0.3f, -2.4f + i * 1.6f);
                     var tile = Box(r, $"Tile{i}", pos, new Vector3(2, 0.3f, 1), s_M.solid[colors[i]]);
                     var ghost = Box(r, $"TileGhost{i}", pos, new Vector3(2, 0.3f, 1), s_M.ghost[colors[i]], collider: false);
                     var holder = Empty(r, $"Logic{i}", Vector3.zero);
@@ -305,7 +306,7 @@ namespace Babel.EditorTools
                     previous = plate;
                 }
                 // スタートの床に乗るとやり直し
-                var reset = Empty(r, "ResetPlate", new Vector3(0, 0.5f, -3.5f)).AddComponent<PressurePlate>();
+                var reset = Empty(r, "ResetPlate", new Vector3(0, 0.5f, -3.75f)).AddComponent<PressurePlate>();
                 reset.detectCenter = new Vector3(0, 0.5f, 0);
                 reset.detectSize = new Vector3(2f, 1f, 1f);
                 reset.resetTargets = plates.ToArray();
@@ -339,7 +340,8 @@ namespace Babel.EditorTools
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 6), s_M.path);
                 Box(r, "WallL", new Vector3(-1.1f, 1.0f, 0), new Vector3(0.2f, 1.0f, 6), s_M.pathDark);
                 Box(r, "WallR", new Vector3(1.1f, 1.0f, 0), new Vector3(0.2f, 1.0f, 6), s_M.pathDark);
-                Box(r, "Ceiling", new Vector3(0, 1.75f, 0), new Vector3(2.4f, 0.3f, 6), s_M.pathDark); // 下端は床から 1.1m
+                // 下端は床から 1.1m。上面は床から 2m（ジャンプで屋根に乗れない）
+                Box(r, "Ceiling", new Vector3(0, 2.05f, 0), new Vector3(2.4f, 0.9f, 6), s_M.pathDark);
             }, style: PieceStyle.Athletic);
 
             // まわるバー: 低いバー（ジャンプで越える）と高いバー（しゃがんでくぐる）が道の上を回る。当たると弾き飛ばされる
@@ -420,22 +422,31 @@ namespace Babel.EditorTools
                 hit.upward = 2f;
             }, requiresVR: true, style: PieceStyle.Puzzle);
 
-            // センサーのつうろ: 高い帯（しゃがんでくぐる）と低い帯（跳び越える）が交互。触れるとスタートへ戻される。
-            // VR が青を押している間は高い帯が消える
+            // センサーのつうろ: 高い帯（しゃがんでくぐる）と低い帯（跳び越える）が交互に、出口側から入口側へ迫ってくる。
+            // 入口側の端まで来ると出口側から繰り返し出てくる。触れるとスタートへ戻される。VR が青を押している間は高い帯が消える
             Piece(42, "SensorHall", "センサーのつうろ", 4, k_D4, new Vector3(0, 1.0f, 0), new Vector3(2.4f, 2.0f, 8), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8), s_M.path);
                 var respawn = Empty(r, "Respawn", new Vector3(0, 0.55f, -3.5f));
                 var hide = AddColorPole(r, new Vector3(-0.8f, 0.5f, -3.7f), ColorId.Blue, SwitchMode.Hold, 0f);
+                const float zFar = 2.8f, zNear = -2.8f, speed = 1.5f;
+                foreach (float pz in new[] { zFar, zNear })
+                {
+                    Box(r, $"PostL{pz}", new Vector3(-1.1f, 1.4f, pz), new Vector3(0.12f, 1.8f, 0.12f), s_M.pole);
+                    Box(r, $"PostR{pz}", new Vector3(1.1f, 1.4f, pz), new Vector3(0.12f, 1.8f, 0.12f), s_M.pole);
+                }
                 var highBeams = new List<GameObject>();
                 for (int i = 0; i < 4; i++)
                 {
                     bool high = i % 2 == 0;
-                    float z = -2.25f + i * 1.5f;
-                    Box(r, $"PostL{i}", new Vector3(-1.1f, 1.25f, z), new Vector3(0.12f, 1.5f, 0.12f), s_M.pole);
-                    Box(r, $"PostR{i}", new Vector3(1.1f, 1.25f, z), new Vector3(0.12f, 1.5f, 0.12f), s_M.pole);
-                    // 高い帯は床から 1.0〜1.6m（しゃがむ高さ 0.9m より上）、低い帯は 0.15〜0.45m
-                    var beam = Box(r, high ? $"HighBeam{i}" : $"LowBeam{i}", new Vector3(0, 0.5f + (high ? 1.3f : 0.3f), z),
+                    // 動く台（帯を消しても動き続ける）。帯は等間隔で順に迫ってくる
+                    var mover = Empty(r, $"Mover{i}", new Vector3(0, 0, zFar));
+                    var sweep = mover.AddComponent<LaserSweep>();
+                    sweep.travel = new Vector3(0, 0, zNear - zFar);
+                    sweep.period = (zFar - zNear) / speed;
+                    sweep.phase = i / 4f;
+                    // 高い帯は床から 1.05〜1.65m（しゃがむ高さ 0.9m より上）、低い帯は 0.15〜0.45m
+                    var beam = Box(mover.transform, high ? $"HighBeam{i}" : $"LowBeam{i}", new Vector3(0, 0.5f + (high ? 1.35f : 0.3f), 0),
                         new Vector3(2.1f, high ? 0.6f : 0.3f, 0.06f), s_M.solid[ColorId.Red], collider: false);
                     var sensor = beam.AddComponent<PCSensor>();
                     sensor.size = new Vector3(1f, 1f, 4f); // 箱の大きさに対する割合（帯の厚みを少し広げる）
@@ -514,13 +525,14 @@ namespace Babel.EditorTools
             }, style: PieceStyle.Athletic);
 
             // あいずのはし: ボタンを押すと 2.3 秒だけ橋が出る。歩くと間に合わず、走らないと渡れない
-            Piece(47, "SignalBridge", "あいずのはし", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 10), r =>
+            // 橋の長さは 6.5m（走ってジャンプでも届かない）
+            Piece(47, "SignalBridge", "あいずのはし", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 10.5f), r =>
             {
-                Box(r, "Start", new Vector3(0, 0.25f, -4f), new Vector3(2, 0.5f, 2), s_M.path);
-                Box(r, "End", new Vector3(0, 0.25f, 4f), new Vector3(2, 0.5f, 2), s_M.path);
-                var button = AddButton(r, new Vector3(0.7f, 0.5f, -4.6f), SwitchMode.Timed, 2.3f, "はしを出す（{秒} 秒・走って渡る）");
-                Tune(r, button, "duration", 2.2f, 2.8f, 0.1f, harderWhenHigh: false);
-                AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 6), button, s_M.pathDark, s_M.ghost[ColorId.Yellow]);
+                Box(r, "Start", new Vector3(0, 0.25f, -4.25f), new Vector3(2, 0.5f, 2), s_M.path);
+                Box(r, "End", new Vector3(0, 0.25f, 4.25f), new Vector3(2, 0.5f, 2), s_M.path);
+                var button = AddButton(r, new Vector3(0.7f, 0.5f, -4.85f), SwitchMode.Timed, 2.3f, "はしを出す（{秒} 秒・走って渡る）");
+                Tune(r, button, "duration", 2.1f, 2.6f, 0.1f, harderWhenHigh: false);
+                AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 6.5f), button, s_M.pathDark, s_M.ghost[ColorId.Yellow]);
             }, style: PieceStyle.Athletic);
 
             // ---- 補給（PC が VR を助ける） ----
@@ -555,26 +567,33 @@ namespace Babel.EditorTools
                 }
             }, requiresVR: true, style: PieceStyle.Puzzle);
 
-            // くらやみのみち: 屋根付きの通路の中は PC の画面が真っ暗。床に 2 か所すきまがある。
+            // くらやみのみち: 屋根付きの通路の中は PC の画面が真っ暗。通路の床は 3 列 × 8 段のマス目のうち、
+            // パターンごとに決まるジグザグの道筋だけにあり、ほかは穴（DarkCorridor）。
             // VR が黄を押している間だけ照らされる。屋根は PC にだけ見える（VR は上から中が見える）
-            Piece(55, "DarkPath", "くらやみのみち", 4, k_D4, new Vector3(0, 1.6f, 0), new Vector3(2.6f, 3.2f, 8), r =>
+            Piece(55, "DarkPath", "くらやみのみち", 4, k_D4, new Vector3(0, 1.6f, 0), new Vector3(3.6f, 3.2f, 10), r =>
             {
-                Box(r, "Floor0", new Vector3(0, 0.25f, -3f), new Vector3(2, 0.5f, 2), s_M.path);
-                Box(r, "Floor1", new Vector3(0, 0.25f, 0f), new Vector3(2, 0.5f, 2), s_M.path);
-                Box(r, "Floor2", new Vector3(0, 0.25f, 3f), new Vector3(2, 0.5f, 2), s_M.path);
-                Box(r, "WallL", new Vector3(-1.15f, 1.7f, 0), new Vector3(0.3f, 2.4f, 8), s_M.pathDark);
-                Box(r, "WallR", new Vector3(1.15f, 1.7f, 0), new Vector3(0.3f, 2.4f, 8), s_M.pathDark);
-                var roof = Box(r, "Roof", new Vector3(0, 3.05f, 0), new Vector3(2.6f, 0.3f, 8), s_M.pathDark);
+                Box(r, "Start", new Vector3(0, 0.25f, -4.5f), new Vector3(3, 0.5f, 1), s_M.path);
+                Box(r, "End", new Vector3(0, 0.25f, 4.5f), new Vector3(3, 0.5f, 1), s_M.path);
+                var cells = new List<GameObject>();
+                for (int row = 0; row < 8; row++)
+                    for (int c = 0; c < 3; c++)
+                        cells.Add(Box(r, $"Floor{row}_{c}", new Vector3(-1f + c, 0.25f, -3.5f + row), new Vector3(1f, 0.5f, 1f), s_M.path));
+                var corridor = r.gameObject.AddComponent<DarkCorridor>();
+                corridor.columns = 3;
+                corridor.tiles = cells.ToArray();
+                Box(r, "WallL", new Vector3(-1.65f, 1.7f, 0), new Vector3(0.3f, 2.4f, 10), s_M.pathDark);
+                Box(r, "WallR", new Vector3(1.65f, 1.7f, 0), new Vector3(0.3f, 2.4f, 10), s_M.pathDark);
+                var roof = Box(r, "Roof", new Vector3(0, 3.05f, 0), new Vector3(3.6f, 0.3f, 10), s_M.pathDark);
                 roof.AddComponent<RoleVisibility>().visibleTo = PlayerRole.PC;
-                var light = AddColorPole(r, new Vector3(-0.8f, 0.5f, -3.7f), ColorId.Yellow, SwitchMode.Hold, 0f);
+                var light = AddColorPole(r, new Vector3(-1.2f, 0.5f, -4.7f), ColorId.Yellow, SwitchMode.Hold, 0f);
                 var zone = r.gameObject.AddComponent<DarkZone>();
                 zone.center = new Vector3(0, 1.7f, 0);
-                zone.size = new Vector3(2.0f, 2.4f, 7.6f);
+                zone.size = new Vector3(3.0f, 2.4f, 8.4f);
                 zone.lit.source = light;
                 var lamps = new List<GameObject>();
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < 4; i++)
                 {
-                    var lamp = Empty(r, $"Light{i}", new Vector3(0, 2.6f, -2.5f + i * 2.5f));
+                    var lamp = Empty(r, $"Light{i}", new Vector3(0, 2.6f, -3f + i * 2f));
                     var l = lamp.AddComponent<Light>();
                     l.type = LightType.Point;
                     l.range = 4f;
@@ -586,19 +605,22 @@ namespace Babel.EditorTools
                 zone.lights = lamps.ToArray();
             }, requiresVR: true, style: PieceStyle.Puzzle);
 
-            // うそのみち: 2 列 5 段の床。各段のどちらかが乗るとすぐ消えるにせもの。VR にだけ印が見える
+            // うそのみち: 2 列 5 段の床。各段のどちらかが乗るとすぐ消えるにせもの。VR にだけ印が見える。
+            // 床の上は低い天井（床から 1.9m。PC にだけ見える）で、高く跳べないので段を飛ばして進めない
             var markMat = Material("FakeMark", new Color(1f, 0.25f, 0.2f));
-            Piece(56, "FakePath", "うそのみち", 5, k_D5, new Vector3(0, 0.25f, 0), new Vector3(2.4f, 0.5f, 9), r =>
+            Piece(56, "FakePath", "うそのみち", 5, k_D5, new Vector3(0, 1.3f, 0), new Vector3(2.4f, 2.6f, 9.4f), r =>
             {
-                Box(r, "Start", new Vector3(0, 0.25f, -4f), new Vector3(2.4f, 0.5f, 1), s_M.path);
-                Box(r, "End", new Vector3(0, 0.25f, 4f), new Vector3(2.4f, 0.5f, 1), s_M.path);
+                Box(r, "Start", new Vector3(0, 0.25f, -4.2f), new Vector3(2.4f, 0.5f, 1), s_M.path);
+                Box(r, "End", new Vector3(0, 0.25f, 4.2f), new Vector3(2.4f, 0.5f, 1), s_M.path);
+                var ceiling = Box(r, "Ceiling", new Vector3(0, 2.5f, 0), new Vector3(2.4f, 0.2f, 7.4f), s_M.pathDark);
+                ceiling.AddComponent<RoleVisibility>().visibleTo = PlayerRole.PC;
                 var tiles = new List<CrumblingBlock>();
                 var marks = new List<GameObject>();
                 for (int row = 0; row < 5; row++)
                 {
                     for (int side = 0; side < 2; side++)
                     {
-                        var tile = Box(r, $"Tile{row}_{side}", new Vector3(side == 0 ? -0.6f : 0.6f, 0.35f, -2.4f + row * 1.2f), new Vector3(1f, 0.3f, 1f), s_M.path);
+                        var tile = Box(r, $"Tile{row}_{side}", new Vector3(side == 0 ? -0.6f : 0.6f, 0.35f, -2.8f + row * 1.4f), new Vector3(1f, 0.3f, 1f), s_M.path);
                         var cb = tile.AddComponent<CrumblingBlock>();
                         cb.shake = 0f;
                         tiles.Add(cb);

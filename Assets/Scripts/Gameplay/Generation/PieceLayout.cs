@@ -51,7 +51,6 @@ namespace Babel.Gameplay
         // 崩れる
         public bool crumble;
         public float delay;
-        public float respawn;
 
         // 縦軸のまわりを回る（角度はネットワーク時刻から計算）
         public bool rotate;
@@ -63,6 +62,12 @@ namespace Babel.Gameplay
         public Vector3 travel;
         public float period;
         public float bobPhase;
+
+        // 始点から終点へ一定の速さで動き、終点に着いたら始点に戻って繰り返す（迫ってくるレーザー）
+        public bool sweep;
+        public Vector3 sweepTravel;
+        public float sweepPeriod;
+        public float sweepPhase;
 
         // 当たった PC を弾く（判定の箱はまとまりのローカル座標）
         public bool knockback;

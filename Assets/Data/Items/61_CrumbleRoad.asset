@@ -33,7 +33,6 @@ MonoBehaviour:
   lengthRange: {x: 4, y: 10}
   widthRange: {x: 1.5, y: 2.5}
   densityRange: {x: 0.3, y: 1}
-  delayRange: {x: 0.6, y: 1.6}
+  delayRange: {x: 0.3, y: 0.8}
   tileLength: 1
-  respawn: 4
   turnChance: 0.35

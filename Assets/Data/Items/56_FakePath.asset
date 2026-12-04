@@ -22,6 +22,6 @@ MonoBehaviour:
   climbable: 0
   style: 3
   requiresVR: 1
-  boundsCenter: {x: 0, y: 0.25, z: 0}
-  boundsSize: {x: 2.4, y: 0.5, z: 9}
+  boundsCenter: {x: 0, y: 1.3, z: 0}
+  boundsSize: {x: 2.4, y: 2.6, z: 9.4}
   randomizeVariant: 1
