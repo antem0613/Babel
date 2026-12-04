@@ -58,6 +58,7 @@ namespace Babel.Gameplay
             Ensure<PCRespawner>(go);
             Ensure<PCEmoteInput>(go);
             Ensure<PCHud>(go);
+            Ensure<PCSettingsMenu>(go);
 
             // PC ロールなのに XR が動いている（HMD を繋いだ PC でテストしている）なら止める。
             // 止めないと PC のカメラが HMD の姿勢で動いてしまう
@@ -106,6 +107,7 @@ namespace Babel.Gameplay
             Ensure<VRColorButtons>(go);
             Ensure<VRCourseFollower>(go);
             Ensure<VRStatusDisplay>(go);
+            Ensure<VRSettingsMenu>(go);
 
             // PC 用に置かれたカメラ等があれば止める
             foreach (var cam in FindObjectsByType<Camera>(FindObjectsSortMode.None))

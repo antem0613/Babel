@@ -113,6 +113,8 @@ namespace Babel.Testing
             ["vr-generated"] = r => r.VRGenerated(),
             ["moving-pieces"] = r => r.MovingPieces(),
             ["color-pieces"] = r => r.ColorPieces(),
+            ["pc-settings"] = r => r.PCSettings(),
+            ["vr-settings"] = r => r.VRSettings(),
         };
 
         public static IEnumerable<string> Names => Scenarios.Keys;

@@ -4,97 +4,119 @@ using UnityEngine.InputSystem;
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// PlayerInput を使わずに、PC キャラクターの入力をコードで定義して渡す。
+    /// PlayerInput を使わずに、PC キャラクターの入力を <see cref="PCControls"/> から読んで渡す。
     /// 生成したゲーム用 PC リグで使う（既存の PC Local Player は PlayerInput の Unity Events を使う）。
+    /// 設定画面を開いている間は操作を止める。感度・上下反転・走る/しゃがむの押し方は <see cref="GameSettings"/> に従う。
     /// </summary>
     [RequireComponent(typeof(PCPlayerController))]
     public class PCInputRouter : MonoBehaviour
     {
+        [Tooltip("マウスの感度の基準。設定画面の感度（既定 1）を掛ける")]
         [SerializeField] float m_MouseSensitivity = 1f;
+        [Tooltip("右スティックの視点の速さの基準。設定画面の感度（既定 1）を掛ける")]
         [SerializeField] float m_StickLookSpeed = 6f;
 
         PCPlayerController m_Controller;
         PCPlayerPOV m_POV;
-        InputAction m_Move, m_LookMouse, m_LookStick, m_Jump, m_Run, m_Crouch, m_ToggleCursor;
+        InputAction m_LookMouse, m_LookStick;
+        bool m_WasBlocked;
+        // 「切り替え」のときの、走る・しゃがむの今の状態
+        bool m_RunLatched, m_CrouchLatched, m_WasMoving;
 
         void Awake()
         {
             m_Controller = GetComponent<PCPlayerController>();
             m_POV = GetComponent<PCPlayerPOV>();
-
-            m_Move = new InputAction("Move", InputActionType.Value);
-            m_Move.AddCompositeBinding("2DVector")
-                .With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")
-                .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
-            m_Move.AddCompositeBinding("2DVector")
-                .With("Up", "<Keyboard>/upArrow").With("Down", "<Keyboard>/downArrow")
-                .With("Left", "<Keyboard>/leftArrow").With("Right", "<Keyboard>/rightArrow");
-            m_Move.AddBinding("<Gamepad>/leftStick");
-
             m_LookMouse = new InputAction("LookMouse", InputActionType.Value, "<Mouse>/delta");
             m_LookStick = new InputAction("LookStick", InputActionType.Value, "<Gamepad>/rightStick");
-
-            m_Jump = new InputAction("Jump", InputActionType.Button);
-            m_Jump.AddBinding("<Keyboard>/space");
-            m_Jump.AddBinding("<Gamepad>/buttonSouth");
-
-            m_Run = new InputAction("Run", InputActionType.Button);
-            m_Run.AddBinding("<Keyboard>/leftShift");
-            m_Run.AddBinding("<Keyboard>/rightShift");
-            m_Run.AddBinding("<Gamepad>/leftStickPress");
-
-            m_Crouch = new InputAction("Crouch", InputActionType.Button);
-            m_Crouch.AddBinding("<Keyboard>/leftCtrl");
-            m_Crouch.AddBinding("<Keyboard>/rightCtrl");
-            m_Crouch.AddBinding("<Gamepad>/buttonEast");
-
-            m_ToggleCursor = new InputAction("ToggleCursor", InputActionType.Button, "<Keyboard>/escape");
         }
 
         void OnEnable()
         {
-            m_Move.performed += OnMove;
-            m_Move.canceled += OnMove;
-            m_Jump.performed += OnJump;
-            m_ToggleCursor.performed += OnToggleCursor;
-            m_Move.Enable(); m_LookMouse.Enable(); m_LookStick.Enable(); m_Jump.Enable(); m_Run.Enable(); m_Crouch.Enable(); m_ToggleCursor.Enable();
+            PCControls.Move.performed += OnMove;
+            PCControls.Move.canceled += OnMove;
+            PCControls.Jump.performed += OnJump;
+            m_LookMouse.Enable(); m_LookStick.Enable();
         }
 
         void OnDisable()
         {
-            m_Move.performed -= OnMove;
-            m_Move.canceled -= OnMove;
-            m_Jump.performed -= OnJump;
-            m_ToggleCursor.performed -= OnToggleCursor;
-            m_Move.Disable(); m_LookMouse.Disable(); m_LookStick.Disable(); m_Jump.Disable(); m_Run.Disable(); m_Crouch.Disable(); m_ToggleCursor.Disable();
+            PCControls.Move.performed -= OnMove;
+            PCControls.Move.canceled -= OnMove;
+            PCControls.Jump.performed -= OnJump;
+            m_LookMouse.Disable(); m_LookStick.Disable();
         }
 
         void OnDestroy()
         {
-            m_Move.Dispose(); m_LookMouse.Dispose(); m_LookStick.Dispose(); m_Jump.Dispose(); m_Run.Dispose(); m_Crouch.Dispose(); m_ToggleCursor.Dispose();
+            m_LookMouse.Dispose(); m_LookStick.Dispose();
         }
 
-        void OnMove(InputAction.CallbackContext ctx) => m_Controller.OnMove(ctx);
-        void OnJump(InputAction.CallbackContext ctx) => m_Controller.OnJump(ctx);
-
-        void OnToggleCursor(InputAction.CallbackContext ctx)
+        void OnMove(InputAction.CallbackContext ctx)
         {
-            // エディタでマウスを取り戻すため。もう一度押すかクリックで戻る
-            if (m_POV != null) m_POV.enabled = !m_POV.enabled;
+            if (!PCSettingsMenu.IsOpen) m_Controller.OnMove(ctx);
+        }
+
+        void OnJump(InputAction.CallbackContext ctx)
+        {
+            if (!PCSettingsMenu.IsOpen) m_Controller.OnJump(ctx);
         }
 
         void Update()
         {
-            // 押している間だけ走る
-            m_Controller.SetRun(m_Run.IsPressed());
-            m_Controller.SetCrouch(m_Crouch.IsPressed());
+            bool blocked = PCSettingsMenu.IsOpen;
+            if (blocked != m_WasBlocked)
+            {
+                m_WasBlocked = blocked;
+                // 開いたら止まる。閉じたら、押したままのキーの分から動き直す
+                m_Controller.SetMoveInput(blocked ? Vector2.zero : PCControls.Move.ReadValue<Vector2>());
+            }
+            if (blocked)
+            {
+                m_Controller.SetRun(false);
+                if (m_POV != null) m_POV.SetLookInput(Vector2.zero);
+                return;
+            }
+
+            m_Controller.SetRun(ReadRun());
+            m_Controller.SetCrouch(ReadCrouch());
             if (m_POV == null) return;
+            // エディタなどでカーソルが外れたら、クリックで戻す
             if (!m_POV.enabled && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                 m_POV.enabled = true;
 
-            var look = m_LookMouse.ReadValue<Vector2>() * m_MouseSensitivity
-                       + m_LookStick.ReadValue<Vector2>() * (m_StickLookSpeed * 60f * Time.deltaTime);
+            var look = m_LookMouse.ReadValue<Vector2>() * (m_MouseSensitivity * GameSettings.MouseSensitivity.Value)
+                       + m_LookStick.ReadValue<Vector2>() * (m_StickLookSpeed * GameSettings.PadSensitivity.Value * 60f * Time.deltaTime);
+            if (GameSettings.InvertY.Value) look.y = -look.y;
             m_POV.SetLookInput(m_POV.enabled ? look : Vector2.zero);
+        }
+
+        /// <summary>走るか。設定で「押している間」か「切り替え」（押すたびに切り替え、止まると歩きに戻る）。</summary>
+        bool ReadRun()
+        {
+            if (!GameSettings.RunToggle.Value)
+            {
+                m_RunLatched = false;
+                return PCControls.Run.IsPressed();
+            }
+            if (PCControls.Run.WasPressedThisFrame()) m_RunLatched = !m_RunLatched;
+            // 止まる前に押しておいてから歩き出せるよう、動いていたのが止まったときだけ戻す
+            bool moving = PCControls.Move.ReadValue<Vector2>().sqrMagnitude > 0.01f;
+            if (m_WasMoving && !moving) m_RunLatched = false;
+            m_WasMoving = moving;
+            return m_RunLatched;
+        }
+
+        /// <summary>しゃがむか。設定で「押している間」か「切り替え」（押すたびに切り替え）。</summary>
+        bool ReadCrouch()
+        {
+            if (!GameSettings.CrouchToggle.Value)
+            {
+                m_CrouchLatched = false;
+                return PCControls.Crouch.IsPressed();
+            }
+            if (PCControls.Crouch.WasPressedThisFrame()) m_CrouchLatched = !m_CrouchLatched;
+            return m_CrouchLatched;
         }
     }
 }

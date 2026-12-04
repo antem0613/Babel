@@ -76,6 +76,8 @@ namespace Babel.Gameplay
 
         void OnGUI()
         {
+            // 設定画面の上に重ならないように
+            if (PCSettingsMenu.IsOpen) return;
             EnsureStyles();
             var game = GameManager.Instance;
             float w = Screen.width, h = Screen.height;
@@ -99,7 +101,7 @@ namespace Babel.Gameplay
             GUI.Label(new Rect(w / 2 - 10, h / 2 - 12, 20, 24), "+", m_Center);
             var current = m_Interactor != null ? m_Interactor.Current : null;
             if (current != null)
-                Shadowed(new Rect(0, h / 2 + 20, w, 30), $"[E] {current.Prompt}", m_Center);
+                Shadowed(new Rect(0, h / 2 + 20, w, 30), $"[{PCControls.KeyLabel(PCControls.Interact)}] {current.Prompt}", m_Center);
 
             // 上部: お知らせ
             if (!string.IsNullOrEmpty(m_Message) && Time.time < m_MessageUntil)
@@ -137,7 +139,7 @@ namespace Babel.Gameplay
             var emoteSet = PCEmoteController.Local != null ? PCEmoteController.Local.Set : null;
             string emotes = "";
             if (emoteSet != null)
-                for (int i = 0; i < emoteSet.entries.Count && i < 4; i++) emotes += $"[{i + 1}] {emoteSet.entries[i].displayName}   ";
+                for (int i = 0; i < emoteSet.entries.Count && i < 4; i++) emotes += $"[{PCControls.KeyLabel(PCControls.Emote(i))}] {emoteSet.entries[i].displayName}   ";
             if (emotes.Length > 0) Shadowed(new Rect(0, h - 32, w, 22), "エモート: " + emotes, m_Small);
         }
 

@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// 画面中央の先にある <see cref="IInteractable"/> を探し、「使う」(E / ゲームパッド West) で使う。
+    /// 画面中央の先にある <see cref="IInteractable"/> を探し、「使う」(既定は E / ゲームパッド West。設定画面で変えられる) で使う。
     /// 狙っているものが無ければ、手の届く所にあるロープ・ジップライン（つかまっていればそれ）を使う。
     /// </summary>
     public class PCInteractor : MonoBehaviour
@@ -12,7 +12,6 @@ namespace Babel.Gameplay
         [SerializeField] float m_Range = 2.5f;
 
         PCPlayerController m_Controller;
-        InputAction m_Interact;
         static readonly RaycastHit[] s_Hits = new RaycastHit[8];
 
         public IInteractable Current { get; private set; }
@@ -20,15 +19,15 @@ namespace Babel.Gameplay
         void Awake()
         {
             TryGetComponent(out m_Controller);
-            m_Interact = new InputAction("Interact", InputActionType.Button);
-            m_Interact.AddBinding("<Keyboard>/e");
-            m_Interact.AddBinding("<Gamepad>/buttonWest");
-            m_Interact.performed += _ => TryInteract();
         }
 
-        void OnEnable() => m_Interact.Enable();
-        void OnDisable() => m_Interact.Disable();
-        void OnDestroy() => m_Interact.Dispose();
+        void OnEnable() => PCControls.Interact.performed += OnInteract;
+        void OnDisable() => PCControls.Interact.performed -= OnInteract;
+
+        void OnInteract(InputAction.CallbackContext ctx)
+        {
+            if (!PCSettingsMenu.IsOpen) TryInteract();
+        }
 
         void Update()
         {

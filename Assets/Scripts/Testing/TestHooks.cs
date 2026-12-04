@@ -368,6 +368,26 @@ namespace Babel.Testing
             return $"no active Near-Far interactor for {hand}";
         }
 
+        /// <summary>
+        /// settings [open|close] [タブの名前] — 設定画面（PC / VR のどちらか今のリグの方）を開く・閉じる・タブを切り替える。
+        /// 返すのは開いているかと、表示中のタブ。
+        /// </summary>
+        public static string Settings(string[] args)
+        {
+            var pc = Object.FindFirstObjectByType<PCSettingsMenu>();
+            var vr = Object.FindFirstObjectByType<VRSettingsMenu>();
+            if (pc == null && vr == null) return "no settings menu";
+            if (args.Length > 0 && (args[0] == "open" || args[0] == "close"))
+            {
+                bool open = args[0] == "open";
+                if (pc != null) pc.SetOpen(open); else vr.SetOpen(open);
+            }
+            var panel = pc != null ? pc.Panel : vr.Panel;
+            if (args.Length > 1 && panel != null && !panel.Show(string.Join(" ", args, 1, args.Length - 1))) return $"no tab '{args[1]}'";
+            bool isOpen = pc != null ? PCSettingsMenu.IsOpen : vr.IsOpen;
+            return $"{(pc != null ? "pc" : "vr")} open={isOpen} tab={(panel != null && panel.Current != null ? panel.Current.Title : "-")} cursor={Cursor.lockState}";
+        }
+
         /// <summary>run &lt;シナリオ名|all&gt; — <see cref="ScenarioRunner"/> を実行。</summary>
         public static string Run(string[] args)
         {
