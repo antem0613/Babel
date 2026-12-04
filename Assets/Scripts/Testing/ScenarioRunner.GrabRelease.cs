@@ -128,8 +128,9 @@ namespace Babel.Testing
             Check(placer.IsReturning && Miniature().activeSelf && !Ghost().activeSelf, "手をカプセルに戻すと中身が見え、プレビューが消える");
             Check(grid == null || !grid.gameObject.activeSelf, "戻す位置ではマス目も消える");
 
-            // コースから離れた場所でも置けて、マス目も出る
-            AimAt(Game.Track.Center + new Vector3(20f, 8f, 20f));
+            // コースから離れた場所でも（高さが今と次のチェックポイントの間なら）置けて、マス目も出る
+            PlacementRules.TryGetHeightRange(out float low, out _);
+            AimAt(Game.Track.Center + new Vector3(20f, 0f, 20f) + Vector3.up * (low + 0.5f - Game.Track.Center.y));
             yield return new WaitForSeconds(0.2f);
             Check(grid != null && grid.gameObject.activeSelf && gridMesh.bounds.size.x > 0.1f && gridMesh.bounds.size.y > 0.1f,
                 $"離れた場所でもマス目が出る（大きさ {(gridMesh != null ? gridMesh.bounds.size : Vector3.zero)}）");
@@ -146,6 +147,36 @@ namespace Babel.Testing
             yield return Release();
             Check(!placer.IsActive && inv.Count == countBefore && registry.Count == piecesBefore, $"カプセルで離すと置かずに戻る（{inv.Count}/{countBefore}, {registry.Count}/{piecesBefore}）");
             Check(Miniature() != null && Miniature().activeSelf, "戻したあとカプセルの中身が見える");
+
+            // --- 持ち替え（左スティック前後と同じ処理を直接呼ぶ） ---
+            if (inv.Count >= 2)
+            {
+                yield return Grab();
+                AimAt(FreeSpot());
+                yield return new WaitForSeconds(0.2f);
+                Check(placer.CanSwitch, "ほかに物があれば持ち替えられる");
+                placer.Switch(1);
+                yield return new WaitForSeconds(0.2f);
+                int next = (slot + 1) % inv.Count;
+                Check(placer.IsActive && placer.ActiveSlot == next && placer.GrabbedSlot == slot && placer.CurrentItemName == Game.Catalog.Get(inv[next]).displayName,
+                    $"次の物に持ち替わる（持っている {placer.ActiveSlot} / 掴んでいるカプセル {placer.GrabbedSlot}）");
+                Check(Miniature().activeSelf && !capsules.GetChild(next).Find("Miniature").gameObject.activeSelf, "持ち替えると、持っている物のカプセルの中身が隠れ、元のカプセルの中身は見える");
+                placer.Switch(-1);
+                yield return new WaitForSeconds(0.2f);
+                Check(placer.ActiveSlot == slot, "前の物に戻せる");
+                placer.Switch(-1);
+                yield return new WaitForSeconds(0.2f);
+                int prev = (slot - 1 + inv.Count) % inv.Count;
+                Check(placer.ActiveSlot == prev, $"前へ回すと端から反対側へ回る（{placer.ActiveSlot} / {prev}）");
+                // 持ち替えた物のカプセルに手を戻して離すと、置かずに戻る（掴んでいるのは元のカプセル）
+                hand.position += view.ExpandedSlotPosition(prev) - interactor.transform.position;
+                yield return new WaitForSeconds(0.4f);
+                hand.position += capsules.GetChild(prev).position - interactor.transform.position;
+                yield return new WaitForSeconds(0.1f);
+                Check(placer.IsReturning, "持ち替えた物のカプセルに手を戻すと、戻す扱いになる");
+                yield return Release();
+                Check(!placer.IsActive && inv.Count == countBefore && registry.Count == piecesBefore, "持ち替えた物をカプセルで離すと置かずに戻る");
+            }
 
             // --- 置く ---
             yield return Grab();

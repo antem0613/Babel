@@ -19,6 +19,7 @@ namespace Babel.Gameplay
         SocketUsed,
         ZiplineOutOfRange,
         ZiplineCanConnect,
+        OutOfHeightRange,
     }
 
     public static class PlacementResultText
@@ -39,6 +40,7 @@ namespace Babel.Gameplay
             PlacementResult.SocketUsed => "そのソケットはもう使われています",
             PlacementResult.ZiplineOutOfRange => "長さか傾きが範囲の外です",
             PlacementResult.ZiplineCanConnect => "つなげられる場所があります",
+            PlacementResult.OutOfHeightRange => "今のチェックポイントと次のチェックポイントの間の高さに置いてください",
             _ => r.ToString(),
         };
     }
@@ -76,6 +78,11 @@ namespace Babel.Gameplay
 
             var bounds = def.GetBounds(variant);
 
+            // 回転は Y 軸まわりだけなので、高さの範囲は位置と箱の上下で決まる
+            if (TryGetHeightRange(out float low, out float high) &&
+                (position.y + bounds.max.y < low || position.y + bounds.min.y > high))
+                return PlacementResult.OutOfHeightRange;
+
             if (OverlapsAnyPlayer(bounds, position, rotation, 0f))
                 return PlacementResult.OverlapsPlayer;
 
@@ -92,6 +99,26 @@ namespace Babel.Gameplay
             if (def is AttachmentDefinition attachment && !HasSupport(attachment, position, rotation))
                 return PlacementResult.NoSupport;
             return PlacementResult.Ok;
+        }
+
+        /// <summary>
+        /// 道を置ける高さの範囲。下は今の復帰先（通過した最後のチェックポイント、まだなら PC のスポーン）、
+        /// 上は次の目標（次のチェックポイント、ゴールが有効ならゴール）。次が無ければ上は無制限。
+        /// 道の箱がこの範囲に少しでも掛かっていれば置ける。ゲーム中でなければ false（制限しない）。
+        /// </summary>
+        public static bool TryGetHeightRange(out float low, out float high)
+        {
+            low = float.NegativeInfinity;
+            high = float.PositiveInfinity;
+            var game = GameManager.Instance;
+            var track = game != null ? game.Track : null;
+            if (game == null || !game.IsSpawned || track == null) return false;
+
+            int current = game.CurrentCheckpoint;
+            low = track.RespawnPoint(current, game.Rules).y;
+            Checkpoint next = game.IsGoalActive ? track.goal : track.GetCheckpoint(current + 1, game.Rules);
+            if (next != null) high = (next.respawnPoint != null ? next.respawnPoint : next.transform).position.y;
+            return true;
         }
 
         static readonly RaycastHit[] s_RayHits = new RaycastHit[16];

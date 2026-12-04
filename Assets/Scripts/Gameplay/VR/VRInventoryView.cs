@@ -353,9 +353,11 @@ namespace Babel.Gameplay
 
         void OnRelease(int index, SelectExitEventArgs args)
         {
-            if (index >= m_Slots.Count || m_Placer.ActiveSlot != index) return;
-            // 離した瞬間の位置で判定し直す（直前のフレームの判定に頼らない）
-            m_Placer.SetReturning(IsReturning(m_Slots[index], args.interactorObject.transform.position));
+            if (index >= m_Slots.Count || m_Placer.GrabbedSlot != index) return;
+            // 離した瞬間の位置で判定し直す（直前のフレームの判定に頼らない）。持ち替えていたら、いま持っている物のカプセルに戻すか
+            int active = m_Placer.ActiveSlot;
+            if (active >= 0 && active < m_Slots.Count)
+                m_Placer.SetReturning(IsReturning(m_Slots[active], args.interactorObject.transform.position));
             m_Placer.Release(index, args.isCanceled);
         }
     }

@@ -13,7 +13,11 @@ namespace Babel.Gameplay
     /// グリップを離すと確定する。破壊アイテムを掴んでいるときは、手のレイで狙った道を赤く示し、離すと壊す。
     /// 手をカプセルに戻して（またはレイでカプセルを指して）離すと、何もせずカプセルに戻す。
     ///
-    /// 操作: グリップ = 掴む / 離す = 確定 / スティック左右 = 90° 回転
+    /// 操作: グリップ = 掴む / 離す = 確定 / 掴んでいる手のスティック左右 = 90° 回転 /
+    /// 右スティック前後 = 掴んでいる物を手のレイの向きに遠ざける・近づける（いちばん近くて手元、
+    /// いちばん遠くて VR プレイヤーの中心から <see cref="m_MaxReach"/> まで） /
+    /// 左スティック前後 = 持っている物をインベントリの次・前の物に持ち替える（ジップラインの 2 本目を持っている間と、
+    /// ほかに物が無いときはできない）。持ち替えても、離すときは最初に掴んだカプセルの掴みで判定する
     ///
     /// ジップラインは 2 段階で置く: カプセルを掴んで道のソケットにかざして離すと 1 本目のゲートの場所が決まり、
     /// そのまま 2 本目のゲートがケーブルでつながった状態で手に付いてくる（掴み直さない）。
@@ -28,8 +32,15 @@ namespace Babel.Gameplay
         [Tooltip("破壊アイテムのレイの長さの上限（m、等倍のとき）")]
         [SerializeField] float m_MaxRayDistance = 40f;
 
+        [Tooltip("掴んでいる物を右スティック前後で動かす速さ（m/秒、等倍のとき）")]
+        [SerializeField] float m_PushSpeed = 1.5f;
+        [Tooltip("掴んでいる物を遠ざけられる、VR プレイヤー（頭）の真下の軸からの水平距離の上限（m、等倍のとき）")]
+        [SerializeField] float m_MaxReach = 1.2f;
+
         Mode m_Mode;
         int m_Slot = -1;
+        int m_GrabbedSlot = -1; // 実際に掴んでいるカプセル（持ち替えても変わらない）
+        bool m_SwitchLatched;
         int m_ItemId;
         int m_Variant;
         ItemDefinition m_Item;
@@ -37,6 +48,7 @@ namespace Babel.Gameplay
         byte m_RotationStep;
         bool m_StickLatched;
         bool m_Returning;
+        float m_Push; // 手からレイの向きに離した距離（等倍の m）
 
         GameObject m_Ghost;
         GameObject m_TargetMarker;
@@ -60,6 +72,8 @@ namespace Babel.Gameplay
 
         public bool IsActive => m_Mode != Mode.None;
         public int ActiveSlot => m_Slot;
+        /// <summary>手で掴んでいるカプセルの番号。持ち替えると <see cref="ActiveSlot"/> と違うことがある。</summary>
+        public int GrabbedSlot => m_GrabbedSlot;
         public PlacementResult LastResult => m_LastResult;
         public string CurrentItemName => m_Item != null ? m_Item.displayName : "";
         /// <summary>相手に見せる今のプレビュー。道を掴んでいて、プレビューを出しているときだけ中身がある。</summary>
@@ -137,38 +151,49 @@ namespace Babel.Gameplay
         public void Begin(int slot, int itemId, IXRInteractor interactor)
         {
             var game = GameManager.Instance;
-            if (game == null || game.Catalog == null) return;
-            var item = game.Catalog.Get(itemId);
-            if (item == null) return;
+            if (game == null || game.Catalog == null || game.Catalog.Get(itemId) == null) return;
 
             Cancel();
+            m_Interactor = interactor;
+            m_GrabbedSlot = slot;
+            m_StickLatched = true; // 掴んだ瞬間のスティック入力で回らないように
+            m_SwitchLatched = true;
+            m_Push = 0f;
+            if (!Setup(slot, itemId))
+            {
+                Cancel();
+                return;
+            }
+            SetLocomotionEnabled(false);
+        }
+
+        /// <summary>スロットの物を持った状態（プレビュー等）を作る。掴んだときと持ち替えたときに使う。</summary>
+        bool Setup(int slot, int itemId)
+        {
+            var game = GameManager.Instance;
+            var item = game != null && game.Catalog != null ? game.Catalog.Get(itemId) : null;
+            if (item == null) return false;
+
             m_Slot = slot;
             m_ItemId = itemId;
             var inv = VRInventory.Instance;
             m_Variant = inv != null && slot >= 0 && slot < inv.Count && inv[slot] == itemId ? inv.VariantAt(slot) : 0;
             m_Item = item;
-            m_Interactor = interactor;
-            m_StickLatched = true; // 掴んだ瞬間のスティック入力で回らないように
+            var visuals = VisualSettings.Current;
 
             if (item is ZiplineDefinition zip)
             {
                 ClearPendingZipline();
                 m_Mode = Mode.ZipA;
-                var visuals = VisualSettings.Current;
                 m_Ghost = zip.prefab != null ? PieceVisualFactory.CreateStripped(zip.prefab, null, $"Ghost {zip.displayName}") : new GameObject("Ghost Zipline");
                 m_Ghost.AddComponent<PlacementIgnore>();
                 PieceVisualFactory.ApplyMaterial(m_Ghost, visuals.TransparentFront, visuals.ghostValid);
             }
             else if (item is PathPieceDefinition path)
             {
-                m_Mode = Mode.Place;
-                var visuals = VisualSettings.Current;
                 m_Ghost = path.Create(m_Variant, null, true, $"Ghost {path.displayName}");
-                if (m_Ghost == null)
-                {
-                    m_Mode = Mode.None;
-                    return;
-                }
+                if (m_Ghost == null) return false;
+                m_Mode = Mode.Place;
                 m_Ghost.AddComponent<PlacementIgnore>();
                 // マス目より手前に描く（マス目の線がプレビューの上に出ない）
                 PieceVisualFactory.ApplyMaterial(m_Ghost, visuals.TransparentFront, visuals.ghostValid);
@@ -177,7 +202,6 @@ namespace Babel.Gameplay
             else if (item is DestroyerDefinition)
             {
                 m_Mode = Mode.Destroy;
-                var visuals = VisualSettings.Current;
                 m_TargetMarker = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 m_TargetMarker.name = "Destroy Target";
                 Destroy(m_TargetMarker.GetComponent<Collider>());
@@ -185,13 +209,41 @@ namespace Babel.Gameplay
                 PieceVisualFactory.ApplyMaterial(m_TargetMarker, visuals.Transparent, visuals.destroyTarget);
                 m_TargetMarker.SetActive(false);
             }
-            else
-            {
-                m_Mode = Mode.None;
-                return;
-            }
+            else return false;
+            return true;
+        }
 
-            SetLocomotionEnabled(false);
+        /// <summary>持ち替えできるか（ジップラインの続きを置いている途中でなく、ほかに物がある）。</summary>
+        public bool CanSwitch
+        {
+            get
+            {
+                var inv = VRInventory.Instance;
+                return m_Mode != Mode.None && m_Mode != Mode.ZipB && m_PendingSlot < 0 && inv != null && inv.Count > 1;
+            }
+        }
+
+        /// <summary>インベントリの次（dir = 1）・前（dir = -1）の物に持ち替える。向き・距離はそのまま。</summary>
+        public bool Switch(int dir)
+        {
+            if (!CanSwitch) return false;
+            var inv = VRInventory.Instance;
+            int n = inv.Count;
+            for (int k = 1; k < n; k++)
+            {
+                int index = ((m_Slot + dir * k) % n + n) % n;
+                int id = inv[index];
+                if (id <= 0 || GameManager.Instance.Catalog.Get(id) == null) continue;
+                ClearHeldVisuals();
+                if (!Setup(index, id))
+                {
+                    Cancel();
+                    return false;
+                }
+                Haptic(0.15f, 0.04f);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>手がカプセルに戻っているか。戻っている間はプレビューを隠し、離すとカプセルに戻す。</summary>
@@ -203,7 +255,7 @@ namespace Babel.Gameplay
         {
             // 2 本目を持っている間は、カプセルの掴む・離すではなくグリップの入力で確定する（Update で見る）
             if (m_Mode == Mode.ZipB) return;
-            if (slot != m_Slot || m_Mode == Mode.None) return;
+            if (slot != m_GrabbedSlot || m_Mode == Mode.None) return;
             if (canceled) { Cancel(); return; }
             if (m_Returning)
             {
@@ -279,18 +331,27 @@ namespace Babel.Gameplay
         {
             m_Mode = Mode.None;
             m_Slot = -1;
+            m_GrabbedSlot = -1;
             m_Item = null;
             m_Interactor = null;
-            m_Target = null;
             m_Returning = false;
+            m_Push = 0f;
+            ClearHeldVisuals();
+            SetLocomotionEnabled(true);
+        }
+
+        /// <summary>持っている物のプレビュー・狙いの表示を消す。</summary>
+        void ClearHeldVisuals()
+        {
+            m_Target = null;
             if (m_Ghost != null) Destroy(m_Ghost);
             if (m_ZipLine != null) Destroy(m_ZipLine);
             m_ZipHasTarget = false;
             if (m_TargetMarker != null) Destroy(m_TargetMarker);
             if (m_Grid != null) m_Grid.Hide();
             m_Ghost = null;
+            m_ZipLine = null;
             m_TargetMarker = null;
-            SetLocomotionEnabled(true);
         }
 
         void ClearPendingZipline()
@@ -443,14 +504,50 @@ namespace Babel.Gameplay
             }
             if (m_ZipLine != null) m_ZipLine.SetActive(true);
 
-            if (m_Mode == Mode.Place) UpdatePlace(HandPosition());
-            else if (IsZipline) UpdateZip(HandPosition());
+            if (m_Mode == Mode.Place) UpdatePlace(HeldPosition(origin, direction));
+            else if (IsZipline) UpdateZip(HeldPosition(origin, direction));
             else UpdateDestroy(origin, direction);
             if (m_Mode == Mode.ZipB) UpdateZiplineGrip();
         }
 
         /// <summary>掴んでいる手（インタラクター）の位置。</summary>
         Vector3 HandPosition() => m_Interactor != null && m_Interactor.transform != null ? m_Interactor.transform.position : transform.position;
+
+        /// <summary>
+        /// 掴んでいる物の位置。手からレイの向きに <see cref="m_Push"/> だけ離す。
+        /// VR プレイヤーの中心から水平に <see cref="m_MaxReach"/> を超える分は、押しても進まない。
+        /// </summary>
+        Vector3 HeldPosition(Vector3 rayOrigin, Vector3 direction)
+        {
+            var hand = HandPosition();
+            float scale = Scale;
+            float limit = MaxPush(hand, direction, m_MaxReach * scale) / scale;
+            m_Push = Mathf.Clamp(m_Push, 0f, Mathf.Max(0f, limit));
+            return hand + direction * (m_Push * scale);
+        }
+
+        /// <summary>手からレイの向きに進めて、頭の真下の軸からの水平距離が reach に収まる最大の距離（ワールドの m）。</summary>
+        float MaxPush(Vector3 hand, Vector3 direction, float reach)
+        {
+            var head = Head();
+            if (head == null) return reach;
+            var p = new Vector2(hand.x - head.position.x, hand.z - head.position.z);
+            var d = new Vector2(direction.x, direction.z);
+            float a = d.sqrMagnitude;
+            float c = p.sqrMagnitude - reach * reach;
+            if (c >= 0f) return 0f; // 手がすでに範囲の外: 手元から動かさない
+            // 真上・真下を向いているときは水平に進まないので、上限の長さだけ進める
+            if (a < 1e-4f) return reach;
+            float b = Vector2.Dot(p, d);
+            return (-b + Mathf.Sqrt(b * b - a * c)) / a;
+        }
+
+        Transform Head()
+        {
+            var origin = GetComponentInParent<Unity.XR.CoreUtils.XROrigin>();
+            if (origin != null && origin.Camera != null) return origin.Camera.transform;
+            return Camera.main != null ? Camera.main.transform : null;
+        }
 
         void GetRay(out Vector3 origin, out Vector3 direction)
         {
@@ -481,6 +578,28 @@ namespace Babel.Gameplay
                 m_StickLatched = false;
             }
 
+            // 左スティック前後: インベントリの次・前の物に持ち替える（左手で掴んでいるときの左右は回転）
+            var left = m_LeftStick.ReadValue<Vector2>();
+            if (Mathf.Abs(left.y) > 0.7f && Mathf.Abs(left.y) > Mathf.Abs(left.x))
+            {
+                if (!m_SwitchLatched)
+                {
+                    m_SwitchLatched = true;
+                    Switch(left.y > 0f ? 1 : -1);
+                }
+            }
+            else if (Mathf.Abs(left.y) < 0.3f)
+            {
+                m_SwitchLatched = false;
+            }
+
+            // 右スティック前後: 掴んでいる物を遠ざける・近づける（左右に倒しているときは回転なので動かさない）
+            if (m_Mode == Mode.Place || IsZipline)
+            {
+                var push = m_RightStick.ReadValue<Vector2>();
+                if (Mathf.Abs(push.y) > 0.2f && Mathf.Abs(push.y) > Mathf.Abs(push.x))
+                    m_Push += push.y * m_PushSpeed * Time.deltaTime; // 上限は HeldPosition で切る
+            }
         }
 
         bool Raycast(Vector3 origin, Vector3 direction, float maxDistance, out RaycastHit best)

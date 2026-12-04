@@ -411,11 +411,21 @@ namespace Babel.Testing
             Action<PlacementResult> onAnswer = r => answered = (int)r;
             inv.RequestAnswered += onAnswer;
 
-            // コースから離れた場所（置ける場所に制限は無い）
+            // 置ける高さ: 今の復帰先から次のチェックポイントまで
+            Check(PlacementRules.TryGetHeightRange(out float low, out float high), "ゲーム中は置ける高さの範囲がある");
             int slot = FirstPathSlot();
+            var def = Game.Catalog.Get(inv[slot]) as PathPieceDefinition;
+            var far = Game.Track.Center + new Vector3(30f, 0f, 30f);
+            Check(PlacementRules.Validate(def, inv.VariantAt(slot), new Vector3(far.x, low - 20f, far.z), Quaternion.identity) == PlacementResult.OutOfHeightRange,
+                "復帰先のチェックポイントより下には置けない");
+            if (!float.IsPositiveInfinity(high))
+                Check(PlacementRules.Validate(def, inv.VariantAt(slot), new Vector3(far.x, high + 20f, far.z), Quaternion.identity) == PlacementResult.OutOfHeightRange,
+                    "次のチェックポイントより上には置けない");
+
+            // コースから水平に離れた場所（高さが範囲内なら水平方向の制限は無い）
             int before = registry.Count;
             answered = -1;
-            RequestPlace(slot, Game.Track.Center + new Vector3(30f, 10f, 30f), 0);
+            RequestPlace(slot, new Vector3(far.x, low + 0.5f, far.z), 0);
             yield return new WaitForSeconds(0.4f);
             Check(answered == (int)PlacementResult.Ok, $"コースから離れた場所にも置ける ({(PlacementResult)answered})");
             Check(registry.Count == before + 1, "離れた場所に置いた道も増える");
