@@ -214,7 +214,7 @@ namespace Babel.EditorTools
             Piece(10, "ButtonDoor", "ボタンとびら", 3, d3, new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 5), s_M.path);
-                var button = AddButton(r, new Vector3(-0.7f, 0.5f, -1.8f), SwitchMode.Timed, 6f, "とびらを開ける（{秒} 秒）");
+                var button = AddButton(r, new Vector3(-0.7f, 0.5f, -1.8f), SwitchMode.Timed, 6f, "押す");
                 AddDoor(r, new Vector3(0, 0.5f, 1f), button, s_M.door);
                 Tune(r, button, "duration", 4.5f, 7f, 0.5f, harderWhenHigh: false);
             }, style: PieceStyle.Puzzle);
@@ -224,7 +224,7 @@ namespace Babel.EditorTools
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -4f), new Vector3(2, 0.5f, 1.5f), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 4f), new Vector3(2, 0.5f, 1.5f), s_M.path);
-                var button = AddButton(r, new Vector3(0.7f, 0.5f, -4.35f), SwitchMode.Timed, 5f, "はしを出す（{秒} 秒）");
+                var button = AddButton(r, new Vector3(0.7f, 0.5f, -4.35f), SwitchMode.Timed, 5f, "押す");
                 Tune(r, button, "duration", 3.5f, 6f, 0.5f, harderWhenHigh: false);
                 AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 6.5f), button, s_M.pathDark, s_M.ghost[ColorId.Yellow]);
             }, style: PieceStyle.Puzzle);
@@ -307,7 +307,7 @@ namespace Babel.EditorTools
             Piece(17, "ComboDoor", "いっしょにあける", 5, d5, new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 5), s_M.path);
-                var button = AddButton(r, new Vector3(0.7f, 0.5f, -1.8f), SwitchMode.Timed, 6f, "ボタン（色ボタンと同時に・{秒} 秒）");
+                var button = AddButton(r, new Vector3(0.7f, 0.5f, -1.8f), SwitchMode.Timed, 6f, "押す");
                 Tune(r, button, "duration", 4f, 7f, 0.5f, harderWhenHigh: false);
                 var red = AddColorPole(r, new Vector3(-0.8f, 0.5f, -2.2f), ColorId.Red, SwitchMode.Hold, 0f);
                 var gate = r.gameObject.AddComponent<LogicGate>();

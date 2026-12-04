@@ -276,18 +276,22 @@ namespace Babel.Testing
             var reverse = conveyor.GetComponentsInChildren<ColorReceiver>().First();
             if (reverse.IsOn) yield return PressColor(C(conveyor, ColorId.Yellow));
 
-            var belt = conveyor.TransformPoint(new Vector3(0, 0.45f, 0));
-            yield return TeleportAndSettle(belt);
+            // ベルトは速い（走るより速い）ので、流れる先の反対側の端から 0.5 秒だけ測る
+            var beltFar = conveyor.TransformPoint(new Vector3(0, 0.45f, 2.8f));
+            var beltNear = conveyor.TransformPoint(new Vector3(0, 0.45f, -2.8f));
+            PC.Teleport(beltFar, Quaternion.identity);
+            yield return WaitGrounded(1f);
             float z0 = PC.transform.position.z;
-            yield return new WaitForSeconds(1f);
+            yield return new WaitForSeconds(0.5f);
             float dz = PC.transform.position.z - z0;
             Check(dz < -1.2f, $"ベルトコンベアで手前へ流される（{dz:0.0}m）");
 
             yield return PressColor(C(conveyor, ColorId.Yellow));
             Check(reverse.IsOn, "黄色で流れの向きが切り替わる");
-            yield return TeleportAndSettle(belt);
+            PC.Teleport(beltNear, Quaternion.identity);
+            yield return WaitGrounded(1f);
             z0 = PC.transform.position.z;
-            yield return new WaitForSeconds(1f);
+            yield return new WaitForSeconds(0.5f);
             dz = PC.transform.position.z - z0;
             Check(dz > 1.2f, $"切り替えると奥へ流れる（{dz:0.0}m）");
             yield return PressColor(C(conveyor, ColorId.Yellow));

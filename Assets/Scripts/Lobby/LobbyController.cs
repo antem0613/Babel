@@ -238,7 +238,7 @@ public class LobbyController : MonoBehaviour
             {
                 // 自分で抜けたのではない。理由を失敗パネルに出す（OK で一覧に戻る）
                 Fail(m_LanClient
-                    ? "ホストが部屋を閉じたため、部屋から出ました"
+                    ? "ホストが切断しました"
                     : "部屋との接続が切れました");
             }
         }
@@ -351,7 +351,7 @@ public class LobbyController : MonoBehaviour
         RoomName = roomName;
         if (!UseLan())
         {
-            Fail("LAN に切り替えられませんでした（接続中は切り替えられません）");
+            Fail("LAN に切り替えられませんでした");
             return false;
         }
         return HostLan(roomName);
@@ -385,7 +385,7 @@ public class LobbyController : MonoBehaviour
     {
         if (!UseLan())
         {
-            Fail("LAN に切り替えられませんでした（接続中は切り替えられません）");
+            Fail("LAN に切り替えられませんでした");
             return false;
         }
         var transport = NetworkManager.Singleton != null ? NetworkManager.Singleton.NetworkConfig.NetworkTransport as UnityTransport : null;
@@ -403,7 +403,7 @@ public class LobbyController : MonoBehaviour
     {
         var session = NetworkGameManager.Instance != null ? NetworkGameManager.Instance.sessionManager : null;
         if (session != null && session.UseOnline()) return true;
-        Fail("オンラインにつながっていません。LAN で部屋を作るか、同じネットワークの部屋に入ってください");
+        Fail("オフラインです");
         return false;
     }
 
@@ -539,9 +539,10 @@ public class LobbyController : MonoBehaviour
 
         if (pc > 1) return (false, "PC のプレイヤーが 2 人います");
         if (vr > 1) return (false, "VR のプレイヤーが 2 人います");
-        if (pc == 0) return (false, "PC プレイヤーを待っています");
-        if (vr == 0) return (false, "VR プレイヤーを待っています");
-        if (!NetworkGameManager.HasGameAuthority) return (false, "部屋を作った人が開始します");
+        if (pc == 0) return (false, "待機中");
+        if (vr == 0) return (false, "待機中");
+        // 部屋を作った人以外は、押せない「開始」ボタンだけを出す（理由は出さない）
+        if (!NetworkGameManager.HasGameAuthority) return (false, "");
         return (true, "");
     }
 

@@ -75,7 +75,7 @@ namespace Babel.Gameplay
         // ---- 「使う」 ----
 
         static PCPlayerController LocalPC => PCPlayerController.Local;
-        public string Prompt => LocalPC != null && LocalPC.CurrentSwing == this ? "ロープから手を離す" : "ロープにつかまる";
+        public string Prompt => LocalPC != null && LocalPC.CurrentSwing == this ? "離す" : "掴まる";
         public bool CanInteract => LocalPC != null && (LocalPC.CurrentSwing == this || DistanceFrom(LocalPC.HandPosition) <= grabRadius);
         public void Interact() => LocalPC?.UseSwing(this);
 

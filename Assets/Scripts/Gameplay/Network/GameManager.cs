@@ -255,7 +255,7 @@ namespace Babel.Gameplay
             m_PartnerMissingTimer += Time.deltaTime;
             if (m_PartnerMissingTimer < 1f) return;
             m_BothWerePresent = false;
-            AnnounceRpc("相手が抜けました。待機画面へ戻ります");
+            AnnounceRpc("待機画面へ戻ります");
             m_ReturnAt = Time.time + m_PartnerLeftReturnDelay;
         }
 
@@ -337,10 +337,7 @@ namespace Babel.Gameplay
             AuthorityRefill(m_Rules.refillPerCheckpoint);
             VRInventory.Instance?.AuthorityTakeSnapshot();
 
-            string msg = Mode == GameMode.Normal
-                ? (IsGoalActive ? $"チェックポイント {index + 1}/{CheckpointsToClear} 通過！ゴールが開きました" : $"チェックポイント {index + 1}/{CheckpointsToClear} 通過！")
-                : $"チェックポイント {index + 1} 通過！";
-            AnnounceRpc(msg);
+            // チェックポイント通過のお知らせは出さない
         }
 
         void AuthorityReachGoal()
@@ -356,7 +353,8 @@ namespace Babel.Gameplay
             if (m_State.Value != GameState.Playing) return;
             m_GameOverTime.Value = Now;
             m_State.Value = GameState.GameOver;
-            AnnounceRpc(Mode == GameMode.Normal ? $"ゲームオーバー: {reason}（チェックポイントからやり直します）" : $"ゲームオーバー: {reason}");
+            // お知らせは出さない（画面中央の GAME OVER だけ）。理由はログにだけ残す
+            Debug.Log($"[Game] ゲームオーバー: {reason}");
         }
 
         /// <summary>通常モードのリトライ: 今の区間に置いた道を消し、インベントリをチェックポイント時点に戻す。</summary>
@@ -373,7 +371,7 @@ namespace Babel.Gameplay
                 RisingFloor.Instance?.AuthorityOnRetry(pose.position.y);
                 RespawnPCRpc(pose.position, pose.rotation);
             }
-            AnnounceRpc("リトライ！");
+            // チェックポイントからの復帰ではお知らせを出さない
         }
 
         /// <summary>権限者用。他のシステム（せり上がる床など）からゲームオーバーにする。</summary>

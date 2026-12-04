@@ -620,8 +620,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCButton
   mode: 2
   duration: 6
-  prompt: "\u30DC\u30BF\u30F3\uFF08\u8272\u30DC\u30BF\u30F3\u3068\u540C\u6642\u306B\u30FB{\u79D2}
-    \u79D2\uFF09"
+  prompt: "\u62BC\u3059"
 --- !u!1 &5830472666165718578
 GameObject:
   m_ObjectHideFlags: 0

@@ -530,7 +530,7 @@ namespace Babel.EditorTools
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -4.25f), new Vector3(2, 0.5f, 2), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 4.25f), new Vector3(2, 0.5f, 2), s_M.path);
-                var button = AddButton(r, new Vector3(0.7f, 0.5f, -4.85f), SwitchMode.Timed, 2.3f, "はしを出す（{秒} 秒・走って渡る）");
+                var button = AddButton(r, new Vector3(0.7f, 0.5f, -4.85f), SwitchMode.Timed, 2.3f, "押す");
                 Tune(r, button, "duration", 2.1f, 2.6f, 0.1f, harderWhenHigh: false);
                 AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 6.5f), button, s_M.pathDark, s_M.ghost[ColorId.Yellow]);
             }, style: PieceStyle.Athletic);

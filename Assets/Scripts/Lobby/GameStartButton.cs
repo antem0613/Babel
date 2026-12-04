@@ -16,6 +16,9 @@ public class GameStartButton : MonoBehaviour
     [SerializeField, Tooltip("押せない理由を出すラベル。未指定ならボタン内のテキストを使う（押せるときは元の文字に戻す）。")]
     TMP_Text m_StatusLabel;
 
+    [SerializeField, Tooltip("押せるとき（と、理由を出さずに押せないとき）のボタンの文字")]
+    string m_ReadyLabel = "開始";
+
     [SerializeField, Tooltip("状態を確かめる間隔（秒）")]
     float m_PollInterval = 0.25f;
 
@@ -65,7 +68,7 @@ public class GameStartButton : MonoBehaviour
         }
         else if (m_ButtonLabel != null)
         {
-            m_ButtonLabel.text = ready || string.IsNullOrEmpty(reason) ? m_OriginalLabel : reason;
+            m_ButtonLabel.text = ready || string.IsNullOrEmpty(reason) ? (string.IsNullOrEmpty(m_ReadyLabel) ? m_OriginalLabel : m_ReadyLabel) : reason;
         }
     }
 

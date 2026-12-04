@@ -15,7 +15,7 @@ namespace Babel.Gameplay
         public SwitchMode mode = SwitchMode.Toggle;
         [Min(0.1f)] public float duration = 5f;
         [Tooltip("{秒} はボタンの時間に置き換わる")]
-        public string prompt = "ボタンを押す";
+        public string prompt = "押す";
 
         public string Prompt => prompt.Replace("{秒}", duration.ToString("0.#"));
         public bool CanInteract => Store != null && Store.IsSpawned;

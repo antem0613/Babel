@@ -70,7 +70,7 @@ namespace Babel.Testing
             var bridgeGo = bridgeDef.Create(bv, null, false, "PromptTest");
             bridgeGo.transform.position = new Vector3(0, -300, 0);
             var btn = bridgeGo.GetComponentInChildren<PCButton>();
-            Check(btn.Prompt.Contains($"{btn.duration:0.#} 秒") && !btn.Prompt.Contains("{"), $"ボタンの案内にそのパターンの時間が出る（{btn.Prompt}）");
+            Check(btn.Prompt == "押す", $"ボタンの案内は「押す」だけ（{btn.Prompt}）");
             Object.Destroy(bridgeGo);
 
             // 抽選でパターン番号付きで出る

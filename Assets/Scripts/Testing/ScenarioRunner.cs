@@ -646,7 +646,10 @@ namespace Babel.Testing
             if (Game.Rules.stuckTimeout <= 40f)
             {
                 Game.SendDebugCommand(DebugCommand.ClearInventory);
-                float t = 0;
+                yield return new WaitForSeconds(0.5f);
+                var vrStatus = FindFirstObjectByType<VRStatusDisplay>();
+                if (vrStatus != null) Check(vrStatus.IsStuckGaugeShowing, "アイテム切れの間は VR に詰みまでのゲージが出る");
+                float t = 0.5f;
                 while (Game.State == GameState.Playing && t < Game.Rules.stuckTimeout + 3f) { t += Time.deltaTime; yield return null; }
                 Check(Game.State == GameState.GameOver, $"アイテム切れで {Game.Rules.stuckTimeout} 秒動けないとゲームオーバー（{t:0.0}s）");
                 yield return new WaitForSeconds(Game.Rules.gameOverDelay + 0.6f);

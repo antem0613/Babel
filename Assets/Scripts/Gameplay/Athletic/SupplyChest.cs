@@ -34,7 +34,7 @@ namespace Babel.Gameplay
         bool m_Dimmed;
         bool m_LidCaptured;
 
-        public string Prompt => $"{label}を開ける（VR のアイテム +{count}）";
+        public string Prompt => "開ける";
 
         public bool CanInteract => Store != null && Store.IsSpawned && !IsOn && !GroupTaken();
 

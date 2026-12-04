@@ -234,7 +234,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCButton
   mode: 2
   duration: 5
-  prompt: "\u306F\u3057\u3092\u51FA\u3059\uFF08{\u79D2} \u79D2\uFF09"
+  prompt: "\u62BC\u3059"
 --- !u!1 &3415755002699632639
 GameObject:
   m_ObjectHideFlags: 0
