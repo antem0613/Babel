@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: 27_CrumbleFloor
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 27
-  displayName: "\u304F\u305A\u308C\u308B\u3086\u304B"
+  displayName: "\u304F\u305A\u308C\u308B\u3086\u304B\uFF08\u65E7\uFF09"
   capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
-  weight: 1
+  weight: 0
   prefab: {fileID: 122522010358439629, guid: e4d14528e82c38c4db04124d5910f1ed, type: 3}
   miniature: {fileID: 0}
   difficulty: 3
@@ -24,3 +24,4 @@ MonoBehaviour:
   requiresVR: 0
   boundsCenter: {x: 0, y: 0.25, z: 0}
   boundsSize: {x: 2, y: 0.5, z: 6}
+  randomizeVariant: 0

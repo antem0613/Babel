@@ -6,15 +6,16 @@ using UnityEngine;
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// VR プレイヤーの所持アイテム（ID のリスト）。書き込みは権限者だけで、VR からは配置・破壊を「要求」する。
+    /// VR プレイヤーの所持アイテム（種類とパターン番号のリスト）。書き込みは権限者だけで、VR からは配置・破壊を「要求」する。
+    /// 置く要求は「枠と種類」だけを送り、パターン番号は権限者がその枠の値を使う（通信の形を変えずに済むように）。
     /// </summary>
     public class VRInventory : NetworkBehaviour
     {
         public static VRInventory Instance { get; private set; }
 
-        readonly NetworkList<int> m_Items = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        readonly NetworkList<InventoryItem> m_Items = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         /// <summary>チェックポイント通過時点の中身。通常モードのリトライで戻す。</summary>
-        readonly NetworkList<int> m_Snapshot = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        readonly NetworkList<InventoryItem> m_Snapshot = new(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         /// <summary>中身が変わったとき（全クライアント）。</summary>
         public event Action Changed;
@@ -23,7 +24,11 @@ namespace Babel.Gameplay
         public event Action<PlacementResult> RequestAnswered;
 
         public int Count => IsSpawned ? m_Items.Count : 0;
-        public int this[int slot] => m_Items[slot];
+        /// <summary>slot の道の種類。</summary>
+        public int this[int slot] => m_Items[slot].itemId;
+        /// <summary>slot のパターン番号。</summary>
+        public int VariantAt(int slot) => m_Items[slot].variant;
+        public InventoryItem ItemAt(int slot) => m_Items[slot];
 
         GameManager Game => GameManager.Instance;
         public int Capacity => Game != null && Game.Rules != null ? Game.Rules.inventoryCapacity : 8;
@@ -49,11 +54,11 @@ namespace Babel.Gameplay
             base.OnDestroy();
         }
 
-        void OnItemsChanged(NetworkListEvent<int> e) => Changed?.Invoke();
+        void OnItemsChanged(NetworkListEvent<InventoryItem> e) => Changed?.Invoke();
 
-        public List<int> ToList()
+        public List<InventoryItem> ToList()
         {
-            var list = new List<int>(Count);
+            var list = new List<InventoryItem>(Count);
             for (int i = 0; i < Count; i++) list.Add(m_Items[i]);
             return list;
         }
@@ -111,7 +116,7 @@ namespace Babel.Gameplay
             var game = Game;
             if (game == null || game.State != GameState.Playing) return PlacementResult.NotPlaying;
             if (debug ? !DebugFlags.Enabled : !GameAuthority.SenderIs(sender, PlayerRole.VR)) return PlacementResult.NotAllowed;
-            if (slot < 0 || slot >= m_Items.Count || m_Items[slot] != itemId) return PlacementResult.NoSuchItem;
+            if (slot < 0 || slot >= m_Items.Count || m_Items[slot].itemId != itemId) return PlacementResult.NoSuchItem;
             if (game.Catalog.Get(itemId) is not ZiplineDefinition def) return PlacementResult.WrongItemKind;
 
             var result = ZiplineRules.Validate(def, aUid, aIndex, bUid, bIndex);
@@ -166,27 +171,28 @@ namespace Babel.Gameplay
             {
                 slot = FindFirstPath(game.Catalog);
                 if (slot < 0) return PlacementResult.NoSuchItem;
-                itemId = m_Items[slot];
+                itemId = m_Items[slot].itemId;
             }
             if ((flags & k_SkipRoleCheck) == 0 && !GameAuthority.SenderIs(sender, PlayerRole.VR))
             {
                 return PlacementResult.NotAllowed;
             }
 
-            if (slot < 0 || slot >= m_Items.Count || m_Items[slot] != itemId) return PlacementResult.NoSuchItem;
+            if (slot < 0 || slot >= m_Items.Count || m_Items[slot].itemId != itemId) return PlacementResult.NoSuchItem;
             var def = game.Catalog.Get(itemId) as PathPieceDefinition;
             if (def == null || def is ZiplineDefinition) return PlacementResult.WrongItemKind;
+            int variant = m_Items[slot].variant;
 
             position = PlacementRules.Snap(position, game.Rules.gridSize);
             var rotation = PlacementRules.RotationFromStep(rotationStep);
             if (!skipValidation)
             {
-                var result = PlacementRules.Validate(def, position, rotation);
+                var result = PlacementRules.Validate(def, variant, position, rotation);
                 if (result != PlacementResult.Ok) return result;
             }
 
             m_Items.RemoveAt(slot);
-            PlacedPieceRegistry.Instance.AuthorityAdd(itemId, position, rotationStep, game.Section);
+            PlacedPieceRegistry.Instance.AuthorityAdd(itemId, variant, position, rotationStep, game.Section);
             game.AuthorityOnInventoryUsed();
             return PlacementResult.Ok;
         }
@@ -196,14 +202,14 @@ namespace Babel.Gameplay
             var game = Game;
             if (game == null || game.State != GameState.Playing) return PlacementResult.NotPlaying;
             if (!DebugFlags.Enabled && !GameAuthority.SenderIs(sender, PlayerRole.VR)) return PlacementResult.NotAllowed;
-            if (slot < 0 || slot >= m_Items.Count || m_Items[slot] != itemId) return PlacementResult.NoSuchItem;
+            if (slot < 0 || slot >= m_Items.Count || m_Items[slot].itemId != itemId) return PlacementResult.NoSuchItem;
             if (game.Catalog.Get(itemId) is not DestroyerDefinition) return PlacementResult.WrongItemKind;
 
             var registry = PlacedPieceRegistry.Instance;
             if (registry == null || !registry.TryGet(targetUid, out var piece)) return PlacementResult.InvalidTarget;
 
             var def = game.Catalog.Get<PathPieceDefinition>(piece.itemId);
-            var bounds = def != null ? def.LocalBounds : new Bounds(Vector3.zero, Vector3.one * 2f);
+            var bounds = def != null ? def.GetBounds(piece.variant) : new Bounds(Vector3.zero, Vector3.one * 2f);
             // 上に乗っている PC を落とさないよう、少し上まで含めて判定する
             bounds.Encapsulate(bounds.max + Vector3.up * 0.5f);
             if (PlacementRules.OverlapsAnyPlayer(bounds, piece.position, piece.Rotation, 0.05f))
@@ -218,24 +224,39 @@ namespace Babel.Gameplay
         int FindFirstPath(ItemCatalog catalog)
         {
             for (int i = 0; i < m_Items.Count; i++)
-                if (catalog.Get(m_Items[i]) is PathPieceDefinition and not AttachmentDefinition) return i;
+                if (catalog.Get(m_Items[i].itemId) is PathPieceDefinition and not AttachmentDefinition) return i;
             return -1;
         }
 
         // ---- 権限者用 ----
 
         /// <summary>上限まで追加する。追加できた数を返す。</summary>
-        public int AuthorityAdd(IEnumerable<int> itemIds)
+        public int AuthorityAdd(IEnumerable<InventoryItem> items)
         {
             if (!IsOwner) return 0;
             int added = 0;
-            foreach (var id in itemIds)
+            foreach (var item in items)
             {
                 if (m_Items.Count >= Capacity) break;
-                m_Items.Add(id);
+                m_Items.Add(item);
                 added++;
             }
             return added;
+        }
+
+        /// <summary>種類だけを指定して追加する（デバッグ・テスト用）。パターンを持つ道はパターン番号をその場で決める。</summary>
+        public int AuthorityAdd(IEnumerable<int> itemIds)
+        {
+            var catalog = Game != null ? Game.Catalog : null;
+            var list = new List<InventoryItem>();
+            foreach (var id in itemIds)
+            {
+                int variant = 0;
+                if (catalog != null && catalog.Get(id) is PathPieceDefinition def && def.UsesVariant)
+                    variant = UnityEngine.Random.Range(1, int.MaxValue);
+                list.Add(new InventoryItem(id, variant));
+            }
+            return AuthorityAdd(list);
         }
 
         public void AuthorityClear()

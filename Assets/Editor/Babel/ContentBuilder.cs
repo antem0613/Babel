@@ -44,6 +44,7 @@ namespace Babel.EditorTools
             public Material belt, crumble, rope, spring, wind, rail;
             public readonly Dictionary<ColorId, Material> solid = new();
             public readonly Dictionary<ColorId, Material> ghost = new();
+            public readonly Dictionary<ColorId, Material> locked = new();
         }
 
         /// <summary>道・追加オブジェクト・カタログだけを作り直す（ロビーや PC リグには触らない）。</summary>
@@ -115,6 +116,9 @@ namespace Babel.EditorTools
                 var g = c.ToColor();
                 g.a = 0.25f;
                 s_M.ghost[c] = Material($"Color_{c}_Ghost", g, transparent: true);
+                var faint = c.ToColor();
+                faint.a = 0.08f;
+                s_M.locked[c] = Material($"Color_{c}_Locked", faint, transparent: true);
             }
         }
 
@@ -209,15 +213,17 @@ namespace Babel.EditorTools
             Piece(10, "ButtonDoor", "ボタンとびら", 3, d3, new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 5), s_M.path);
-                var button = AddButton(r, new Vector3(-0.7f, 0.5f, -1.8f), SwitchMode.Timed, 6f, "とびらを開ける（6 秒）");
+                var button = AddButton(r, new Vector3(-0.7f, 0.5f, -1.8f), SwitchMode.Timed, 6f, "とびらを開ける（{秒} 秒）");
                 AddDoor(r, new Vector3(0, 0.5f, 1f), button, s_M.door);
+                Tune(r, button, "duration", 4.5f, 7f, 0.5f, harderWhenHigh: false);
             }, style: PieceStyle.Puzzle);
 
             Piece(11, "TimedBridge", "じかんのはし", 3, d3, new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 5), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -1.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 1.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
-                var button = AddButton(r, new Vector3(0.7f, 0.5f, -2.1f), SwitchMode.Timed, 5f, "はしを出す（5 秒）");
+                var button = AddButton(r, new Vector3(0.7f, 0.5f, -2.1f), SwitchMode.Timed, 5f, "はしを出す（{秒} 秒）");
+                Tune(r, button, "duration", 3.5f, 6f, 0.5f, harderWhenHigh: false);
                 AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 2), button, s_M.pathDark, s_M.ghost[ColorId.Yellow]);
             }, style: PieceStyle.Puzzle);
 
@@ -238,7 +244,7 @@ namespace Babel.EditorTools
             }, climbable: true, style: PieceStyle.Puzzle);
 
             // ---- 難易度 4: VR の色ボタン 1 色 ----
-            Piece(13, "RedBridge", "あかのはし", 4, ColorId.Red.ToColor(), new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 5), r =>
+            Piece(13, "RedBridge", "いろのはし", 4, ColorId.Red.ToColor(), new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 5), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -1.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 1.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
@@ -246,18 +252,19 @@ namespace Babel.EditorTools
                 AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 2), rx, s_M.solid[ColorId.Red], s_M.ghost[ColorId.Red]);
             }, requiresVR: true, style: PieceStyle.Puzzle);
 
-            Piece(14, "BlueDoor", "あおのとびら", 4, ColorId.Blue.ToColor(), new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
+            Piece(14, "BlueDoor", "いろのとびら", 4, ColorId.Blue.ToColor(), new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 5), s_M.path);
                 var rx = AddColorPole(r, new Vector3(-0.8f, 0.5f, -2.2f), ColorId.Blue, SwitchMode.Toggle, 0f);
                 AddDoor(r, new Vector3(0, 0.5f, 1f), rx, s_M.solid[ColorId.Blue]);
             }, requiresVR: true, style: PieceStyle.Puzzle);
 
-            Piece(15, "GreenSteps", "みどりのだん", 4, ColorId.Green.ToColor(), new Vector3(0, 1.25f, 0.5f), new Vector3(2, 2.5f, 6), r =>
+            Piece(15, "GreenSteps", "いろのだん", 4, ColorId.Green.ToColor(), new Vector3(0, 1.25f, 0.5f), new Vector3(2, 2.5f, 6), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -1.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
                 Box(r, "End", new Vector3(0, 1.0f, 3f), new Vector3(2, 2f, 1f), s_M.path);
                 var rx = AddColorPole(r, new Vector3(-0.8f, 0.5f, -2.2f), ColorId.Green, SwitchMode.Timed, 6f);
+                Tune(r, rx, "duration", 4f, 7f, 0.5f, harderWhenHigh: false);
                 var steps = new List<GameObject>();
                 var ghosts = new List<GameObject>();
                 for (int i = 0; i < 3; i++)
@@ -273,7 +280,7 @@ namespace Babel.EditorTools
             }, requiresVR: true, climbable: true, style: PieceStyle.Puzzle);
 
             // ---- 難易度 5: 複数色・PC と VR の連携 ----
-            Piece(16, "Alternating", "きいろとみどり", 5, d5, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 7), r =>
+            Piece(16, "Alternating", "かわりばんこのいろ", 5, d5, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 7), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -3f), new Vector3(2, 0.5f, 1f), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 3f), new Vector3(2, 0.5f, 1f), s_M.path);
@@ -296,7 +303,8 @@ namespace Babel.EditorTools
             Piece(17, "ComboDoor", "いっしょにあける", 5, d5, new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 5), s_M.path);
-                var button = AddButton(r, new Vector3(0.7f, 0.5f, -1.8f), SwitchMode.Timed, 6f, "ボタン（あかと同時に）");
+                var button = AddButton(r, new Vector3(0.7f, 0.5f, -1.8f), SwitchMode.Timed, 6f, "ボタン（色ボタンと同時に・{秒} 秒）");
+                Tune(r, button, "duration", 4f, 7f, 0.5f, harderWhenHigh: false);
                 var red = AddColorPole(r, new Vector3(-0.8f, 0.5f, -2.2f), ColorId.Red, SwitchMode.Hold, 0f);
                 var gate = r.gameObject.AddComponent<LogicGate>();
                 gate.operation = LogicGate.Operation.And;
@@ -324,6 +332,8 @@ namespace Babel.EditorTools
             {
                 body(root.transform);
                 AddZiplineSockets(root.transform, id);
+                ShowColorGhostsToPCOnly(root.transform);
+                AddColorShuffle(root);
                 // パズル部品があればホストを付ける（配置時に uid が入る）
                 if (root.GetComponentInChildren<PuzzleElement>(true) != null && root.GetComponent<PuzzleHost>() == null)
                     root.AddComponent<PuzzleHost>();
@@ -337,6 +347,8 @@ namespace Babel.EditorTools
                 def.boundsSize = boundsSize;
                 def.climbable = climbable;
                 def.style = style;
+                // パターン番号で中身が変わる部品（色の入れ替え・にせものの配置など）があれば、補充のときに番号を決める
+                def.randomizeVariant = System.Array.Exists(root.GetComponentsInChildren<MonoBehaviour>(true), m => m is IVariantReceiver);
                 // 調整値は最初に作ったときだけ（以降はインスペクターで変えた値を残す）
                 if (created)
                 {
@@ -374,7 +386,55 @@ namespace Babel.EditorTools
             [32] = new[] { new Vector3(0, 3.3f, 1.75f) },
             [34] = new[] { new Vector3(0, 3f, 3.5f) },
             [43] = new[] { new Vector3(0, 3.3f, 1.35f) },
+            [45] = new[] { new Vector3(0, 0.5f, -3f), new Vector3(0, 0.5f, 3f) },
+            [46] = new[] { new Vector3(0, 0.5f, -3.5f), new Vector3(0, 0.5f, 3.5f) },
+            [47] = new[] { new Vector3(0, 0.5f, -4f), new Vector3(0, 0.5f, 4f) },
+            [48] = new[] { new Vector3(0, 0.5f, -1f) },
+            [54] = new[] { new Vector3(0, 0.5f, -4f), new Vector3(0, 0.5f, 4f) },
+            [56] = new[] { new Vector3(0, 0.5f, -4f), new Vector3(0, 0.5f, 4f) },
         };
+
+        /// <summary>色付きで半透明の見た目（色ボタンで出る床の「まだ出ていない」姿など）か。</summary>
+        public static bool IsColorGhost(Material m) =>
+            m != null && m.name.StartsWith("Color_") && (m.name.EndsWith("_Ghost") || m.name.EndsWith("_Locked"));
+
+        /// <summary>色付きで半透明の見た目は PC の画面にだけ出す（VR には見せない）。</summary>
+        static void ShowColorGhostsToPCOnly(Transform root)
+        {
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!IsColorGhost(r.sharedMaterial) || r.GetComponent<RoleVisibility>() != null) continue;
+                r.gameObject.AddComponent<RoleVisibility>().visibleTo = PlayerRole.PC;
+            }
+        }
+
+        /// <summary>
+        /// 手作りの道の調整値を、パターン番号で min〜max（step 刻み）に変える項目を足す。
+        /// harderWhenHigh は値が大きいほど難しいか。axis は Vector3 の成分（float なら -1）。
+        /// </summary>
+        static void Tune(Transform root, Component target, string field, float min, float max, float step, bool harderWhenHigh = true, int axis = -1)
+        {
+            var tuning = root.GetComponent<VariantTuning>() ?? root.gameObject.AddComponent<VariantTuning>();
+            var list = new List<VariantTuning.Entry>(tuning.entries)
+            {
+                new VariantTuning.Entry { target = target, field = field, axis = axis, min = min, max = max, step = step, harderWhenHigh = harderWhenHigh },
+            };
+            tuning.entries = list.ToArray();
+        }
+
+        /// <summary>色ボタンに反応する道には、置くたびに色の組み合わせを入れ替える ColorShuffle を付ける。</summary>
+        static void AddColorShuffle(GameObject root)
+        {
+            if (root.GetComponentInChildren<ColorReceiver>(true) == null) return;
+            var shuffle = root.GetComponent<ColorShuffle>() ?? root.AddComponent<ColorShuffle>();
+            for (int i = 0; i < ColorIdExtensions.Count; i++)
+            {
+                var c = (ColorId)i;
+                shuffle.solid[i] = s_M.solid[c];
+                shuffle.ghost[i] = s_M.ghost[c];
+                shuffle.locked[i] = s_M.locked[c];
+            }
+        }
 
         static void AddZiplineSockets(Transform root, int id)
         {

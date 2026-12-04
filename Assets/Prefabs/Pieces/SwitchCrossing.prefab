@@ -208,6 +208,7 @@ GameObject:
   - component: {fileID: 2338323270813182986}
   - component: {fileID: 3600813108122333722}
   - component: {fileID: 2260407170310472325}
+  - component: {fileID: 4598498495578020846}
   m_Layer: 0
   m_Name: TileGhost2
   m_TagString: Untagged
@@ -286,6 +287,19 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &4598498495578020846
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 396392376933474950}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d50def20513464468132b0f1e6430e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.RoleVisibility
+  visibleTo: 0
 --- !u!1 &552529040952888163
 GameObject:
   m_ObjectHideFlags: 0
@@ -448,6 +462,7 @@ GameObject:
   - component: {fileID: 4069042379550630648}
   - component: {fileID: 5976357247917659349}
   - component: {fileID: 5031678516059165011}
+  - component: {fileID: 9073106938617414745}
   m_Layer: 0
   m_Name: TileLocked1
   m_TagString: Untagged
@@ -526,6 +541,19 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &9073106938617414745
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 847241008421249012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d50def20513464468132b0f1e6430e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.RoleVisibility
+  visibleTo: 0
 --- !u!1 &922057143093919577
 GameObject:
   m_ObjectHideFlags: 0
@@ -1069,6 +1097,7 @@ GameObject:
   - component: {fileID: 1715465373410437782}
   - component: {fileID: 6420945826918373277}
   - component: {fileID: 6640396089843561479}
+  - component: {fileID: 6308736612781476647}
   m_Layer: 0
   m_Name: TileGhost0
   m_TagString: Untagged
@@ -1147,6 +1176,19 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &6308736612781476647
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2490116499121159901}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d50def20513464468132b0f1e6430e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.RoleVisibility
+  visibleTo: 0
 --- !u!1 &2548018317374961859
 GameObject:
   m_ObjectHideFlags: 0
@@ -2224,6 +2266,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4894724089253961757}
+  - component: {fileID: 1719513854257687966}
   - component: {fileID: 860526327885678567}
   m_Layer: 0
   m_Name: SwitchCrossing
@@ -2292,6 +2335,33 @@ Transform:
   - {fileID: 8569072378053153572}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1719513854257687966
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5286930011500585489}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4fa76374a3a1164f88a44ddb2476083, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.ColorShuffle
+  solid:
+  - {fileID: 2100000, guid: c8b3855c837f08b4f9bb00ecb190aa6f, type: 2}
+  - {fileID: 2100000, guid: 3c6253fa35703234dbdcfe19e0f1b12a, type: 2}
+  - {fileID: 2100000, guid: e5169ae6efad5484f9cc047ea169e2df, type: 2}
+  - {fileID: 2100000, guid: 9e503911fd0d77842849c1e771974be0, type: 2}
+  ghost:
+  - {fileID: 2100000, guid: e8b5c5ad9131f60458297a150d0d2f5d, type: 2}
+  - {fileID: 2100000, guid: 9c47dac0907639c44a8e8396866c3f2b, type: 2}
+  - {fileID: 2100000, guid: eeb59b5af90194b47b9e73814535091f, type: 2}
+  - {fileID: 2100000, guid: 34a2bbe3c430a614d90bf74c2d01ad90, type: 2}
+  locked:
+  - {fileID: 2100000, guid: 17f094c025c90d040bcbb4122b32ceb5, type: 2}
+  - {fileID: 2100000, guid: 458f1f6d1722bcd4c8ffa71c6b31b1ea, type: 2}
+  - {fileID: 2100000, guid: 9612fa7f913757e4882c35a808793fa8, type: 2}
+  - {fileID: 2100000, guid: a3581761144601549a020cc17ca86409, type: 2}
 --- !u!114 &860526327885678567
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2571,6 +2641,7 @@ GameObject:
   - component: {fileID: 210597069798382670}
   - component: {fileID: 4057538158396398667}
   - component: {fileID: 8270682533360291723}
+  - component: {fileID: 2082307791098738814}
   m_Layer: 0
   m_Name: TileGhost3
   m_TagString: Untagged
@@ -2649,6 +2720,19 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &2082307791098738814
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6109025552626464640}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d50def20513464468132b0f1e6430e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.RoleVisibility
+  visibleTo: 0
 --- !u!1 &6244333960570259123
 GameObject:
   m_ObjectHideFlags: 0
@@ -2799,6 +2883,7 @@ GameObject:
   - component: {fileID: 7736402570087680522}
   - component: {fileID: 4348741391345166035}
   - component: {fileID: 4160240297530464037}
+  - component: {fileID: 605808827615257949}
   m_Layer: 0
   m_Name: TileGhost1
   m_TagString: Untagged
@@ -2877,6 +2962,19 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &605808827615257949
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6400239090606856329}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d50def20513464468132b0f1e6430e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.RoleVisibility
+  visibleTo: 0
 --- !u!1 &6407967284726321444
 GameObject:
   m_ObjectHideFlags: 0
@@ -3049,6 +3147,7 @@ GameObject:
   - component: {fileID: 1282732847489840718}
   - component: {fileID: 5690476256765251728}
   - component: {fileID: 8613634829952431748}
+  - component: {fileID: 3168340214969828178}
   m_Layer: 0
   m_Name: TileLocked3
   m_TagString: Untagged
@@ -3127,6 +3226,19 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &3168340214969828178
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6720185835312407301}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d50def20513464468132b0f1e6430e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.RoleVisibility
+  visibleTo: 0
 --- !u!1 &6755738019058767038
 GameObject:
   m_ObjectHideFlags: 0
@@ -3388,6 +3500,7 @@ GameObject:
   - component: {fileID: 8143849834045234945}
   - component: {fileID: 3639322077746462858}
   - component: {fileID: 297598568280757248}
+  - component: {fileID: 4425895882918081955}
   m_Layer: 0
   m_Name: TileLocked2
   m_TagString: Untagged
@@ -3466,6 +3579,19 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &4425895882918081955
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7142687177338603057}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d50def20513464468132b0f1e6430e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.RoleVisibility
+  visibleTo: 0
 --- !u!1 &7639432828854619181
 GameObject:
   m_ObjectHideFlags: 0

@@ -188,6 +188,8 @@ GameObject:
   m_Component:
   - component: {fileID: 5642261218768589256}
   - component: {fileID: 1689319116086386504}
+  - component: {fileID: 7608820556315025857}
+  - component: {fileID: 7922942350218663227}
   - component: {fileID: 488585149870090459}
   m_Layer: 0
   m_Name: WindPath
@@ -247,6 +249,61 @@ MonoBehaviour:
   - {fileID: 7464733785732441509}
   - {fileID: 8899060565081927233}
   - {fileID: 2744757425233787760}
+--- !u!114 &7608820556315025857
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1740282947516190727}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 082c39d8cfb630c4c80c4ed4e9efb097, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VariantTuning
+  entries:
+  - target: {fileID: 7806020658528922774}
+    field: returnSpeed
+    axis: -1
+    min: 0.5
+    max: 1.5
+    step: 0.25
+    harderWhenHigh: 1
+  - target: {fileID: 1689319116086386504}
+    field: push
+    axis: 0
+    min: -5
+    max: -3.5
+    step: 0.25
+    harderWhenHigh: 0
+  hardThreshold: 0.7
+--- !u!114 &7922942350218663227
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1740282947516190727}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4fa76374a3a1164f88a44ddb2476083, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.ColorShuffle
+  solid:
+  - {fileID: 2100000, guid: c8b3855c837f08b4f9bb00ecb190aa6f, type: 2}
+  - {fileID: 2100000, guid: 3c6253fa35703234dbdcfe19e0f1b12a, type: 2}
+  - {fileID: 2100000, guid: e5169ae6efad5484f9cc047ea169e2df, type: 2}
+  - {fileID: 2100000, guid: 9e503911fd0d77842849c1e771974be0, type: 2}
+  ghost:
+  - {fileID: 2100000, guid: e8b5c5ad9131f60458297a150d0d2f5d, type: 2}
+  - {fileID: 2100000, guid: 9c47dac0907639c44a8e8396866c3f2b, type: 2}
+  - {fileID: 2100000, guid: eeb59b5af90194b47b9e73814535091f, type: 2}
+  - {fileID: 2100000, guid: 34a2bbe3c430a614d90bf74c2d01ad90, type: 2}
+  locked:
+  - {fileID: 2100000, guid: 17f094c025c90d040bcbb4122b32ceb5, type: 2}
+  - {fileID: 2100000, guid: 458f1f6d1722bcd4c8ffa71c6b31b1ea, type: 2}
+  - {fileID: 2100000, guid: 9612fa7f913757e4882c35a808793fa8, type: 2}
+  - {fileID: 2100000, guid: a3581761144601549a020cc17ca86409, type: 2}
 --- !u!114 &488585149870090459
 MonoBehaviour:
   m_ObjectHideFlags: 0

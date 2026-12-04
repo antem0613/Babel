@@ -31,6 +31,7 @@ namespace Babel.Gameplay
         Mode m_Mode;
         int m_Slot = -1;
         int m_ItemId;
+        int m_Variant;
         ItemDefinition m_Item;
         IXRInteractor m_Interactor;
         byte m_RotationStep;
@@ -64,7 +65,7 @@ namespace Babel.Gameplay
         /// <summary>相手に見せる今のプレビュー。道を掴んでいて、プレビューを出しているときだけ中身がある。</summary>
         public PlacementPreviewState PreviewState =>
             (m_Mode == Mode.Place || IsZipline) && m_Ghost != null && m_Ghost.activeSelf
-                ? new PlacementPreviewState { itemId = m_ItemId, position = m_GhostPosition, rotationStep = m_RotationStep, valid = m_LastResult == PlacementResult.Ok }
+                ? new PlacementPreviewState { itemId = m_ItemId, variant = m_Variant, position = m_GhostPosition, rotationStep = m_RotationStep, valid = m_LastResult == PlacementResult.Ok }
                 : PlacementPreviewState.None;
 
         bool IsZipline => m_Mode == Mode.ZipA || m_Mode == Mode.ZipB;
@@ -83,8 +84,8 @@ namespace Babel.Gameplay
         /// <summary>VR の画面に出す操作の案内（ジップラインのときだけ。ほかは null）。</summary>
         public string Hint => m_Mode switch
         {
-            Mode.ZipA => "道のソケットにかざして離すと、1 本目のゲートの場所が決まる",
-            Mode.ZipB => "2 本目のゲート: つなげるソケット（長さ・傾きが範囲内）にかざして、グリップを握って離す / カプセルで握って離すと取り消し",
+            Mode.ZipA => $"{CurrentItemName}: 道のソケットにかざして離すと、1 つ目の場所が決まる",
+            Mode.ZipB => $"{CurrentItemName}の 2 つ目: つなげるソケット（範囲内）にかざして、グリップを握って離す / カプセルで握って離すと取り消し",
             _ => null,
         };
 
@@ -143,6 +144,8 @@ namespace Babel.Gameplay
             Cancel();
             m_Slot = slot;
             m_ItemId = itemId;
+            var inv = VRInventory.Instance;
+            m_Variant = inv != null && slot >= 0 && slot < inv.Count && inv[slot] == itemId ? inv.VariantAt(slot) : 0;
             m_Item = item;
             m_Interactor = interactor;
             m_StickLatched = true; // 掴んだ瞬間のスティック入力で回らないように
@@ -156,11 +159,16 @@ namespace Babel.Gameplay
                 m_Ghost.AddComponent<PlacementIgnore>();
                 PieceVisualFactory.ApplyMaterial(m_Ghost, visuals.TransparentFront, visuals.ghostValid);
             }
-            else if (item is PathPieceDefinition path && path.prefab != null)
+            else if (item is PathPieceDefinition path)
             {
                 m_Mode = Mode.Place;
                 var visuals = VisualSettings.Current;
-                m_Ghost = PieceVisualFactory.CreateStripped(path.prefab, null, $"Ghost {path.displayName}");
+                m_Ghost = path.Create(m_Variant, null, true, $"Ghost {path.displayName}");
+                if (m_Ghost == null)
+                {
+                    m_Mode = Mode.None;
+                    return;
+                }
                 m_Ghost.AddComponent<PlacementIgnore>();
                 // マス目より手前に描く（マス目の線がプレビューの上に出ない）
                 PieceVisualFactory.ApplyMaterial(m_Ghost, visuals.TransparentFront, visuals.ghostValid);
@@ -312,7 +320,7 @@ namespace Babel.Gameplay
                 {
                     // つなげる先が無い: ゲートだけを置く（このソケットはもう使えない）
                     inventory.RequestPlaceZipline(m_Slot, m_ItemId, m_ZipTarget, default);
-                    Feedback?.Invoke("つなげる場所が無いので、ゲートだけ立てました");
+                    Feedback?.Invoke($"つなげる場所が無いので、{zip.displayName}の片方だけ置きました");
                     Haptic(0.3f, 0.08f);
                     return;
                 }
@@ -325,7 +333,7 @@ namespace Babel.Gameplay
                 m_PendingGhost.AddComponent<PlacementIgnore>();
                 PieceVisualFactory.ApplyMaterial(m_PendingGhost, visuals.TransparentFront, visuals.ghostValid);
                 m_PendingGhost.transform.position = m_PendingA.position;
-                Feedback?.Invoke("2 本目のゲートをつなげるソケットにかざして、グリップを握って離してください");
+                Feedback?.Invoke($"{zip.displayName}の 2 つ目をつなげるソケットにかざして、グリップを握って離してください");
                 Haptic(0.2f, 0.06f);
                 return;
             }
@@ -414,7 +422,7 @@ namespace Babel.Gameplay
 
             // 掴んでいたスロットの中身が変わった（他の要求で消費された等）なら終わる
             var inventory = VRInventory.Instance;
-            if (inventory == null || m_Slot >= inventory.Count || inventory[m_Slot] != m_ItemId || m_Interactor == null)
+            if (inventory == null || m_Slot >= inventory.Count || inventory[m_Slot] != m_ItemId || inventory.VariantAt(m_Slot) != m_Variant || m_Interactor == null)
             {
                 Cancel();
                 return;
@@ -502,14 +510,14 @@ namespace Babel.Gameplay
             var rotation = PlacementRules.RotationFromStep(m_RotationStep);
 
             // 道の底面の中心が手の位置に来るように置く（手の上に載せて持っている感じ）
-            var b = def.LocalBounds;
+            var b = def.GetBounds(m_Variant);
             var bottomCenter = rotation * new Vector3(b.center.x, b.min.y, b.center.z);
             m_GhostPosition = PlacementRules.Snap(hand - bottomCenter, grid);
             m_Ghost.transform.SetPositionAndRotation(m_GhostPosition, rotation);
 
             m_LastResult = game == null || game.State != GameState.Playing
                 ? PlacementResult.NotPlaying
-                : PlacementRules.Validate(def, m_GhostPosition, rotation);
+                : PlacementRules.Validate(def, m_Variant, m_GhostPosition, rotation);
 
             var visuals = VisualSettings.Current;
             PieceVisualFactory.SetColor(m_Ghost, m_LastResult == PlacementResult.Ok ? visuals.ghostValid : visuals.ghostInvalid);

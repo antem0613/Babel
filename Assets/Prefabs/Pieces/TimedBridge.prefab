@@ -234,7 +234,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCButton
   mode: 2
   duration: 5
-  prompt: "\u306F\u3057\u3092\u51FA\u3059\uFF085 \u79D2\uFF09"
+  prompt: "\u306F\u3057\u3092\u51FA\u3059\uFF08{\u79D2} \u79D2\uFF09"
 --- !u!1 &3415755002699632639
 GameObject:
   m_ObjectHideFlags: 0
@@ -246,6 +246,7 @@ GameObject:
   - component: {fileID: 7605606534411021631}
   - component: {fileID: 6817359781460627330}
   - component: {fileID: 7073258286204999424}
+  - component: {fileID: 2837661288569654305}
   m_Layer: 0
   m_Name: BridgeGhost
   m_TagString: Untagged
@@ -324,6 +325,19 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &2837661288569654305
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3415755002699632639}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d50def20513464468132b0f1e6430e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.RoleVisibility
+  visibleTo: 0
 --- !u!1 &4166805846200004208
 GameObject:
   m_ObjectHideFlags: 0
@@ -666,6 +680,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5686394804326180903}
+  - component: {fileID: 4355589921011383356}
   - component: {fileID: 6338387861240972641}
   - component: {fileID: 7642854445391937258}
   m_Layer: 0
@@ -697,6 +712,27 @@ Transform:
   - {fileID: 7605606534411021631}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4355589921011383356
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6506075679160075129}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 082c39d8cfb630c4c80c4ed4e9efb097, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VariantTuning
+  entries:
+  - target: {fileID: 4539700608827670696}
+    field: duration
+    axis: -1
+    min: 3.5
+    max: 6
+    step: 0.5
+    harderWhenHigh: 0
+  hardThreshold: 0.7
 --- !u!114 &6338387861240972641
 MonoBehaviour:
   m_ObjectHideFlags: 0

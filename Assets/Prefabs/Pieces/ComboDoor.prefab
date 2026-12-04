@@ -9,7 +9,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4176502116687245460}
+  - component: {fileID: 8523530395807821690}
   - component: {fileID: 6936017165030604074}
+  - component: {fileID: 5123069174804367527}
   - component: {fileID: 8871541070075432894}
   m_Layer: 0
   m_Name: ComboDoor
@@ -41,6 +43,27 @@ Transform:
   - {fileID: 4041214208376278887}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8523530395807821690
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 436108007717591556}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 082c39d8cfb630c4c80c4ed4e9efb097, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VariantTuning
+  entries:
+  - target: {fileID: 8971590096534493179}
+    field: duration
+    axis: -1
+    min: 4
+    max: 7
+    step: 0.5
+    harderWhenHigh: 0
+  hardThreshold: 0.7
 --- !u!114 &6936017165030604074
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -57,6 +80,33 @@ MonoBehaviour:
   inputs:
   - {fileID: 8971590096534493179}
   - {fileID: 7183561721090890038}
+--- !u!114 &5123069174804367527
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 436108007717591556}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4fa76374a3a1164f88a44ddb2476083, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.ColorShuffle
+  solid:
+  - {fileID: 2100000, guid: c8b3855c837f08b4f9bb00ecb190aa6f, type: 2}
+  - {fileID: 2100000, guid: 3c6253fa35703234dbdcfe19e0f1b12a, type: 2}
+  - {fileID: 2100000, guid: e5169ae6efad5484f9cc047ea169e2df, type: 2}
+  - {fileID: 2100000, guid: 9e503911fd0d77842849c1e771974be0, type: 2}
+  ghost:
+  - {fileID: 2100000, guid: e8b5c5ad9131f60458297a150d0d2f5d, type: 2}
+  - {fileID: 2100000, guid: 9c47dac0907639c44a8e8396866c3f2b, type: 2}
+  - {fileID: 2100000, guid: eeb59b5af90194b47b9e73814535091f, type: 2}
+  - {fileID: 2100000, guid: 34a2bbe3c430a614d90bf74c2d01ad90, type: 2}
+  locked:
+  - {fileID: 2100000, guid: 17f094c025c90d040bcbb4122b32ceb5, type: 2}
+  - {fileID: 2100000, guid: 458f1f6d1722bcd4c8ffa71c6b31b1ea, type: 2}
+  - {fileID: 2100000, guid: 9612fa7f913757e4882c35a808793fa8, type: 2}
+  - {fileID: 2100000, guid: a3581761144601549a020cc17ca86409, type: 2}
 --- !u!114 &8871541070075432894
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -570,7 +620,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCButton
   mode: 2
   duration: 6
-  prompt: "\u30DC\u30BF\u30F3\uFF08\u3042\u304B\u3068\u540C\u6642\u306B\uFF09"
+  prompt: "\u30DC\u30BF\u30F3\uFF08\u8272\u30DC\u30BF\u30F3\u3068\u540C\u6642\u306B\u30FB{\u79D2}
+    \u79D2\uFF09"
 --- !u!1 &5830472666165718578
 GameObject:
   m_ObjectHideFlags: 0

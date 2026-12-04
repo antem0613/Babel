@@ -30,7 +30,8 @@ namespace Babel.Gameplay
         void Awake()
         {
             m_Colliders = GetComponentsInChildren<Collider>(true);
-            m_Renderers = GetComponentsInChildren<Renderer>(true);
+            // ロールごとに見え方が決まっているもの（うそのみちの印など）は、戻るときに勝手に見せない
+            m_Renderers = System.Array.FindAll(GetComponentsInChildren<Renderer>(true), r => r.GetComponentInParent<RoleVisibility>() == null);
             m_Visual = m_Renderers.Length > 0 ? m_Renderers[0].transform : null;
             if (m_Visual != null) m_VisualBase = m_Visual.localPosition;
         }
@@ -55,10 +56,27 @@ namespace Babel.Gameplay
             if (elapsed >= delay) SetSolid(false);
         }
 
+        readonly System.Collections.Generic.List<GameObject> m_HiddenMarks = new();
+
         void SetSolid(bool solid)
         {
             foreach (var c in m_Colliders) if (c != null) c.enabled = solid;
             foreach (var r in m_Renderers) if (r != null) r.enabled = solid;
+            // ロールごとの印（RoleVisibility）は、消えている間だけ隠し、戻ったら元どおり出す
+            if (!solid)
+            {
+                m_HiddenMarks.Clear();
+                foreach (var v in GetComponentsInChildren<RoleVisibility>())
+                {
+                    m_HiddenMarks.Add(v.gameObject);
+                    v.gameObject.SetActive(false);
+                }
+            }
+            else
+            {
+                foreach (var go in m_HiddenMarks) if (go != null) go.SetActive(true);
+                m_HiddenMarks.Clear();
+            }
             if (m_Visual != null) m_Visual.localPosition = m_VisualBase;
             m_GoneAt = solid ? -1f : Time.time;
             m_StoodTime = -1f;

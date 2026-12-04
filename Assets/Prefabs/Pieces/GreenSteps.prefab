@@ -119,6 +119,7 @@ GameObject:
   - component: {fileID: 868595734286798869}
   - component: {fileID: 5862183330136574747}
   - component: {fileID: 1952107489789831460}
+  - component: {fileID: 8208322968383017775}
   m_Layer: 0
   m_Name: StepGhost0
   m_TagString: Untagged
@@ -197,6 +198,19 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &8208322968383017775
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1798415176432071319}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d50def20513464468132b0f1e6430e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.RoleVisibility
+  visibleTo: 0
 --- !u!1 &1825709553799054955
 GameObject:
   m_ObjectHideFlags: 0
@@ -206,7 +220,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8975404428603816368}
+  - component: {fileID: 2472473952231400367}
   - component: {fileID: 203236750209096976}
+  - component: {fileID: 8058259912993182019}
   - component: {fileID: 6474334981017878446}
   m_Layer: 0
   m_Name: GreenSteps
@@ -241,6 +257,27 @@ Transform:
   - {fileID: 6487721757194252177}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2472473952231400367
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825709553799054955}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 082c39d8cfb630c4c80c4ed4e9efb097, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VariantTuning
+  entries:
+  - target: {fileID: 8949809993442668919}
+    field: duration
+    axis: -1
+    min: 4
+    max: 7
+    step: 0.5
+    harderWhenHigh: 0
+  hardThreshold: 0.7
 --- !u!114 &203236750209096976
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -264,6 +301,33 @@ MonoBehaviour:
   - {fileID: 1798415176432071319}
   - {fileID: 5254625593676772504}
   - {fileID: 3619888090356342931}
+--- !u!114 &8058259912993182019
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825709553799054955}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4fa76374a3a1164f88a44ddb2476083, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.ColorShuffle
+  solid:
+  - {fileID: 2100000, guid: c8b3855c837f08b4f9bb00ecb190aa6f, type: 2}
+  - {fileID: 2100000, guid: 3c6253fa35703234dbdcfe19e0f1b12a, type: 2}
+  - {fileID: 2100000, guid: e5169ae6efad5484f9cc047ea169e2df, type: 2}
+  - {fileID: 2100000, guid: 9e503911fd0d77842849c1e771974be0, type: 2}
+  ghost:
+  - {fileID: 2100000, guid: e8b5c5ad9131f60458297a150d0d2f5d, type: 2}
+  - {fileID: 2100000, guid: 9c47dac0907639c44a8e8396866c3f2b, type: 2}
+  - {fileID: 2100000, guid: eeb59b5af90194b47b9e73814535091f, type: 2}
+  - {fileID: 2100000, guid: 34a2bbe3c430a614d90bf74c2d01ad90, type: 2}
+  locked:
+  - {fileID: 2100000, guid: 17f094c025c90d040bcbb4122b32ceb5, type: 2}
+  - {fileID: 2100000, guid: 458f1f6d1722bcd4c8ffa71c6b31b1ea, type: 2}
+  - {fileID: 2100000, guid: 9612fa7f913757e4882c35a808793fa8, type: 2}
+  - {fileID: 2100000, guid: a3581761144601549a020cc17ca86409, type: 2}
 --- !u!114 &6474334981017878446
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -510,6 +574,7 @@ GameObject:
   - component: {fileID: 6487721757194252177}
   - component: {fileID: 4766942291835956205}
   - component: {fileID: 257972694598728008}
+  - component: {fileID: 1192589784670631938}
   m_Layer: 0
   m_Name: StepGhost2
   m_TagString: Untagged
@@ -588,6 +653,19 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &1192589784670631938
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3619888090356342931}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d50def20513464468132b0f1e6430e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.RoleVisibility
+  visibleTo: 0
 --- !u!1 &4330293640885842048
 GameObject:
   m_ObjectHideFlags: 0
@@ -793,6 +871,7 @@ GameObject:
   - component: {fileID: 8964865987514269989}
   - component: {fileID: 1004776230916827386}
   - component: {fileID: 2451200506627135635}
+  - component: {fileID: 7903833616172991100}
   m_Layer: 0
   m_Name: StepGhost1
   m_TagString: Untagged
@@ -871,6 +950,19 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &7903833616172991100
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5254625593676772504}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d50def20513464468132b0f1e6430e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.RoleVisibility
+  visibleTo: 0
 --- !u!1 &5648025674711345580
 GameObject:
   m_ObjectHideFlags: 0

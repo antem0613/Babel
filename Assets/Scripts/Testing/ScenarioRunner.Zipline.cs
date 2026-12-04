@@ -252,5 +252,38 @@ namespace Babel.Testing
             Game.SendDebugCommand(DebugCommand.Restart);
             yield return new WaitForSeconds(0.5f);
         }
+    
+        /// <summary>VR が生成の道（ID 60）を掴むと、そのパターンの形でプレビューが出る（T02、VR ロール）。</summary>
+        IEnumerator VRGenerated()
+        {
+            var origin = FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            var placer = origin != null ? origin.GetComponent<VRPathPlacer>() : null;
+            var road = Game.Catalog.Get<GeneratedPieceDefinition>(60);
+            if (placer == null || road == null) { Check(false, "VR の配置部品か生成の道が無い（T02 で実行）"); yield break; }
+            NearFarInteractor interactor = null;
+            for (float t = 0; t < 5f && interactor == null; t += 0.2f)
+            {
+                interactor = origin.GetComponentsInChildren<NearFarInteractor>().FirstOrDefault(n => n.transform.parent.name.Contains("Right"));
+                if (interactor == null) yield return new WaitForSeconds(0.2f);
+            }
+            Game.SendDebugCommand(DebugCommand.ClearInventory);
+            yield return new WaitForSeconds(0.3f);
+            yield return Give(60);
+            int slot = SlotOf(60);
+            int variant = slot >= 0 ? VRInventory.Instance.VariantAt(slot) : 0;
+            placer.Begin(slot, 60, interactor);
+            yield return null;
+            yield return null;
+            var ghost = FindObjectsByType<PlacementIgnore>(FindObjectsSortMode.None).FirstOrDefault(p => p.name.StartsWith("Ghost"));
+            Check(placer.IsActive && ghost != null, $"生成の道（#{variant}）を掴むとプレビューが出る");
+            if (ghost != null)
+            {
+                var rb = PieceVisualFactory.RendererBounds(ghost.gameObject);
+                var lb = road.GetBounds(variant);
+                Check(Mathf.Abs(rb.size.y - lb.size.y) < 0.15f && Mathf.Abs(Mathf.Max(rb.size.x, rb.size.z) - Mathf.Max(lb.size.x, lb.size.z)) < 0.3f,
+                    $"プレビューはインベントリのパターンの形（{rb.size:F1} / {lb.size:F1}）");
+            }
+            placer.Cancel();
+        }
     }
 }

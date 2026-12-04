@@ -20,6 +20,9 @@ namespace Babel.Gameplay
         GameManager m_Bound;
         GUIStyle m_Box, m_Center, m_Big, m_Small;
 
+        /// <summary>今の画面の暗さ（くらやみのみちの中で、照らされていないとき）。</summary>
+        public float CurrentDarkness { get; private set; }
+
         /// <summary>床のせり上がり開始の警告を表示中か（テスト用）。</summary>
         public bool IsRiseWarningShowing => Time.time < m_RiseWarningUntil;
 
@@ -77,6 +80,17 @@ namespace Babel.Gameplay
             var game = GameManager.Instance;
             float w = Screen.width, h = Screen.height;
 
+            // くらやみのみち: 目の位置が暗い区間の中なら画面を暗くする（HUD の文字はその上に出す）
+            var cam = PCPlayerController.Local != null ? PCPlayerController.Local.TargetCamera : null;
+            CurrentDarkness = cam != null ? DarkZone.DarknessAt(cam.transform.position) : 0f;
+            if (CurrentDarkness > 0f)
+            {
+                var prev = GUI.color;
+                GUI.color = new Color(0f, 0f, 0f, CurrentDarkness);
+                GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
+                GUI.color = prev;
+            }
+
             // 左上: 進行状況
             GUI.Box(new Rect(12, 12, 520, 124), StatusText(game), m_Box);
 
@@ -124,7 +138,7 @@ namespace Babel.Gameplay
             string emotes = "";
             if (emoteSet != null)
                 for (int i = 0; i < emoteSet.entries.Count && i < 4; i++) emotes += $"[{i + 1}] {emoteSet.entries[i].displayName}   ";
-            Shadowed(new Rect(0, h - 56, w, 22), "WASD 移動 / Shift 走る / Ctrl しゃがむ / Space ジャンプ(2段) / E 使う / Esc カーソル", m_Small);
+            Shadowed(new Rect(0, h - 56, w, 22), "WASD 移動 / Shift 走る / Ctrl しゃがむ / Space ジャンプ / E 使う / Esc カーソル", m_Small);
             if (emotes.Length > 0) Shadowed(new Rect(0, h - 32, w, 22), "エモート: " + emotes, m_Small);
         }
 

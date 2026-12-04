@@ -120,6 +120,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6501013168923175158}
+  - component: {fileID: 175685920642433053}
   - component: {fileID: 5506422719678064569}
   m_Layer: 0
   m_Name: ButtonDoor
@@ -148,6 +149,27 @@ Transform:
   - {fileID: 4988375871001696997}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &175685920642433053
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1687654338435249736}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 082c39d8cfb630c4c80c4ed4e9efb097, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VariantTuning
+  entries:
+  - target: {fileID: 7063291219462671967}
+    field: duration
+    axis: -1
+    min: 4.5
+    max: 7
+    step: 0.5
+    harderWhenHigh: 0
+  hardThreshold: 0.7
 --- !u!114 &5506422719678064569
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -287,7 +309,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCButton
   mode: 2
   duration: 6
-  prompt: "\u3068\u3073\u3089\u3092\u958B\u3051\u308B\uFF086 \u79D2\uFF09"
+  prompt: "\u3068\u3073\u3089\u3092\u958B\u3051\u308B\uFF08{\u79D2} \u79D2\uFF09"
 --- !u!1 &2533600018483515671
 GameObject:
   m_ObjectHideFlags: 0

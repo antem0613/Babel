@@ -66,11 +66,15 @@ namespace Babel.Gameplay
         public static Quaternion RotationFromStep(byte step) => Quaternion.Euler(0f, 90f * (step % 4), 0f);
 
         /// <summary>道を置けるか。どこにでも置け、他の物や PC プレイヤーと重なるときだけ断る。</summary>
-        public static PlacementResult Validate(PathPieceDefinition def, Vector3 position, Quaternion rotation)
+        public static PlacementResult Validate(PathPieceDefinition def, Vector3 position, Quaternion rotation) =>
+            Validate(def, 0, position, rotation);
+
+        /// <summary>パターン番号 variant の形で置けるか。</summary>
+        public static PlacementResult Validate(PathPieceDefinition def, int variant, Vector3 position, Quaternion rotation)
         {
             if (def == null) return PlacementResult.NoSuchItem;
 
-            var bounds = def.LocalBounds;
+            var bounds = def.GetBounds(variant);
 
             if (OverlapsAnyPlayer(bounds, position, rotation, 0f))
                 return PlacementResult.OverlapsPlayer;

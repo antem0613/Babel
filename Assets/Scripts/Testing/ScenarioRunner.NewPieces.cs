@@ -9,9 +9,9 @@ namespace Babel.Testing
     /// <summary>追加した道（ID 18〜37）と追加オブジェクト（50〜53）のシナリオ。T06 で実行する。</summary>
     public partial class ScenarioRunner
     {
-        static readonly int[] k_NewPieceIds = Enumerable.Range(18, 27).ToArray();
+        static readonly int[] k_NewPieceIds = Enumerable.Range(18, 40).Where(id => id < 50 || id > 53).ToArray(); // 18〜49, 54〜57（50〜53 は追加オブジェクト）
         static readonly int[] k_AttachmentIds = { 50, 51, 52, 53 };
-        static readonly HashSet<int> k_ExpectClimbable = new() { 3, 5, 9, 12, 15, 21, 22, 24, 26, 29, 31, 32, 34, 35, 37, 43 };
+        static readonly HashSet<int> k_ExpectClimbable = new() { 3, 5, 9, 12, 15, 21, 22, 24, 26, 29, 31, 32, 34, 35, 37, 43, 65 };
 
         /// <summary>T06 の展示場に置いた道（名前で探す）。</summary>
         static Transform FindPiece(string name)
@@ -24,6 +24,13 @@ namespace Babel.Testing
         }
 
         static ColorSignalHub Hub => ColorSignalHub.Instance;
+
+        /// <summary>置いた道の色の入れ替え（ColorShuffle）を当てはめた色。original はビルダーで決めた元の色。</summary>
+        static ColorId C(Transform piece, ColorId original)
+        {
+            var shuffle = piece != null ? piece.GetComponent<ColorShuffle>() : null;
+            return shuffle != null ? shuffle.Mapping[(int)original] : original;
+        }
 
         IEnumerator ReleaseColors()
         {
@@ -61,6 +68,23 @@ namespace Babel.Testing
 
             Check(k_AttachmentIds.All(id => catalog.Get(id) is AttachmentDefinition a && a.anchors.Length > 0), "追加オブジェクトは支え点を持つ");
 
+            // 色付きで半透明の見た目（色ボタンで出る床の「まだ出ていない」姿など）は PC にだけ見せる
+            int ghosts = 0;
+            var notPCOnly = new List<string>();
+            foreach (var item in catalog.items)
+            {
+                if (item is not PathPieceDefinition p || p.prefab == null) continue;
+                foreach (var r in p.prefab.GetComponentsInChildren<Renderer>(true))
+                {
+                    var m = r.sharedMaterial;
+                    if (m == null || !m.name.StartsWith("Color_") || !(m.name.EndsWith("_Ghost") || m.name.EndsWith("_Locked"))) continue;
+                    ghosts++;
+                    var rv = r.GetComponent<RoleVisibility>();
+                    if (rv == null || rv.visibleTo != PlayerRole.PC) notPCOnly.Add($"{p.displayName}/{r.name}");
+                }
+            }
+            Check(ghosts > 0 && notPCOnly.Count == 0, $"色付きで半透明の見た目 {ghosts} 個はすべて PC にだけ見える（違う: {string.Join(", ", notPCOnly)}）");
+
             // 見た目が配置判定の外形（水平方向）からはみ出していない
             var outside = new List<string>();
             foreach (var id in k_NewPieceIds.Concat(k_AttachmentIds))
@@ -94,11 +118,11 @@ namespace Babel.Testing
             for (int i = 0; i < refills; i++)
             {
                 bool had = false;
-                foreach (var id in catalog.PickRefill(4242, i, 1000f, 5, rules))
+                foreach (var item in catalog.PickRefill(4242, i, 1000f, 5, rules))
                 {
-                    var def = catalog.Get(id);
+                    var def = catalog.Get(item.itemId);
                     if (def is AttachmentDefinition) { had = true; attachments++; }
-                    else if (def is PathPieceDefinition p) { path++; if (p.climbable) climb++; }
+                    else if (def is PathPieceDefinition p) { path++; if (p.IsClimbable(item.variant)) climb++; }
                 }
                 if (had) withAttachment++;
             }
@@ -111,9 +135,18 @@ namespace Babel.Testing
             // 高さ 0 では難易度 1 しか出ない
             bool onlyEasy = true;
             for (int i = 0; i < 300; i++)
-                foreach (var id in catalog.PickRefill(7, i, 0f, 5, rules))
-                    if (catalog.Get(id) is PathPieceDefinition p && p.difficulty > 1) onlyEasy = false;
+                foreach (var item in catalog.PickRefill(7, i, 0f, 5, rules))
+                    if (catalog.Get(item.itemId) is PathPieceDefinition p && p.DifficultyOf(item.variant) > 1) onlyEasy = false;
             Check(onlyEasy, "高さ 0 では難易度 1 の道と追加オブジェクトだけが出る");
+
+            // 生成の道に置き換えた手作りの道は出ない
+            int[] retired = { 1, 2, 3, 5, 6, 18, 19, 20, 27, 28, 29, 39, 54 };
+            var drawn = Enumerable.Range(0, 1000).SelectMany(i => catalog.PickRefill(99, i, 1000f, 5, rules))
+                .Concat(Enumerable.Range(0, 300).SelectMany(i => catalog.PickRefill(5, i, 0f, 5, rules))).Select(it => it.itemId).ToList();
+            Check(!drawn.Any(retired.Contains) && retired.All(id => catalog.Get<PathPieceDefinition>(id).weight == 0f && catalog.Get<PathPieceDefinition>(id).displayName.EndsWith("（旧）")),
+                "置き換えた古い道（まっすぐ・曲がり角・階段・坂・くずれるゆか・まわるあしば など）は抽選に出ない");
+            Check(drawn.Contains(60) && Enumerable.Range(0, 300).SelectMany(i => catalog.PickRefill(5, i, 0f, 5, rules)).Any(it => catalog.Get(it.itemId) is PathPieceDefinition p0 && p0.IsClimbable(it.variant)),
+                "高さ 0 でも、みちで登れる道が出る");
             yield break;
         }
 
@@ -189,7 +222,7 @@ namespace Babel.Testing
 
             yield return MeasurePeak(colorPad.position + Vector3.up * 0.55f, 1.2f, p => peak = p);
             Check(peak - colorPad.position.y - 0.5f < 1f, $"赤を押していないと色のジャンプ台は跳ねない（{peak - colorPad.position.y - 0.5f:0.0}m）");
-            Hub.DebugSetHeld(ColorId.Red, true);
+            Hub.DebugSetHeld(C(colorPad, ColorId.Red), true);
             yield return new WaitForSeconds(0.25f);
             PC.Teleport(colorPad.position + Vector3.up * 1.5f, Quaternion.identity); // 一度離れて乗り直す
             yield return MeasurePeak(colorPad.position + Vector3.up * 1.0f, 2.2f, p => peak = p);
@@ -241,7 +274,7 @@ namespace Babel.Testing
             if (conveyor == null || wind == null) { Check(false, "ベルトコンベア・かぜのみちが無い（T06 で実行）"); yield break; }
             yield return ReleaseColors();
             var reverse = conveyor.GetComponentsInChildren<ColorReceiver>().First();
-            if (reverse.IsOn) yield return PressColor(ColorId.Yellow);
+            if (reverse.IsOn) yield return PressColor(C(conveyor, ColorId.Yellow));
 
             var belt = conveyor.TransformPoint(new Vector3(0, 0.45f, 0));
             yield return TeleportAndSettle(belt);
@@ -250,14 +283,14 @@ namespace Babel.Testing
             float dz = PC.transform.position.z - z0;
             Check(dz < -1.2f, $"ベルトコンベアで手前へ流される（{dz:0.0}m）");
 
-            yield return PressColor(ColorId.Yellow);
+            yield return PressColor(C(conveyor, ColorId.Yellow));
             Check(reverse.IsOn, "黄色で流れの向きが切り替わる");
             yield return TeleportAndSettle(belt);
             z0 = PC.transform.position.z;
             yield return new WaitForSeconds(1f);
             dz = PC.transform.position.z - z0;
             Check(dz > 1.2f, $"切り替えると奥へ流れる（{dz:0.0}m）");
-            yield return PressColor(ColorId.Yellow);
+            yield return PressColor(C(conveyor, ColorId.Yellow));
 
             // 風よけの板がない所では押し流される
             var shield = wind.Find("Shield");
@@ -271,7 +304,7 @@ namespace Babel.Testing
             // 青を押している間だけ板が奥へ動く。離すと少しずつ始点へ戻る
             yield return new WaitForSeconds(0.5f);
             Check(Mathf.Abs(shield.localPosition.z - startZ) < 0.01f, "押していない間は板は始点にある");
-            Hub.DebugSetHeld(ColorId.Blue, true);
+            Hub.DebugSetHeld(C(wind, ColorId.Blue), true);
             float target = 1.5f;
             // 板の陰に PC を置いておき、板が来るまで押し続ける
             for (float t = 0; t < 4f && shield.localPosition.z < target; t += Time.deltaTime) yield return null;
@@ -280,7 +313,7 @@ namespace Babel.Testing
             yield return new WaitForSeconds(0.4f);
             dx = PC.transform.position.x - shade.x;
             Check(shield.localPosition.z > target - 0.6f, $"青を押している間に板が奥へ動く（{shield.localPosition.z - startZ:0.0}m 動いた）");
-            Hub.DebugSetHeld(ColorId.Blue, false);
+            Hub.DebugSetHeld(C(wind, ColorId.Blue), false);
             Check(Mathf.Abs(dx) < 0.1f, $"板の陰では風が当たらない（{dx:0.00}m）");
 
             yield return new WaitForSeconds(0.3f);
@@ -508,7 +541,7 @@ namespace Babel.Testing
             yield return new WaitForSeconds(2f);
             Check(seesaw.Angle < -15f, $"降りると元に戻る（{seesaw.Angle:0}°）");
 
-            Hub.DebugSetHeld(ColorId.Green, true);
+            Hub.DebugSetHeld(C(seesawPiece, ColorId.Green), true);
             yield return new WaitForSeconds(0.25f);
             PC.Teleport(seesaw.transform.TransformPoint(new Vector3(0, 0.3f, 2.5f)), Quaternion.identity);
             yield return new WaitForSeconds(1.2f);
@@ -526,16 +559,34 @@ namespace Babel.Testing
             yield return ReleaseColors();
             GameObject S(int i) => stairs.Find($"Step{i}").gameObject;
 
-            Hub.DebugSetHeld(ColorId.Red, true);
+            Hub.DebugSetHeld(C(stairs, ColorId.Red), true);
             yield return new WaitForSeconds(0.25f);
             Check(S(0).activeSelf && !S(1).activeSelf && !S(2).activeSelf, "赤だけ押すと赤の段だけ出る");
-            Hub.DebugSetHeld(ColorId.Blue, true);
+            Hub.DebugSetHeld(C(stairs, ColorId.Blue), true);
             yield return new WaitForSeconds(0.25f);
             Check(!S(0).activeSelf && !S(1).activeSelf, "2 色同時に押すとどちらも消える");
-            Hub.DebugSetHeld(ColorId.Red, false);
+            Hub.DebugSetHeld(C(stairs, ColorId.Red), false);
             yield return new WaitForSeconds(0.25f);
             Check(S(1).activeSelf && !S(0).activeSelf, "青だけにすると青の段が出る");
             yield return ReleaseColors();
+
+            // 色の組み合わせは置いた道ごと（uid ごと）に入れ替わる。並べ替えなので関係は保たれる
+            var sh = stairs.GetComponent<ColorShuffle>();
+            var hostUid = stairs.GetComponent<PuzzleHost>().Uid;
+            var seen = new HashSet<string>();
+            bool consistent = true;
+            for (int seed = 1; seed <= 12; seed++)
+            {
+                sh.Apply(seed);
+                seen.Add(string.Join(",", sh.Mapping));
+                var step0 = stairs.Find("Step0").GetComponent<Renderer>();
+                var recv0 = stairs.GetComponentsInChildren<ColorReceiver>()[0];
+                consistent &= recv0.color == sh.Mapping[(int)ColorId.Red] && step0.sharedMaterial == sh.solid[(int)sh.Mapping[(int)ColorId.Red]]
+                    && sh.Mapping.Distinct().Count() == 4;
+            }
+            sh.Apply(hostUid);
+            Check(seen.Count >= 6, $"置くたびに色の組み合わせが変わる（12 通りの uid で {seen.Count} 種類）");
+            Check(consistent, "入れ替えても、反応する色と見た目の色はそろっている（4 色の並べ替え）");
 
             GameObject T(int i) => crossing.Find($"Tile{i}").gameObject;
             GameObject G(int i) => crossing.Find($"TileGhost{i}").gameObject;
@@ -543,7 +594,7 @@ namespace Babel.Testing
 
             // 実際に歩いて渡る: スタートから赤の床へ歩き、青で 2 枚目が出る
             yield return TeleportAndSettle(startPad, crossing.eulerAngles.y);
-            Hub.DebugSetHeld(ColorId.Red, true);
+            Hub.DebugSetHeld(C(crossing, ColorId.Red), true);
             yield return new WaitForSeconds(0.3f);
             PC.SetMoveInput(new Vector2(0, 1));
             for (float t = 0; t < 2f && crossing.InverseTransformPoint(PC.transform.position).z < -2.3f; t += Time.deltaTime) yield return null;
@@ -551,7 +602,7 @@ namespace Babel.Testing
             yield return new WaitForSeconds(0.6f);
             var plate0 = crossing.Find("Plate0").GetComponent<PressurePlate>();
             Check(PC.IsGrounded && plate0.IsOn, $"歩いて赤の床に乗ると、乗ったことが記録される（足元 z {crossing.InverseTransformPoint(PC.transform.position).z:0.0} / 記録 {plate0.IsOn}）");
-            Hub.DebugSetHeld(ColorId.Blue, true);
+            Hub.DebugSetHeld(C(crossing, ColorId.Blue), true);
             yield return new WaitForSeconds(0.3f);
             Check(T(1).activeSelf, "歩いて乗ったあと、青で 2 枚目が出る");
             yield return ReleaseColors();
@@ -562,8 +613,8 @@ namespace Babel.Testing
             Check(!T(0).activeSelf && G(0).activeSelf, "最初は 1 枚目が半透明で見える（赤を押せば出る）");
             GameObject L(int i) => crossing.Find($"TileLocked{i}").gameObject;
             Check(!T(1).activeSelf && !G(1).activeSelf && L(1).activeSelf && L(2).activeSelf && L(3).activeSelf, "2 枚目から先は、まだ乗れない床としてごく薄く見える");
-            Hub.DebugSetHeld(ColorId.Red, true);
-            Hub.DebugSetHeld(ColorId.Blue, true);
+            Hub.DebugSetHeld(C(crossing, ColorId.Red), true);
+            Hub.DebugSetHeld(C(crossing, ColorId.Blue), true);
             yield return new WaitForSeconds(0.3f);
             Check(T(0).activeSelf && !G(0).activeSelf, "赤で 1 枚目が出る");
             Check(!T(1).activeSelf, "前の床に乗るまでは青を押しても 2 枚目は出ない");
@@ -571,19 +622,19 @@ namespace Babel.Testing
             PC.Teleport(T(0).transform.position + Vector3.up * 0.25f, Quaternion.identity);
             yield return new WaitForSeconds(0.6f);
             Check(T(1).activeSelf && !L(1).activeSelf, "1 枚目に乗ると、青で 2 枚目が出る");
-            Hub.DebugSetHeld(ColorId.Blue, false);
+            Hub.DebugSetHeld(C(crossing, ColorId.Blue), false);
             yield return new WaitForSeconds(0.3f);
             Check(!T(1).activeSelf && G(1).activeSelf, "青を離すと 2 枚目は消え、半透明で次の色を示す");
-            Hub.DebugSetHeld(ColorId.Blue, true);
+            Hub.DebugSetHeld(C(crossing, ColorId.Blue), true);
             yield return new WaitForSeconds(0.3f);
             Check(T(1).activeSelf, "もう一度青を押すと 2 枚目が出る（何度でも切り替わる）");
 
             // 2 枚目へ移る。赤を離して 1 枚目が消えても 2 枚目は残る
             PC.Teleport(T(1).transform.position + Vector3.up * 0.25f, Quaternion.identity);
-            Hub.DebugSetHeld(ColorId.Red, false);
+            Hub.DebugSetHeld(C(crossing, ColorId.Red), false);
             yield return new WaitForSeconds(3.5f);
             Check(T(1).activeSelf && !T(0).activeSelf, "乗ったことは覚えているので、時間がたっても 2 枚目は消えない");
-            Hub.DebugSetHeld(ColorId.Yellow, true);
+            Hub.DebugSetHeld(C(crossing, ColorId.Yellow), true);
             yield return new WaitForSeconds(0.6f);
             Check(T(2).activeSelf, "2 枚目に乗っていれば黄で 3 枚目が出る");
 
@@ -591,7 +642,7 @@ namespace Babel.Testing
             yield return ReleaseColors();
             PC.Teleport(startPad, Quaternion.identity);
             yield return new WaitForSeconds(0.8f);
-            Hub.DebugSetHeld(ColorId.Blue, true);
+            Hub.DebugSetHeld(C(crossing, ColorId.Blue), true);
             yield return new WaitForSeconds(0.3f);
             Check(!T(1).activeSelf && !G(1).activeSelf && L(1).activeSelf, "スタートの床に戻るとやり直しになる");
             yield return ReleaseColors();

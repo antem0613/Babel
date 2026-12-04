@@ -98,9 +98,18 @@ namespace Babel.Testing
             ["pc-run"] = r => r.PCRun(),
             ["pc-crouch"] = r => r.PCCrouch(),
             ["crouch-pieces"] = r => r.CrouchPieces(),
+            ["run-pieces"] = r => r.RunPieces(),
+            ["supply-pieces"] = r => r.SupplyPieces(),
+            ["visibility-pieces"] = r => r.VisibilityPieces(),
+            ["warp"] = r => r.WarpScenario(),
+            ["generated-pieces"] = r => r.GeneratedPieces(),
+            ["generated-gimmicks"] = r => r.GeneratedGimmicks(),
+            ["generated-combo"] = r => r.GeneratedCombo(),
+            ["puzzle-tuning"] = r => r.PuzzleTuning(),
             ["cannon"] = r => r.CannonScenario(),
             ["zipline-sockets"] = r => r.ZiplineSockets(),
             ["vr-zipline"] = r => r.VRZipline(),
+            ["vr-generated"] = r => r.VRGenerated(),
             ["moving-pieces"] = r => r.MovingPieces(),
             ["color-pieces"] = r => r.ColorPieces(),
         };
@@ -200,24 +209,21 @@ namespace Babel.Testing
             PC.Jump();
             float peak1 = startY;
             for (float t = 0; t < 0.35f; t += Time.deltaTime) { peak1 = Mathf.Max(peak1, PC.transform.position.y); yield return null; }
-            PC.Jump(); // 空中ジャンプ
+            float yAt2 = PC.transform.position.y;
+            PC.Jump(); // 空中では効かないはず（2 段ジャンプは廃止）
             float peak2 = peak1;
             for (float t = 0; t < 0.6f; t += Time.deltaTime) { peak2 = Mathf.Max(peak2, PC.transform.position.y); yield return null; }
-            PC.Jump(); // 3 回目は効かないはず
-            float peak3 = peak2;
-            float yAt3 = PC.transform.position.y;
-            for (float t = 0; t < 0.4f; t += Time.deltaTime) { peak3 = Mathf.Max(peak3, PC.transform.position.y); yield return null; }
 
             Check(peak1 - startY > 1.0f, $"地上ジャンプで 1m 以上上がる ({peak1 - startY:0.00}m)");
-            Check(peak2 - peak1 > 0.5f, $"空中ジャンプでさらに上がる ({peak2 - peak1:0.00}m)");
-            Check(peak3 <= Mathf.Max(peak2, yAt3) + 0.05f, "3 回目のジャンプは効かない");
+            // 1 回目の上昇の残り（0.35 秒時点で約 0.2m）より上がっていなければ、空中のジャンプは効いていない
+            Check(peak2 - yAt2 < 0.35f, $"空中ではジャンプできない（{peak2 - yAt2:0.00}m）");
             yield return WaitGrounded();
         }
 
         IEnumerator PCLedgeJump()
         {
             if (PC == null) { Check(false, "PC がいない"); yield break; }
-            // 高台から歩いて落ちたあと、空中ジャンプは 1 回だけ（以前は無限にできた）
+            // 高台から歩いて落ちたあとは、もうジャンプできない（2 段ジャンプは廃止。落ちた直後の短い猶予を過ぎたあと）
             var deck = GameObject.Find("HighDeck");
             if (deck == null) { Check(false, "HighDeck が無い（T01 で実行）"); yield break; }
             var top = deck.transform.position + Vector3.up * 0.3f;
@@ -238,14 +244,8 @@ namespace Babel.Testing
             PC.Jump();
             float peakA = y0;
             for (float t = 0; t < 0.3f; t += Time.deltaTime) { peakA = Mathf.Max(peakA, PC.transform.position.y); yield return null; }
-            float yB = PC.transform.position.y;
-            PC.Jump();
-            float peakB = yB;
-            for (float t = 0; t < 0.3f; t += Time.deltaTime) { peakB = Mathf.Max(peakB, PC.transform.position.y); yield return null; }
 
-            Check(peakA - y0 > 0.4f, $"落下中の 1 回目の空中ジャンプは効く ({peakA - y0:0.00}m)");
-            // 1 回目の上昇の残り（約 0.2m）以上に上がっていなければ、2 回目は効いていない
-            Check(peakB - yB < 0.5f, $"落下中の 2 回目は効かない ({peakB - yB:0.00}m)");
+            Check(peakA - y0 < 0.05f, $"足場から落ちている最中はジャンプできない ({peakA - y0:0.00}m)");
             yield return WaitGrounded(5f);
         }
 
@@ -340,11 +340,11 @@ namespace Babel.Testing
             if (host == null || hub == null) { Check(false, "RedBridge が無い（T03 で実行）"); yield break; }
             var bridge = host.transform.Find("Bridge").gameObject;
             Check(!bridge.activeSelf, "赤を押す前は橋が無い");
-            hub.DebugSetHeld(ColorId.Red, true);
+            hub.DebugSetHeld(C(host.transform, ColorId.Red), true);
             yield return new WaitForSeconds(0.3f);
-            Check(hub.IsHeld(ColorId.Red), "赤の押下が同期される");
+            Check(hub.IsHeld(C(host.transform, ColorId.Red)), "赤の押下が同期される");
             Check(bridge.activeSelf, "赤を押している間は橋が出る");
-            hub.DebugSetHeld(ColorId.Red, false);
+            hub.DebugSetHeld(C(host.transform, ColorId.Red), false);
             yield return new WaitForSeconds(0.3f);
             Check(!bridge.activeSelf, "離すと橋が消える");
         }
@@ -359,10 +359,10 @@ namespace Babel.Testing
             PuzzleStateStore.Instance.RequestInteract(button);
             yield return new WaitForSeconds(0.3f);
             Check(button.IsOn && !gate.IsOn, "ボタンだけでは開かない（AND）");
-            hub.DebugSetHeld(ColorId.Red, true);
+            hub.DebugSetHeld(C(host.transform, ColorId.Red), true);
             yield return new WaitForSeconds(0.3f);
             Check(gate.IsOn, "ボタン + 赤で開く");
-            hub.DebugSetHeld(ColorId.Red, false);
+            hub.DebugSetHeld(C(host.transform, ColorId.Red), false);
             yield return new WaitForSeconds(0.3f);
             Check(!gate.IsOn, "赤を離すと閉じる");
         }
@@ -391,7 +391,8 @@ namespace Babel.Testing
         int FirstPathSlot()
         {
             var inv = VRInventory.Instance;
-            // 追加オブジェクトは支えが要るので、どこにでも置ける道を選ぶ
+            // 追加オブジェクトは支えが要るので、どこにでも置ける道を選ぶ。形の小さい固定の道を優先する（生成の道は最大 10m あり、コースの足場と重なりやすい）
+            for (int i = 0; i < inv.Count; i++) if (Game.Catalog.Get(inv[i]) is PathPieceDefinition and not AttachmentDefinition and not GeneratedPieceDefinition) return i;
             for (int i = 0; i < inv.Count; i++) if (Game.Catalog.Get(inv[i]) is PathPieceDefinition and not AttachmentDefinition) return i;
             return -1;
         }
@@ -501,11 +502,11 @@ namespace Babel.Testing
             if (registry.Count == 0) { Check(false, "壊す道が無い"); yield break; }
             int target = registry.Instances.Keys.Last();
             int before = registry.Count;
-            int destroyersBefore = inv.ToList().Count(id => Game.Catalog.Get(id) is DestroyerDefinition);
+            int destroyersBefore = inv.ToList().Count(it => Game.Catalog.Get(it.itemId) is DestroyerDefinition);
             inv.RequestDestroy(slot, inv[slot], target);
             yield return new WaitForSeconds(0.4f);
             Check(registry.Count == before - 1 && !registry.Instances.ContainsKey(target), "狙った道が消える");
-            int destroyersAfter = inv.ToList().Count(id => Game.Catalog.Get(id) is DestroyerDefinition);
+            int destroyersAfter = inv.ToList().Count(it => Game.Catalog.Get(it.itemId) is DestroyerDefinition);
             Check(destroyersAfter == destroyersBefore - 1, "破壊アイテムは使うと 1 つ消える");
         }
 

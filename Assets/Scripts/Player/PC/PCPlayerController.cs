@@ -26,9 +26,6 @@ public class PCPlayerController : MonoBehaviour
 
     [SerializeField] float initFallSpeed = 2;
 
-    [Tooltip("空中ジャンプの回数（2 段ジャンプなら 1）")]
-    [SerializeField, Range(0, 3)] int airJumps = 1;
-
     [Tooltip("接地判定が一瞬切れても地上ジャンプとみなす猶予（秒）。CharacterController.isGrounded は歩行中にちらつく")]
     [SerializeField] float coyoteTime = 0.12f;
 
@@ -59,7 +56,6 @@ public class PCPlayerController : MonoBehaviour
     float standNeckY;
     float verticalVelocity;
     bool isGroundedPrev;
-    int airJumpsUsed;
     float lastGroundedTime = -1f;
     bool jumpedSinceGrounded;
     float airPeakY;
@@ -154,7 +150,7 @@ public class PCPlayerController : MonoBehaviour
         if (context.performed) Jump();
     }
 
-    /// <summary>地上ジャンプ 1 回＋空中ジャンプ 1 回。足場から歩いて落ちた場合は空中ジャンプ 1 回だけ。</summary>
+    /// <summary>地面にいるときだけ跳べる（足場から歩いて落ちた直後の短い猶予を含む）。空中ではジャンプできない。</summary>
     public void Jump()
     {
         if (!canMove || cannon != null || flightLocked) return;
@@ -166,19 +162,15 @@ public class PCPlayerController : MonoBehaviour
         bool groundedForJump = characterController.isGrounded
             || (!jumpedSinceGrounded && Time.time - lastGroundedTime <= coyoteTime);
 
-        if (!groundedForJump)
-        {
-            // 以前は「歩いて落ちた」ときに空中ジャンプが無限にできた
-            if (airJumpsUsed >= airJumps) return;
-            airJumpsUsed++;
-        }
+        // 空中ではジャンプできない（2 段ジャンプは廃止）
+        if (!groundedForJump) return;
 
         jumpedSinceGrounded = true;
         verticalVelocity = jumpSpeed;
     }
 
     /// <summary>
-    /// 勢いをつけて飛ばす（大砲・ロープ・ジップライン）。水平の勢いは着地するまで続く。空中ジャンプは 1 回残る。
+    /// 勢いをつけて飛ばす（大砲・ロープ・ジップライン）。水平の勢いは着地するまで続く。
     /// </summary>
     public void Launch(Vector3 velocity, bool lockControl = false)
     {
@@ -187,7 +179,6 @@ public class PCPlayerController : MonoBehaviour
         verticalVelocity = velocity.y;
         airMomentum = new Vector3(velocity.x, 0f, velocity.z);
         jumpedSinceGrounded = true;
-        airJumpsUsed = 0;
         airPeakY = transform.position.y;
     }
 
@@ -205,7 +196,6 @@ public class PCPlayerController : MonoBehaviour
         slideVelocity = Vector3.zero;
         airMomentum = Vector3.zero;
         verticalVelocity = 0f;
-        airJumpsUsed = 0;
         LastGroundedY = position.y;
         airPeakY = position.y;
     }
@@ -317,7 +307,6 @@ public class PCPlayerController : MonoBehaviour
         if (IsClimbing)
         {
             verticalVelocity = ladder.climbSpeed;
-            airJumpsUsed = 0;
             jumpedSinceGrounded = false;
             airMomentum = Vector3.zero;
             airPeakY = transform.position.y;
@@ -330,7 +319,6 @@ public class PCPlayerController : MonoBehaviour
             {
                 landed = true;
                 fallHeight = Mathf.Max(0f, airPeakY - transform.position.y);
-                airJumpsUsed = 0;
                 jumpedSinceGrounded = false;
                 verticalVelocity = -initFallSpeed;
                 if (Time.time >= momentumGraceUntil) airMomentum = Vector3.zero;
@@ -362,12 +350,11 @@ public class PCPlayerController : MonoBehaviour
             if (motion == null) legacyPlatform = ground.collider.GetComponentInParent<MovingPlatform>();
         }
 
-        // ジャンプ台・トランポリン: 乗ったら跳ね上げる（空中ジャンプは残る）
+        // ジャンプ台・トランポリン: 乗ったら跳ね上げる
         if (surface != null && surface.IsBouncy && verticalVelocity <= 0f)
         {
             verticalVelocity = surface.BounceSpeed(landed ? fallHeight : 0f, gravity);
             jumpedSinceGrounded = true;
-            airJumpsUsed = 0;
             airPeakY = transform.position.y;
         }
 
@@ -441,7 +428,6 @@ public class PCPlayerController : MonoBehaviour
         flightLocked = false;
         verticalVelocity = 0f;
         airMomentum = Vector3.zero;
-        airJumpsUsed = 0;
         jumpedSinceGrounded = false;
         IsClimbing = false;
     }

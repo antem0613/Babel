@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 575ef2dc92ef5da44b96d7a75e948b02, type: 3}
+  m_Name: 46_IceRoad
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
+  id: 46
+  displayName: "\u3053\u304A\u308A\u306E\u307F\u3061"
+  capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
+  weight: 1
+  prefab: {fileID: 5832158280432457987, guid: 4989e8a5956b39e4a91694436e63f67f, type: 3}
+  miniature: {fileID: 0}
+  difficulty: 3
+  climbable: 0
+  style: 1
+  requiresVR: 0
+  boundsCenter: {x: 0, y: 0.25, z: 0}
+  boundsSize: {x: 1.4, y: 0.5, z: 8}
+  randomizeVariant: 0

@@ -9,6 +9,8 @@ namespace Babel.Gameplay
     {
         public int uid;
         public int itemId;
+        /// <summary>道のパターン番号（形・色などを決める。パターンを持たない道は 0）。</summary>
+        public int variant;
         public Vector3 position;
         public byte rotationStep;
         /// <summary>置いたときの区間。通常モードのリトライでその区間の道だけ消すのに使う。</summary>
@@ -26,6 +28,7 @@ namespace Babel.Gameplay
         {
             serializer.SerializeValue(ref uid);
             serializer.SerializeValue(ref itemId);
+            serializer.SerializeValue(ref variant);
             serializer.SerializeValue(ref position);
             serializer.SerializeValue(ref rotationStep);
             serializer.SerializeValue(ref section);
@@ -36,7 +39,7 @@ namespace Babel.Gameplay
         }
 
         public bool Equals(PlacedPiece o) =>
-            uid == o.uid && itemId == o.itemId && position == o.position && rotationStep == o.rotationStep && section == o.section &&
+            uid == o.uid && itemId == o.itemId && variant == o.variant && position == o.position && rotationStep == o.rotationStep && section == o.section &&
             linkA == o.linkA && socketA == o.socketA && linkB == o.linkB && socketB == o.socketB;
 
         public override bool Equals(object obj) => obj is PlacedPiece o && Equals(o);
@@ -152,9 +155,9 @@ namespace Babel.Gameplay
             {
                 go = CreateZipline(p, zip);
             }
-            else if (def != null && def.prefab != null)
+            else if (def != null && (go = def.Create(p.variant, m_Container, false, def.displayName)) != null)
             {
-                go = Instantiate(def.prefab, p.position, p.Rotation, m_Container);
+                go.transform.SetPositionAndRotation(p.position, p.Rotation);
             }
             else
             {
@@ -169,6 +172,7 @@ namespace Babel.Gameplay
             var inst = go.AddComponent<PlacedPieceInstance>();
             inst.Uid = p.uid;
             inst.ItemId = p.itemId;
+            inst.Variant = p.variant;
             inst.Section = p.section;
             inst.Definition = def;
 
@@ -222,12 +226,12 @@ namespace Babel.Gameplay
             return false;
         }
 
-        public int AuthorityAdd(int itemId, Vector3 position, byte rotationStep, int section)
+        public int AuthorityAdd(int itemId, int variant, Vector3 position, byte rotationStep, int section)
         {
             if (!IsOwner) return 0;
             int uid = m_NextUid.Value;
             m_NextUid.Value = uid + 1;
-            m_Pieces.Add(new PlacedPiece { uid = uid, itemId = itemId, position = position, rotationStep = (byte)(rotationStep % 4), section = section });
+            m_Pieces.Add(new PlacedPiece { uid = uid, itemId = itemId, variant = variant, position = position, rotationStep = (byte)(rotationStep % 4), section = section });
             return uid;
         }
 

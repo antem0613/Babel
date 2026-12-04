@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// ジップラインの実体（ゲート 1〜2 本と、つながっていればケーブル）を作る。
+    /// ジップラインの実体（ゲート 1〜2 本と、つながっていればケーブル）を作る。ワープ（<see cref="WarpDefinition"/>）なら穴 1〜2 個と <see cref="PCWarp"/>。
     /// 置いたジップライン（<see cref="PlacedPieceRegistry"/>）とエディタでの見本（テストシーン）の両方で使う。
     /// </summary>
     public static class ZiplineVisual
@@ -25,6 +25,16 @@ namespace Babel.Gameplay
             Gate(root.transform, def, a, Quaternion.LookRotation(dir), "GateA");
             if (!b.HasValue) return root;
             Gate(root.transform, def, b.Value, Quaternion.LookRotation(-dir), "GateB");
+
+            // ワープは 2 つの穴を結ぶだけ（ケーブルは張らない）
+            if (def is WarpDefinition warp)
+            {
+                var w = root.AddComponent<PCWarp>();
+                w.a = root.transform.InverseTransformPoint(a);
+                w.b = root.transform.InverseTransformPoint(b.Value);
+                w.radius = warp.triggerRadius;
+                return root;
+            }
 
             var from = a + Vector3.up * def.cableHeight;
             var to = b.Value + Vector3.up * def.cableHeight;

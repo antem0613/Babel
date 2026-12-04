@@ -13,12 +13,14 @@ namespace Babel.Gameplay
         /// 当たり判定やスクリプトを取り除いた複製を作る。非アクティブな親の下で生成するので、
         /// パズル部品の Awake 等は一度も走らない。
         /// </summary>
-        public static GameObject CreateStripped(GameObject prefab, Transform parent, string name)
+        public static GameObject CreateStripped(GameObject prefab, Transform parent, string name, System.Action<GameObject> beforeStrip = null)
         {
             var holder = new GameObject("_strip");
             holder.SetActive(false);
             var copy = Object.Instantiate(prefab, holder.transform);
             copy.name = name;
+            // スクリプトを外す前に、パターン番号やロールごとの見え方を見た目へ反映しておく
+            beforeStrip?.Invoke(copy);
 
             copy.GetComponentsInChildren(true, s_Components);
             // 依存関係のあるコンポーネントがあるので、後ろ（子・追加順の後）から消す

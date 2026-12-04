@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 0}
+  m_Name: 65_BobbingStairs
+  m_EditorClassIdentifier: Assembly-CSharp:Babel.Gameplay:BobbingStairsDefinition
+  id: 65
+  displayName: "\u3046\u3054\u304F\u304B\u3044\u3060\u3093"
+  capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
+  weight: 1
+  prefab: {fileID: 0}
+  miniature: {fileID: 0}
+  difficulty: 3
+  climbable: 1
+  style: 1
+  requiresVR: 0
+  boundsCenter: {x: 0, y: 0.25, z: 0}
+  boundsSize: {x: 2, y: 0.5, z: 4}
+  randomizeVariant: 0
+  skin: {fileID: 11400000, guid: 509f84ed7adaa544cbd28ce36aa03d34, type: 2}
+  abilities: {fileID: 11400000, guid: 17a2287574e52e24f9d97375c6579bf8, type: 2}
+  canBeClimbable: 1
+  canBeFlat: 0
+  maxSize: {x: 10, y: 5, z: 10}

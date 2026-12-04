@@ -106,7 +106,7 @@ namespace Babel.Testing
             yield return new WaitForSeconds(1f);
             PC.SetMoveInput(Vector2.zero);
             Check(shutter.InverseTransformPoint(PC.transform.position).z < 0.3f && door.LastHitTime == hitBefore, "閉まったシャッターは通れず、ぶつかっても弾かれない");
-            Hub.DebugSetHeld(ColorId.Red, true);
+            Hub.DebugSetHeld(C(shutter, ColorId.Red), true);
             yield return new WaitForSeconds(0.9f);
             yield return TeleportAndSettle(front, shutter.eulerAngles.y);
             PC.SetMoveInput(new Vector2(0, 1));
@@ -122,7 +122,7 @@ namespace Babel.Testing
             PC.Teleport(shutter.TransformPoint(new Vector3(0, 0.55f, 0.5f)), Quaternion.Euler(0, shutter.eulerAngles.y, 0));
             yield return new WaitForSeconds(0.2f);
             hitBefore = door.LastHitTime;
-            Hub.DebugSetHeld(ColorId.Red, false);
+            Hub.DebugSetHeld(C(shutter, ColorId.Red), false);
             for (float t = 0; t < 1.5f && door.LastHitTime == hitBefore; t += Time.deltaTime) yield return null;
             PC.debugForceCrouch = false;
             Check(door.LastHitTime != hitBefore, "くぐっている途中で閉まると弾き戻される");
@@ -148,7 +148,7 @@ namespace Babel.Testing
             yield return new WaitForSeconds(0.3f);
             PC.debugForceCrouch = false;
             Check(PCSensor.LastTripTime != trip, "低い帯はしゃがんでも触れる（跳び越える）");
-            Hub.DebugSetHeld(ColorId.Blue, true);
+            Hub.DebugSetHeld(C(sensors, ColorId.Blue), true);
             yield return new WaitForSeconds(0.3f);
             Check(!beam0.gameObject.activeSelf && lowBeam.gameObject.activeSelf, "青を押している間は高い帯だけ消える");
             trip = PCSensor.LastTripTime;

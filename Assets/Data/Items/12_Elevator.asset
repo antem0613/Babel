@@ -24,3 +24,4 @@ MonoBehaviour:
   requiresVR: 0
   boundsCenter: {x: 0, y: 2.5, z: 1}
   boundsSize: {x: 2, y: 5, z: 4}
+  randomizeVariant: 0

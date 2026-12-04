@@ -317,6 +317,16 @@ namespace Babel.Gameplay
             VRInventory.Instance.AuthorityAdd(ids);
         }
 
+        /// <summary>権限者用。補給の箱などから、種類を指定してアイテムを足す。</summary>
+        public void AuthorityGrantItems(int count, SupplyKind kind)
+        {
+            if (!IsOwner || count <= 0 || VRInventory.Instance == null) return;
+            var ids = m_Catalog.PickSupply(m_Seed.Value, m_DrawCount.Value, m_MaxHeight.Value, count, m_Rules, kind);
+            m_DrawCount.Value++;
+            VRInventory.Instance.AuthorityAdd(ids);
+            m_LastProgressTime.Value = Now;
+        }
+
         void AuthorityReachCheckpoint(int index)
         {
             if (m_State.Value != GameState.Playing || index != m_CurrentCheckpoint.Value + 1) return;

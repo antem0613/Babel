@@ -175,7 +175,7 @@ namespace Babel.EditorTools
 
             AddSystems(rules, requireBothRoles: false);
             AddRigs();
-            AddTestHarness(PlayerRole.VR, requireBothRoles: false, "vr-place", "vr-destroy", "vr-placer-ui", "vr-zipline");
+            AddTestHarness(PlayerRole.VR, requireBothRoles: false, "vr-place", "vr-destroy", "vr-placer-ui", "vr-zipline", "vr-generated");
             FinishScene(scene, T02);
         }
 
@@ -221,7 +221,7 @@ namespace Babel.EditorTools
             var byDifficulty = new SortedDictionary<int, List<PathPieceDefinition>>();
             foreach (var def in ContentBuilder.BuiltPieces)
             {
-                if (def.id < 18 || def is AttachmentDefinition) continue;
+                if (def.id < 18 || def is AttachmentDefinition || def is GeneratedPieceDefinition) continue;
                 if (!byDifficulty.TryGetValue(def.difficulty, out var list)) byDifficulty[def.difficulty] = list = new List<PathPieceDefinition>();
                 list.Add(def);
             }
@@ -265,6 +265,14 @@ namespace Babel.EditorTools
             PlaceStatic(course, 1, new Vector3(12, 0, az), 0);
             PlaceStatic(course, 53, new Vector3(12, 0.5f, az), 0);
             Label(course, "てすり", new Vector3(12, 3f, az - 2.5f), 0.6f);
+            // ワープのあな: 低い道の穴と、高い台の上の道の穴を結ぶ（ゲームでは VR がソケット 2 か所を選ぶ）
+            var warpLow = PlaceStatic(course, 1, new Vector3(30, 0, az - 4), 0);
+            Box(course, "WarpTower", new Vector3(30, 1.5f, az + 6), new Vector3(2, 3, 4), ContentBuilder.PathMaterial);
+            var warpHigh = PlaceStatic(course, 1, new Vector3(30, 3, az + 6), 0);
+            var warpDef = ContentBuilder.BuiltPieces.Find(d => d.id == 57) as WarpDefinition;
+            ZiplineVisual.Build(course, warpDef, warpLow.GetComponentsInChildren<ZiplineSocket>()[1].transform.position,
+                warpHigh.GetComponentsInChildren<ZiplineSocket>()[0].transform.position, Vector3.forward, "Warp");
+            Label(course, "ワープのあな（乗るともう片方へ）", new Vector3(30, 4f, az - 6.5f), 0.6f);
             // 判定用（何も付いていない 2 本の道）
             var a = PlaceStatic(course, 1, new Vector3(20, 0, az - 4), 0);
             var b = PlaceStatic(course, 1, new Vector3(20, 0, az + 4), 0);
@@ -272,12 +280,55 @@ namespace Babel.EditorTools
             b.name = "AttachTestB";
             Label(course, "（追加オブジェクトの判定用）", new Vector3(20, 3f, az - 6.5f), 0.6f);
 
+            // 形をパターン番号から計算で作る道の見本（地面を奥へ広げた所に、形の特徴ごとに並べる）
+            Box(course, "GroundGenerated", new Vector3(0, -0.5f, 112f), new Vector3(80, 1, 144), ContentBuilder.GroundMaterial);
+            float gx = -33f;
+            foreach (var (id, gz, tags) in new[]
+            {
+                (60, 50f, new[] { "straight", "turn", "scurve", "stairs", "ramp" }),
+                (61, 66f, new[] { "straight", "turn" }),
+                (62, 82f, new[] { "single", "cross", "double" }),
+                (63, 98f, new[] { "low", "high", "mixed" }),
+                (64, 114f, new[] { "gap", "nogap" }),
+                (65, 128f, new[] { "alternate", "progressive" }),
+                (66, 142f, new[] { "low", "high", "mixed" }),
+            })
+            {
+                var gdef = ContentBuilder.BuiltPieces.Find(d => d.id == id) as GeneratedPieceDefinition;
+                gx = -33f;
+                foreach (var (variant, tag) in ContentBuilder.SampleVariants(gdef, tags, 2))
+                {
+                    var go = gdef.Create(variant, course, false, $"{gdef.name}_{tag}_{variant}");
+                    go.transform.position = new Vector3(gx, 0, gz);
+                    var layout = gdef.GetLayout(variant);
+                    Label(course, $"{gdef.displayName}（{tag}）\n#{variant} 長さ {layout.metrics.length:0.0}m 上り {layout.metrics.rise:0.0}m 難易度{layout.Difficulty}",
+                        new Vector3(gx, 4f, gz - 2f), 0.5f);
+                    gx += 7f;
+                }
+            }
+
+            // 組み合わせの道（大きいので間を広く）
+            {
+                var combo = ContentBuilder.BuiltPieces.Find(d => d.id == 67) as GeneratedPieceDefinition;
+                float cx = -32f;
+                foreach (var (variant, tag) in ContentBuilder.SampleVariants(combo, new[] { "m2", "m3", "rise", "sensors" }, 1))
+                {
+                    var go = combo.Create(variant, course, false, $"{combo.name}_{tag}_{variant}");
+                    go.transform.position = new Vector3(cx, 0, 158f);
+                    var layout = combo.GetLayout(variant);
+                    string names = string.Join("＋", layout.modules.ConvertAll(m => ContentBuilder.BuiltPieces.Find(d => d.id == m.itemId).displayName));
+                    Label(course, $"{combo.displayName}（{tag}）\n#{variant} {names}\n長さ {layout.metrics.length:0.0}m 上り {layout.metrics.rise:0.0}m 難易度{layout.Difficulty}",
+                        new Vector3(cx, 5f, 156f), 0.45f);
+                    cx += 16f;
+                }
+            }
+
             Label(course, "T06 新しい道: Z 赤 X 青 C 黄 V 緑（押している間） / F12 VR に新しい道を渡す", new Vector3(0, 8f, -30), 1.2f);
 
             AddSystems(GameRules.Sandbox(), requireBothRoles: false);
             AddRigs();
             AddTestHarness(PlayerRole.PC, requireBothRoles: false,
-                "pieces-data", "draw-weights", "attach-rules", "pc-run", "pc-crouch", "pad-bounce", "conveyor-wind", "crumble", "ladder-cable", "cannon", "zipline-sockets", "moving-pieces", "color-pieces", "crouch-pieces");
+                "pieces-data", "draw-weights", "attach-rules", "pc-run", "pc-crouch", "pad-bounce", "conveyor-wind", "crumble", "ladder-cable", "cannon", "zipline-sockets", "moving-pieces", "color-pieces", "crouch-pieces", "run-pieces", "supply-pieces", "visibility-pieces", "warp", "generated-pieces", "generated-gimmicks", "generated-combo", "puzzle-tuning");
             FinishScene(scene, T06);
         }
 

@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f8f2d001cba8bd4ab773ca80b5b9812, type: 3}
+  m_Name: PieceSkin
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PieceSkin
+  entries:
+  - role: 0
+    material: {fileID: 2100000, guid: 7d3a00df014a15f4191a7795babaf38e, type: 2}
+    prefab: {fileID: 0}
+  - role: 1
+    material: {fileID: 2100000, guid: 7b0772a86ce79bc45a404dce9322171e, type: 2}
+    prefab: {fileID: 0}
+  - role: 2
+    material: {fileID: 2100000, guid: 7d3a00df014a15f4191a7795babaf38e, type: 2}
+    prefab: {fileID: 0}
+  - role: 3
+    material: {fileID: 2100000, guid: cafd78889d1de0c43896ca188277817a, type: 2}
+    prefab: {fileID: 0}
+  - role: 4
+    material: {fileID: 2100000, guid: b9f421a1f671d744ead1f8e2e8849e1e, type: 2}
+    prefab: {fileID: 0}
+  - role: 5
+    material: {fileID: 2100000, guid: 77277027daf30e04cabd96c0de1237e0, type: 2}
+    prefab: {fileID: 0}
+  - role: 6
+    material: {fileID: 2100000, guid: b0f74ace31b88a74cb811f3332cab263, type: 2}
+    prefab: {fileID: 0}
+  - role: 7
+    material: {fileID: 2100000, guid: c8b3855c837f08b4f9bb00ecb190aa6f, type: 2}
+    prefab: {fileID: 0}
+  - role: 8
+    material: {fileID: 2100000, guid: 77277027daf30e04cabd96c0de1237e0, type: 2}
+    prefab: {fileID: 0}
+  decorations: []
+  fallback: {fileID: 2100000, guid: 7d3a00df014a15f4191a7795babaf38e, type: 2}

@@ -267,7 +267,6 @@ MonoBehaviour:
   gravity: 15
   fallSpeed: 10
   initFallSpeed: 2
-  airJumps: 1
   coyoteTime: 0.12
   targetCamera: {fileID: 4772515502921170975}
   playerPOV: {fileID: 8129250898705308629}

@@ -150,6 +150,9 @@ namespace Babel.EditorTools
                 zone.center = new Vector3(0, 1.2f, 0);
                 zone.size = new Vector3(2.2f, 2.4f, 6f);
                 zone.push = new Vector3(-4f, 0, 0); // 歩く速さより強い。風よけの陰でしか進めない
+                // パターンで変わる: 風よけの戻る速さ・風の強さ（どれでも歩く速さ 3m/s より強い）
+                Tune(r, slider, "returnSpeed", 0.5f, 1.5f, 0.25f);
+                Tune(r, zone, "push", -5f, -3.5f, 0.25f, harderWhenHigh: false, axis: 0);
                 zone.blockerCheckDistance = 2.5f;
                 var streaks = new List<GameObject>();
                 for (int i = 0; i < 4; i++)
@@ -171,6 +174,7 @@ namespace Babel.EditorTools
                 seesaw.restAngle = -20f; // 何も乗っていなければ手前（-Z）が下がる
                 seesaw.hold.source = hold;
                 seesaw.boardHalfSize = new Vector3(1f, 1.2f, 3f);
+                Tune(r, seesaw, "speed", 30f, 55f, 5f);
             }, requiresVR: true, climbable: true, style: PieceStyle.Puzzle);
 
             Piece(32, "ColorStairs", "いろのかいだん", 4, k_D4, new Vector3(0, 1.65f, -0.25f), new Vector3(2, 3.3f, 5.5f), r =>
@@ -206,6 +210,7 @@ namespace Babel.EditorTools
                 var surface = belt.AddComponent<PCSurface>();
                 surface.beltSpeed = -2f; // 手前（-Z）へ流れる。黄色で逆になる
                 surface.beltReverse.source = reverse;
+                Tune(r, surface, "beltSpeed", -2.6f, -1.4f, 0.2f, harderWhenHigh: false);
                 for (int i = 0; i < 5; i++)
                     Box(r, $"Stripe{i}", new Vector3(0, 0.41f, -2.4f + i * 1.2f), new Vector3(1.8f, 0.02f, 0.15f), s_M.pathDark, collider: false);
             }, requiresVR: true, style: PieceStyle.Athletic);
@@ -282,9 +287,7 @@ namespace Babel.EditorTools
                     hintAct.targets = new[] { ghost };
                     if (previous != null)
                     {
-                        var faint = colors[i].ToColor();
-                        faint.a = 0.08f;
-                        var locked = Box(r, $"TileLocked{i}", pos, new Vector3(2, 0.3f, 1), Material($"Color_{colors[i]}_Locked", faint, transparent: true), collider: false);
+                        var locked = Box(r, $"TileLocked{i}", pos, new Vector3(2, 0.3f, 1), s_M.locked[colors[i]], collider: false);
                         var notVisited = holder.AddComponent<LogicGate>();
                         notVisited.operation = LogicGate.Operation.Not;
                         notVisited.inputs = new MonoBehaviour[] { previous };
@@ -405,6 +408,7 @@ namespace Babel.EditorTools
                 var sd = door.AddComponent<SlidingDoor>();
                 sd.openOffset = new Vector3(0, 1.1f, 0);
                 sd.speed = 2f;
+                Tune(r, sd, "speed", 1.2f, 3f, 0.2f); // 閉まる速さ
                 sd.signal.source = open;
                 var hit = door.AddComponent<PCKnockback>();
                 // 扉の下端より 15cm 下まで判定する（閉まってくる扉が頭にめり込む前に弾く）
@@ -476,17 +480,143 @@ namespace Babel.EditorTools
                 slider.speed = 2f;
                 slider.returnSpeed = 1f;
                 slider.resetAtEnd = false;
+                Tune(r, slider, "returnSpeed", 0.5f, 1.5f, 0.25f);
                 var zone = r.gameObject.AddComponent<PCForceZone>();
                 zone.center = new Vector3(0, 1.2f, 0);
                 zone.size = new Vector3(2.2f, 2.4f, 8f);
                 zone.push = new Vector3(-4.4f, 0, 0); // しゃがむと 2.2m/s（しゃがみ歩き 2.4m/s よりわずかに弱い）
                 zone.crouchMultiplier = 0.5f;
+                // しゃがめば少しずつ進める強さの範囲（しゃがむと半分 = 2.1〜2.3m/s、しゃがみ歩きは 2.4m/s）
+                Tune(r, zone, "push", -4.6f, -4.2f, 0.1f, harderWhenHigh: false, axis: 0);
                 zone.blockerCheckDistance = 2.5f;
                 var streaks = new List<GameObject>();
                 for (int i = 0; i < 5; i++)
                     streaks.Add(Box(r, $"Wind{i}", new Vector3(0, 0.8f + (i % 2) * 0.5f, -3f + i * 1.5f), new Vector3(2f, 0.05f, 0.6f), s_M.wind, collider: false));
                 zone.visuals = streaks.ToArray();
             }, requiresVR: true, style: PieceStyle.Puzzle);
+
+            // ---- 走りを使う道 ----
+            // ながいすきま: 4m の隙間。歩いてのジャンプ（約 2.8m）では届かず、走ってジャンプ（約 5.1m）すると越えられる
+            Piece(45, "LongGap", "ながいすきま", 2, k_D2, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8f), r =>
+            {
+                Box(r, "Start", new Vector3(0, 0.25f, -3f), new Vector3(2, 0.5f, 2), s_M.path);
+                Box(r, "End", new Vector3(0, 0.25f, 3f), new Vector3(2, 0.5f, 2), s_M.path);
+            }, style: PieceStyle.Athletic);
+
+            // こおりのみち: 細いすべる床。止まりにくく、走って入ると止まれない
+            var ice = Material("Ice", new Color(0.7f, 0.9f, 1f), smoothness: 0.95f);
+            Piece(46, "IceRoad", "こおりのみち", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(1.4f, 0.5f, 8), r =>
+            {
+                var slab = Box(r, "Ice", new Vector3(0, 0.25f, 0), new Vector3(1.4f, 0.5f, 8), ice);
+                var surface = slab.AddComponent<PCSurface>();
+                surface.slippery = true;
+                surface.slipAcceleration = 2.5f;
+            }, style: PieceStyle.Athletic);
+
+            // あいずのはし: ボタンを押すと 2.3 秒だけ橋が出る。歩くと間に合わず、走らないと渡れない
+            Piece(47, "SignalBridge", "あいずのはし", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 10), r =>
+            {
+                Box(r, "Start", new Vector3(0, 0.25f, -4f), new Vector3(2, 0.5f, 2), s_M.path);
+                Box(r, "End", new Vector3(0, 0.25f, 4f), new Vector3(2, 0.5f, 2), s_M.path);
+                var button = AddButton(r, new Vector3(0.7f, 0.5f, -4.6f), SwitchMode.Timed, 2.3f, "はしを出す（{秒} 秒・走って渡る）");
+                Tune(r, button, "duration", 2.2f, 2.8f, 0.1f, harderWhenHigh: false);
+                AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 6), button, s_M.pathDark, s_M.ghost[ColorId.Yellow]);
+            }, style: PieceStyle.Athletic);
+
+            // ---- 補給（PC が VR を助ける） ----
+            var chestMat = Material("Chest", new Color(0.75f, 0.5f, 0.25f));
+            Piece(48, "SupplyBox", "ほきゅうばこ", 2, k_D2, new Vector3(0, 0.7f, 0), new Vector3(3, 1.4f, 3), r =>
+            {
+                Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(3, 0.5f, 3), s_M.path);
+                AddChest(r, "Chest", new Vector3(0, 0.5f, 0.6f), SupplyKind.Any, 0, "ほきゅうばこ", chestMat, chestMat);
+            }, style: PieceStyle.Assist, weight: 0.7f);
+
+            // えらぶばこ: 3 つの箱（登れる道 / つなぐ道 / 追加オブジェクト）のどれか 1 つだけ開けられる
+            Piece(49, "ChoiceBox", "えらぶばこ", 3, k_D3, new Vector3(0, 0.7f, 0), new Vector3(4, 1.4f, 3), r =>
+            {
+                Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(4, 0.5f, 3), s_M.path);
+                AddChest(r, "ChestClimb", new Vector3(-1.3f, 0.5f, 0.6f), SupplyKind.Climbable, 1, "のぼるみちのはこ", chestMat, s_M.solid[ColorId.Green]);
+                AddChest(r, "ChestFlat", new Vector3(0, 0.5f, 0.6f), SupplyKind.Flat, 1, "つなぐみちのはこ", chestMat, s_M.solid[ColorId.Blue]);
+                AddChest(r, "ChestSpecial", new Vector3(1.3f, 0.5f, 0.6f), SupplyKind.Attachment, 1, "とくべつなはこ", chestMat, s_M.solid[ColorId.Yellow]);
+            }, style: PieceStyle.Assist, weight: 0.7f);
+
+            // ---- 片方にしか見えない道 ----
+            // みえないゆか: ジグザグの足場が VR にしか見えない。PC は VR の声を頼りに渡る
+            var hidden = Material("HiddenTile", new Color(0.55f, 0.85f, 1f));
+            Piece(54, "InvisibleFloor", "みえないゆか", 4, k_D4, new Vector3(0, 0.25f, 0), new Vector3(3, 0.5f, 9), r =>
+            {
+                Box(r, "Start", new Vector3(0, 0.25f, -4f), new Vector3(3, 0.5f, 1), s_M.path);
+                Box(r, "End", new Vector3(0, 0.25f, 4f), new Vector3(3, 0.5f, 1), s_M.path);
+                var xs = new[] { -1f, 0f, 1f, 1f, 0f, -1f, 0f };
+                for (int i = 0; i < xs.Length; i++)
+                {
+                    var tile = Box(r, $"Tile{i}", new Vector3(xs[i], 0.35f, -3f + i), new Vector3(1f, 0.3f, 1f), hidden);
+                    tile.AddComponent<RoleVisibility>().visibleTo = PlayerRole.VR;
+                }
+            }, requiresVR: true, style: PieceStyle.Puzzle);
+
+            // くらやみのみち: 屋根付きの通路の中は PC の画面が真っ暗。床に 2 か所すきまがある。
+            // VR が黄を押している間だけ照らされる。屋根は PC にだけ見える（VR は上から中が見える）
+            Piece(55, "DarkPath", "くらやみのみち", 4, k_D4, new Vector3(0, 1.6f, 0), new Vector3(2.6f, 3.2f, 8), r =>
+            {
+                Box(r, "Floor0", new Vector3(0, 0.25f, -3f), new Vector3(2, 0.5f, 2), s_M.path);
+                Box(r, "Floor1", new Vector3(0, 0.25f, 0f), new Vector3(2, 0.5f, 2), s_M.path);
+                Box(r, "Floor2", new Vector3(0, 0.25f, 3f), new Vector3(2, 0.5f, 2), s_M.path);
+                Box(r, "WallL", new Vector3(-1.15f, 1.7f, 0), new Vector3(0.3f, 2.4f, 8), s_M.pathDark);
+                Box(r, "WallR", new Vector3(1.15f, 1.7f, 0), new Vector3(0.3f, 2.4f, 8), s_M.pathDark);
+                var roof = Box(r, "Roof", new Vector3(0, 3.05f, 0), new Vector3(2.6f, 0.3f, 8), s_M.pathDark);
+                roof.AddComponent<RoleVisibility>().visibleTo = PlayerRole.PC;
+                var light = AddColorPole(r, new Vector3(-0.8f, 0.5f, -3.7f), ColorId.Yellow, SwitchMode.Hold, 0f);
+                var zone = r.gameObject.AddComponent<DarkZone>();
+                zone.center = new Vector3(0, 1.7f, 0);
+                zone.size = new Vector3(2.0f, 2.4f, 7.6f);
+                zone.lit.source = light;
+                var lamps = new List<GameObject>();
+                for (int i = 0; i < 3; i++)
+                {
+                    var lamp = Empty(r, $"Light{i}", new Vector3(0, 2.6f, -2.5f + i * 2.5f));
+                    var l = lamp.AddComponent<Light>();
+                    l.type = LightType.Point;
+                    l.range = 4f;
+                    l.intensity = 2f;
+                    l.color = new Color(1f, 0.9f, 0.6f);
+                    lamp.SetActive(false);
+                    lamps.Add(lamp);
+                }
+                zone.lights = lamps.ToArray();
+            }, requiresVR: true, style: PieceStyle.Puzzle);
+
+            // うそのみち: 2 列 5 段の床。各段のどちらかが乗るとすぐ消えるにせもの。VR にだけ印が見える
+            var markMat = Material("FakeMark", new Color(1f, 0.25f, 0.2f));
+            Piece(56, "FakePath", "うそのみち", 5, k_D5, new Vector3(0, 0.25f, 0), new Vector3(2.4f, 0.5f, 9), r =>
+            {
+                Box(r, "Start", new Vector3(0, 0.25f, -4f), new Vector3(2.4f, 0.5f, 1), s_M.path);
+                Box(r, "End", new Vector3(0, 0.25f, 4f), new Vector3(2.4f, 0.5f, 1), s_M.path);
+                var tiles = new List<CrumblingBlock>();
+                var marks = new List<GameObject>();
+                for (int row = 0; row < 5; row++)
+                {
+                    for (int side = 0; side < 2; side++)
+                    {
+                        var tile = Box(r, $"Tile{row}_{side}", new Vector3(side == 0 ? -0.6f : 0.6f, 0.35f, -2.4f + row * 1.2f), new Vector3(1f, 0.3f, 1f), s_M.path);
+                        var cb = tile.AddComponent<CrumblingBlock>();
+                        cb.shake = 0f;
+                        tiles.Add(cb);
+                        var mark = Box(tile.transform, "Mark", new Vector3(0, 0.55f, 0), new Vector3(0.6f, 0.1f, 0.6f), markMat, collider: false);
+                        mark.AddComponent<RoleVisibility>().visibleTo = PlayerRole.VR;
+                        marks.Add(mark);
+                    }
+                }
+                var fake = r.gameObject.AddComponent<FakeTiles>();
+                fake.tiles = tiles.ToArray();
+                fake.marks = marks.ToArray();
+            }, requiresVR: true, style: PieceStyle.Both);
+
+            // ---- ワープのあな（置き方はジップラインと同じ: VR が道のソケット 2 か所を選ぶ） ----
+            WarpHole(57, "Warp", "ワープのあな", 3);
+
+            // ---- 形をパターン番号から計算で作る道（ID 60〜） ----
+            BuildGeneratedPieces();
 
             // ---- 追加オブジェクト（置いた道の上に付ける） ----
             // ロープ: 振り子。道の端に置き、隙間の上に垂らす。こいで勢いをつけ、ジャンプで飛び出す
@@ -589,6 +719,44 @@ namespace Babel.EditorTools
                 Cylinder(r, "PostR", new Vector3(0.6f, (h + 0.6f) / 2f, 0), 0.15f, h + 0.6f, s_M.pole);
                 Box(r, "Bar", new Vector3(0, h + 0.525f, 0), new Vector3(1.35f, 0.15f, 0.15f), s_M.pole);
                 Box(r, "Hanger", new Vector3(0, h + 0.225f, 0), new Vector3(0.05f, 0.45f, 0.05f), s_M.pole, collider: false);
+            }, requiresVR: false, climbable: false, style: PieceStyle.Athletic, weight: 1f);
+        }
+
+        /// <summary>補給の箱（土台・ふた）。kind の種類を count 個、VR のインベントリに足す。</summary>
+        static void AddChest(Transform r, string name, Vector3 basePos, SupplyKind kind, int group, string label, Material body, Material lidMat)
+        {
+            var chest = Box(r, name, basePos + new Vector3(0, 0.4f, 0), new Vector3(1f, 0.8f, 0.6f), body);
+            var hinge = Empty(r, $"{name}Lid", basePos + new Vector3(0, 0.8f, 0.3f));
+            Box(hinge.transform, "Lid", new Vector3(0, 0.05f, -0.3f), new Vector3(1.02f, 0.1f, 0.62f), lidMat, collider: false);
+            var sc = chest.AddComponent<SupplyChest>();
+            sc.kind = kind;
+            sc.count = 2;
+            sc.group = group;
+            sc.label = label;
+            sc.lid = hinge.transform;
+        }
+
+        /// <summary>ワープのあな（穴 1 つの見た目と定義）。長さなどの調整値は作り直しても残す。</summary>
+        static void WarpHole(int id, string assetName, string displayName, int difficulty)
+        {
+            var path = $"{ItemsDir}/{id:00}_{assetName}.asset";
+            var def = LoadOrCreate<WarpDefinition>(path, out bool created);
+            def.anchors = new[] { Vector3.zero };
+            def.cableMaterial = s_M.wind;
+            if (created)
+            {
+                def.minLength = 3f;
+                def.maxLength = 25f;
+                def.minSlope = 0f;
+                def.maxSlope = 89f;
+                def.cableHeight = 0.3f; // 2 つ目を置くときのプレビューの線の高さ
+            }
+            var hole = Material("WarpHole", def.holeColor);
+            var rim = Material("WarpRim", new Color(0.25f, 0.1f, 0.45f));
+            SavePiece(def, created, id, assetName, displayName, difficulty, new Color(0.7f, 0.45f, 1f), new Vector3(0, 0.05f, 0), new Vector3(1.5f, 0.1f, 1.5f), r =>
+            {
+                Cylinder(r, "Rim", new Vector3(0, 0.03f, 0), 1.5f, 0.06f, rim, collider: false);
+                Cylinder(r, "Hole", new Vector3(0, 0.05f, 0), 1.2f, 0.06f, hole, collider: false);
             }, requiresVR: false, climbable: false, style: PieceStyle.Athletic, weight: 1f);
         }
 

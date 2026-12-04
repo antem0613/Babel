@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: 20_CurveRight
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 20
-  displayName: "\u30AB\u30FC\u30D6\uFF08\u53F3\uFF09"
+  displayName: "\u30AB\u30FC\u30D6\uFF08\u53F3\uFF09\uFF08\u65E7\uFF09"
   capsuleColor: {r: 0.95, g: 0.92, b: 0.85, a: 1}
-  weight: 1
+  weight: 0
   prefab: {fileID: 4225687414794851065, guid: 5a940646f8ffaca49bea0de7c11ec283, type: 3}
   miniature: {fileID: 0}
   difficulty: 1
@@ -24,3 +24,4 @@ MonoBehaviour:
   requiresVR: 0
   boundsCenter: {x: 0.76, y: 0.25, z: 2.4}
   boundsSize: {x: 3.6, y: 0.5, z: 5.1}
+  randomizeVariant: 0

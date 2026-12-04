@@ -56,6 +56,7 @@ namespace Babel.Gameplay
             public Renderer shell;
             public GameObject miniature;
             public int itemId = -1;
+            public int variant;
             public XRSimpleInteractable interactable;
             public Collider collider;
         }
@@ -207,9 +208,12 @@ namespace Babel.Gameplay
             for (int i = 0; i < m_Slots.Count; i++)
             {
                 var slot = m_Slots[i];
-                int id = inventory != null && inventory.IsSpawned && i < inventory.Count ? inventory[i] : 0;
-                if (id == slot.itemId) continue;
+                bool has = inventory != null && inventory.IsSpawned && i < inventory.Count;
+                int id = has ? inventory[i] : 0;
+                int variant = has ? inventory.VariantAt(i) : 0;
+                if (id == slot.itemId && variant == slot.variant) continue;
                 slot.itemId = id;
+                slot.variant = variant;
 
                 if (slot.miniature != null) Destroy(slot.miniature);
                 slot.miniature = null;
@@ -225,21 +229,18 @@ namespace Babel.Gameplay
                 var c = item.capsuleColor;
                 c.a = visuals.capsuleAlpha;
                 PieceVisualFactory.SetColor(slot.shell, c);
-                slot.miniature = CreateMiniature(item, slot.root.transform);
+                slot.miniature = CreateMiniature(item, variant, slot.root.transform);
             }
         }
 
-        GameObject CreateMiniature(ItemDefinition item, Transform parent)
+        GameObject CreateMiniature(ItemDefinition item, int variant, Transform parent)
         {
-            GameObject source = null;
-            if (item is PathPieceDefinition path) source = path.miniature != null ? path.miniature : path.prefab;
+            GameObject mini = null;
+            // パターンの形・色のまま縮小する（専用のミニチュアがあればそれ）
+            if (item is PathPieceDefinition path)
+                mini = path.miniature != null ? PieceVisualFactory.CreateStripped(path.miniature, parent, "Miniature") : path.Create(variant, parent, true, "Miniature");
 
-            GameObject mini;
-            if (source != null)
-            {
-                mini = PieceVisualFactory.CreateStripped(source, parent, "Miniature");
-            }
-            else
+            if (mini == null)
             {
                 // 破壊アイテムなど: 色付きの小さな立方体
                 mini = GameObject.CreatePrimitive(PrimitiveType.Cube);

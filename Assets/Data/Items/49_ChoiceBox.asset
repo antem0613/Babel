@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 575ef2dc92ef5da44b96d7a75e948b02, type: 3}
+  m_Name: 49_ChoiceBox
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
+  id: 49
+  displayName: "\u3048\u3089\u3076\u3070\u3053"
+  capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
+  weight: 0.7
+  prefab: {fileID: 4889297876400470413, guid: 9c346576e57bb534e82c84d4fe09fbd8, type: 3}
+  miniature: {fileID: 0}
+  difficulty: 3
+  climbable: 0
+  style: 4
+  requiresVR: 0
+  boundsCenter: {x: 0, y: 0.7, z: 0}
+  boundsSize: {x: 4, y: 1.4, z: 3}
+  randomizeVariant: 0
