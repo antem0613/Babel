@@ -126,11 +126,30 @@ namespace Babel.Gameplay
             m_Panel = new SettingsPanel(go.transform, "Esc で閉じる");
             m_Panel.CloseRequested += () => SetOpen(false);
 
+            SettingsPages.BuildHowTo(m_Panel, HowToText);
             SettingsPages.BuildCommon(m_Panel);
             SettingsPages.BuildVoice(m_Panel, "（キー割り当てで変えられます）");
             BuildControls(m_Panel.AddPage("操作"));
             BuildScreen(m_Panel.AddPage("画面"));
             BuildKeys(m_Panel.AddPage("キー割り当て", columns: 2));
+        }
+
+        /// <summary>PC の操作の説明。キーは今の割り当てを出す。</summary>
+        static string HowToText()
+        {
+            string K(UnityEngine.InputSystem.InputAction a) => $"<b>{PCControls.KeyLabel(a)}</b>";
+            var r = PCControls.Rebindables;
+            string move = $"<b>{r[0].DisplayName} {r[2].DisplayName} {r[1].DisplayName} {r[3].DisplayName}</b>";
+            string hold(bool toggle) => toggle ? "（押すたびに切り替え）" : "（押している間）";
+            return "<b>PC の操作</b>\n" +
+                   $"移動 {move}（矢印キーでも可）　ジャンプ {K(PCControls.Jump)}\n" +
+                   $"走る {K(PCControls.Run)}{hold(GameSettings.RunToggle.Value)}　しゃがむ {K(PCControls.Crouch)}{hold(GameSettings.CrouchToggle.Value)}\n" +
+                   $"使う {K(PCControls.Interact)}　ロープ・大砲・ジップライン・ボタン・箱など（近づくと案内が出ます）\n" +
+                   "梯子は、梯子に向かって前へ進むと登ります\n" +
+                   $"エモート {K(PCControls.Emote(0))}〜{K(PCControls.Emote(3))}　話す {K(PCControls.PushToTalk)}（「押している間だけ話す」のとき）\n" +
+                   "色の床や扉は、VR が同じ色のボタンを押している間だけ動きます\n" +
+                   "パッド: 左スティック 移動、A ジャンプ、X 使う、B しゃがむ、スティック押し込み 走る\n" +
+                   "設定を開く・閉じる <b>Esc</b>（パッドは Start）";
         }
 
         static void BuildControls(SettingsPanel.Page page)

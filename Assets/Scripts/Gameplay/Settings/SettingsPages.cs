@@ -16,6 +16,10 @@ namespace Babel.Gameplay
             page.Slider("効果音", 0f, 1f, () => GameSettings.EffectsVolume.Value, v => GameSettings.EffectsVolume.Value = v, Percent);
             page.Slider("BGM", 0f, 1f, () => GameSettings.MusicVolume.Value, v => GameSettings.MusicVolume.Value = v, Percent);
             page.Space();
+            page.ActionButton("この区間をやり直す", "やり直す", () => GameManager.Instance.GiveUp(), confirm: true,
+                interactable: () => InGame(GameState.Playing));
+            page.ActionButton("待機画面へ戻る", "戻る", () => GameManager.Instance.RequestReturnToWaitingRoom(), confirm: true,
+                interactable: () => NetworkGameManager.Instance != null && InGame(GameState.Playing, GameState.GameOver, GameState.Cleared, GameState.Ended));
             page.ActionButton("ルームを出る", "ルームを出る", () => LobbyController.Instance.Leave(), confirm: true,
                 interactable: () => NetworkGameManager.Instance != null && Unity.Netcode.NetworkManager.Singleton != null && Unity.Netcode.NetworkManager.Singleton.IsConnectedClient);
             page.ActionButton("ゲームを終了", "終了する", Quit, confirm: true);
@@ -27,6 +31,28 @@ namespace Babel.Gameplay
                 GameSettings.MusicVolume.Reset();
             };
         }
+
+        /// <summary>ゲーム中で、状態が <paramref name="states"/> のどれかか。</summary>
+        static bool InGame(params GameState[] states)
+        {
+            var gm = GameManager.Instance;
+            return gm != null && gm.IsSpawned && System.Array.IndexOf(states, gm.State) >= 0;
+        }
+
+        /// <summary>
+        /// 「遊び方」のタブ。ゲームの目的と、そのロールの操作をまとめて出す。
+        /// <paramref name="controls"/> は操作の説明（PC はキーの割り当てを反映するので毎回作る）。
+        /// </summary>
+        public static void BuildHowTo(SettingsPanel panel, System.Func<string> controls)
+        {
+            var page = panel.AddPage("遊び方");
+            page.Paragraph(() => k_Goal, 2.4f);
+            page.Paragraph(controls, 6.9f);
+        }
+
+        const string k_Goal =
+            "<b>目的</b>　PC が塔を登ってゴールを目指します。VR は腰のアイテムで道を置いて PC の足場を作ります。\n" +
+            "チェックポイントに着くとアイテムが補充されます。詰んだら「共通」の「この区間をやり直す」で、今の区間を最初からやり直せます。";
 
         /// <param name="keyHint">「話す」キーの案内に付け足す文（PC は「キー割り当てで変えられます」）。</param>
         public static void BuildVoice(SettingsPanel panel, string keyHint = "")
@@ -63,13 +89,6 @@ namespace Babel.Gameplay
             };
         }
 
-        static void Quit()
-        {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit();
-#endif
-        }
+        static void Quit() => LobbyController.Instance.QuitGame();
     }
 }

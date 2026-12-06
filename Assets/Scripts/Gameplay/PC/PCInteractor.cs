@@ -26,7 +26,7 @@ namespace Babel.Gameplay
 
         void OnInteract(InputAction.CallbackContext ctx)
         {
-            if (!PCSettingsMenu.IsOpen) TryInteract();
+            if (!PCInputRouter.ActionsBlocked) TryInteract();
         }
 
         void Update()

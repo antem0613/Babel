@@ -52,34 +52,47 @@ namespace Babel.Gameplay
             m_LookMouse.Dispose(); m_LookStick.Dispose();
         }
 
+        /// <summary>相手の接続が切れて、ゲームを止めて待っている間は動けない（見回すことはできる）。</summary>
+        public static bool PausedForPartner
+        {
+            get
+            {
+                var game = GameManager.Instance;
+                return game != null && game.IsSpawned && game.IsPartnerAway;
+            }
+        }
+
+        /// <summary>移動・ジャンプ・使うなどの操作を受け付けないか（設定画面を開いている・相手を待っている）。</summary>
+        public static bool ActionsBlocked => PCSettingsMenu.IsOpen || PausedForPartner;
+
         void OnMove(InputAction.CallbackContext ctx)
         {
-            if (!PCSettingsMenu.IsOpen) m_Controller.OnMove(ctx);
+            if (!ActionsBlocked) m_Controller.OnMove(ctx);
         }
 
         void OnJump(InputAction.CallbackContext ctx)
         {
-            if (!PCSettingsMenu.IsOpen) m_Controller.OnJump(ctx);
+            if (!ActionsBlocked) m_Controller.OnJump(ctx);
         }
 
         void Update()
         {
-            bool blocked = PCSettingsMenu.IsOpen;
+            bool blocked = ActionsBlocked;
             if (blocked != m_WasBlocked)
             {
                 m_WasBlocked = blocked;
                 // 開いたら止まる。閉じたら、押したままのキーの分から動き直す
                 m_Controller.SetMoveInput(blocked ? Vector2.zero : PCControls.Move.ReadValue<Vector2>());
             }
-            if (blocked)
+            if (blocked && PCSettingsMenu.IsOpen)
             {
                 m_Controller.SetRun(false);
                 if (m_POV != null) m_POV.SetLookInput(Vector2.zero);
                 return;
             }
 
-            m_Controller.SetRun(ReadRun());
-            m_Controller.SetCrouch(ReadCrouch());
+            m_Controller.SetRun(!blocked && ReadRun());
+            m_Controller.SetCrouch(!blocked && ReadCrouch());
             if (m_POV == null) return;
             // エディタなどでカーソルが外れたら、クリックで戻す
             if (!m_POV.enabled && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)

@@ -396,6 +396,13 @@ namespace Babel.Testing
             return r.Run(args.Length > 0 ? string.Join(",", args) : "all");
         }
 
+        /// <summary>rejoinprompt [部屋の名前] — ロビーに「戻りますか？」を出す（見た目の確認用）。</summary>
+        public static string RejoinPrompt(string[] args)
+        {
+            LobbyController.Instance.DebugShowRejoinPrompt(args.Length > 0 ? string.Join(" ", args) : "テストの部屋");
+            return $"phase={LobbyController.Instance.Phase}";
+        }
+
         /// <summary>シナリオの実行状況。</summary>
         public static string Scenario(string[] args)
         {

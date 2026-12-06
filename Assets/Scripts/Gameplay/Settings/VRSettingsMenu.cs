@@ -225,6 +225,7 @@ namespace Babel.Gameplay
 
             m_Panel = new SettingsPanel(m_Root.transform, "メニューボタンで閉じる");
             m_Panel.CloseRequested += () => SetOpen(false);
+            SettingsPages.BuildHowTo(m_Panel, () => k_HowTo);
             SettingsPages.BuildCommon(m_Panel);
             SettingsPages.BuildVoice(m_Panel);
             BuildVRPage(m_Panel.AddPage("VR"));
@@ -234,6 +235,18 @@ namespace Babel.Gameplay
             events.Disabled = OnRootDisabled;
             m_Root.SetActive(false);
         }
+
+        const string k_HowTo =
+            "<b>VR の操作</b>（どちらの手で掴んでも同じ）\n" +
+            "腰に手を伸ばすとアイテムが広がります。<b>グリップ</b>で掴み、置きたい所で離すと置けます\n" +
+            "掴んでいる間: <b>右スティック</b> 左右で 90° 回す、前後で遠ざける・近づける\n" +
+            "　　　　　　 <b>左スティック</b> 左右で同じ列のアイテムに持ち替え、前後で列を変える\n" +
+            "やめるときは、手をカプセルに戻して離します（赤い表示の所には置けません）\n" +
+            "ハンマー: 壊したい道に向けて離すと、その道を消します\n" +
+            "ジップライン・ワープの穴: 道の上の丸い印（ソケット）を 2 か所、順に選びます\n" +
+            "色ボタン: <b>A</b> 緑　<b>B</b> 赤　<b>X</b> 青　<b>Y</b> 黄（押している間、同じ色の床や扉が動きます）\n" +
+            "向きを変える: 何も掴んでいないときの<b>右スティック</b> 左右\n" +
+            "設定を開く・閉じる: 左の<b>メニューボタン</b>";
 
         void BuildVRPage(SettingsPanel.Page page)
         {

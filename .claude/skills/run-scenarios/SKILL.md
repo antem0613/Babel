@@ -45,7 +45,7 @@ Babel のゲーム動作の確認は、テスト用シーンを再生して `Sce
 | T01_PCMovement | pc-jump, pc-ledge-jump, pc-fall-respawn, emote | pc-settings |
 | T02_VRPlacement（VR ロール） | vr-place, vr-destroy, vr-placer-ui | vr-grab-release, vr-settings, vr-foot-height, vr-color-buttons, vr-zipline, vr-generated |
 | T03_Puzzles | puzzle-button-door, puzzle-red-bridge, puzzle-combo-door | |
-| T04_CourseFlow | vr-place, course-flow, gameover-retry, rising-floor | |
+| T04_CourseFlow | vr-place, course-flow, gameover-retry, rising-floor | partner-wait |
 | T05_Endless | endless-generate, rising-floor | |
 | T06_NewPieces | pieces-data, draw-weights, attach-rules, pc-run, pc-crouch, pad-bounce, conveyor-wind, crumble, ladder-cable, cannon, zipline-sockets, moving-pieces, color-pieces, crouch-pieces, run-pieces, supply-pieces, visibility-pieces, warp, generated-pieces, generated-gimmicks, generated-combo, puzzle-tuning, skip-guards | |
 
@@ -64,6 +64,7 @@ Babel のゲーム動作の確認は、テスト用シーンを再生して `Sce
 | 生成の道（Generation/） | T06 generated-pieces / generated-gimmicks / generated-combo、T02 vr-generated |
 | 設定メニュー | T01 pc-settings、T02 vr-settings |
 | コースの進行・せり上がる床 | T04 all、T05 all |
+| 相手の切断・待つ処理（GameManager の WatchPartner など） | T04 partner-wait |
 | パズル部品 | T03 all、T06 puzzle-tuning / color-pieces |
 
 Prefab にまとめた共通オブジェクト（Game Systems・Player Rigs など）だけを変えたときは、確かめられるシーンを 1 つだけ選び、全シーンは回さない。

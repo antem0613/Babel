@@ -49,14 +49,35 @@ namespace Babel.Gameplay
             // 結果画面の操作（色の割り当てを変えても A / B のまま）
             m_Restart = new InputAction("ResultRestart", InputActionType.Button, k_ButtonA);
             m_Leave = new InputAction("ResultLeave", InputActionType.Button, k_ButtonB);
-            m_Restart.started += _ => { if (InResult(out var game)) game.RequestRestart(); };
-            m_Leave.started += _ => { if (InResult(out var game)) game.RequestReturnToWaitingRoom(); };
+            m_Restart.started += _ =>
+            {
+                if (Asking(out var game)) game.KeepWaiting();
+                else if (InResult(out game)) game.RequestRestart();
+            };
+            m_Leave.started += _ =>
+            {
+                if (Asking(out var game) || InResult(out game)) game.RequestReturnToWaitingRoom();
+            };
         }
 
         static bool InResult(out GameManager game)
         {
             game = GameManager.Instance;
-            return game != null && game.IsSpawned && game.State is GameState.Cleared or GameState.Ended;
+            return game != null && game.IsSpawned && !game.IsPartnerAway && game.State is GameState.Cleared or GameState.Ended;
+        }
+
+        /// <summary>相手を待っていて「待機画面へ戻るか」を聞いている（A: 待ち続ける / B: 戻る）。</summary>
+        static bool Asking(out GameManager game)
+        {
+            game = GameManager.Instance;
+            return game != null && game.IsSpawned && game.IsAskingToLeave;
+        }
+
+        /// <summary>相手を待っている間は、色ボタンを送らない（ゲームを止めているので）。</summary>
+        static bool Paused()
+        {
+            var game = GameManager.Instance;
+            return game != null && game.IsSpawned && game.IsPartnerAway;
         }
 
         void OnEnable()
@@ -93,7 +114,7 @@ namespace Babel.Gameplay
         void Send(ColorId color, bool held)
         {
             // 結果画面ではボタンは「もう一度 / 待機画面へ」に使うので、色は送らない
-            if (held && InResult(out _)) return;
+            if (held && (InResult(out _) || Paused())) return;
 
             Pressed?.Invoke(color, held);
             var hub = ColorSignalHub.Instance;

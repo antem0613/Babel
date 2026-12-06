@@ -114,7 +114,7 @@ namespace Babel.Gameplay
         PlacementResult AuthorityPlaceZipline(ulong sender, int slot, int itemId, int aUid, int aIndex, int bUid, int bIndex, bool debug)
         {
             var game = Game;
-            if (game == null || game.State != GameState.Playing) return PlacementResult.NotPlaying;
+            if (game == null || game.State != GameState.Playing || game.IsPartnerAway) return PlacementResult.NotPlaying;
             if (debug ? !DebugFlags.Enabled : !GameAuthority.SenderIs(sender, PlayerRole.VR)) return PlacementResult.NotAllowed;
             if (slot < 0 || slot >= m_Items.Count || m_Items[slot].itemId != itemId) return PlacementResult.NoSuchItem;
             if (game.Catalog.Get(itemId) is not ZiplineDefinition def) return PlacementResult.WrongItemKind;
@@ -163,7 +163,7 @@ namespace Babel.Gameplay
         PlacementResult AuthorityPlace(ulong sender, int slot, int itemId, Vector3 position, byte rotationStep, byte flags)
         {
             var game = Game;
-            if (game == null || game.State != GameState.Playing) return PlacementResult.NotPlaying;
+            if (game == null || game.State != GameState.Playing || game.IsPartnerAway) return PlacementResult.NotPlaying;
             if (flags != 0 && !DebugFlags.Enabled) return PlacementResult.NotAllowed;
 
             bool skipValidation = (flags & k_SkipValidationUseFirst) != 0;
@@ -200,7 +200,7 @@ namespace Babel.Gameplay
         PlacementResult AuthorityDestroy(ulong sender, int slot, int itemId, int targetUid)
         {
             var game = Game;
-            if (game == null || game.State != GameState.Playing) return PlacementResult.NotPlaying;
+            if (game == null || game.State != GameState.Playing || game.IsPartnerAway) return PlacementResult.NotPlaying;
             if (!DebugFlags.Enabled && !GameAuthority.SenderIs(sender, PlayerRole.VR)) return PlacementResult.NotAllowed;
             if (slot < 0 || slot >= m_Items.Count || m_Items[slot].itemId != itemId) return PlacementResult.NoSuchItem;
             if (game.Catalog.Get(itemId) is not DestroyerDefinition) return PlacementResult.WrongItemKind;

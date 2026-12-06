@@ -165,6 +165,9 @@ namespace Babel.Gameplay
         {
             var game = GameManager.Instance;
             if (game == null || !game.IsSpawned) return "接続待ち…";
+            if (game.IsPartnerAway)
+                return $"相手を待っています（{FormatTime(game.PartnerAwaySeconds)}）\n<size=80%>{(game.AwayRole == PlayerRole.VR ? "VR" : "PC")} の接続が切れました。戻るまでゲームを止めています</size>"
+                       + (game.IsAskingToLeave ? "\n<size=80%>B: 待機画面へ戻る   A: 待ち続ける</size>" : "");
 
             switch (game.State)
             {

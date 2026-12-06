@@ -56,8 +56,16 @@ namespace Babel.Gameplay
                 if (game != null) game.Announced += OnAnnounced;
             }
 
+            // 相手を待っていて「待機画面へ戻るか」を聞いているとき: L で戻る / Enter で待ち続ける
+            if (game != null && game.IsSpawned && game.IsAskingToLeave && !PCSettingsMenu.IsOpen && Keyboard.current != null)
+            {
+                if (Keyboard.current.lKey.wasPressedThisFrame) game.RequestReturnToWaitingRoom();
+                if (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame) game.KeepWaiting();
+                return;
+            }
+
             // クリア後・エンドレス終了後は R でもう一度
-            if (game != null && game.IsSpawned && game.State is GameState.Cleared or GameState.Ended && Keyboard.current != null)
+            if (game != null && game.IsSpawned && !game.IsPartnerAway && game.State is GameState.Cleared or GameState.Ended && Keyboard.current != null)
             {
                 if (Keyboard.current.rKey.wasPressedThisFrame) game.RequestRestart();
                 if (Keyboard.current.lKey.wasPressedThisFrame) game.RequestReturnToWaitingRoom();
@@ -112,6 +120,17 @@ namespace Babel.Gameplay
             {
                 if (Mathf.Repeat(Time.time * 3f, 1f) < 0.65f)
                     Shadowed(new Rect(0, h / 2 - 140, w, 60), "<color=#ff4030>WARNING!</color>", m_Big);
+            }
+
+            // 相手の接続が切れて待っている
+            if (game != null && game.IsSpawned && game.IsPartnerAway)
+            {
+                Shadowed(new Rect(0, h / 2 - 120, w, 60), "<color=#ffd060>相手を待っています</color>", m_Big);
+                Shadowed(new Rect(0, h / 2 - 60, w, 30),
+                    $"{(game.AwayRole == PlayerRole.VR ? "VR" : "PC")} の接続が切れました。戻ってくるまでゲームを止めています（{VRStatusDisplay.FormatTime(game.PartnerAwaySeconds)}）", m_Center);
+                if (game.IsAskingToLeave)
+                    Shadowed(new Rect(0, h / 2 - 25, w, 30), "[L] 待機画面へ戻る　　[Enter] 待ち続ける", m_Center);
+                return;
             }
 
             // 大きな結果表示

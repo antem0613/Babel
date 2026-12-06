@@ -266,6 +266,19 @@ namespace Babel.Gameplay
                 m_Refreshers.Add(() => label.text = text());
             }
 
+            /// <summary>複数行の説明文（折り返す。リッチテキスト可）。<paramref name="rows"/> 行分の高さを使う。</summary>
+            public void Paragraph(Func<string> text, float rows, float fontSize = 21f)
+            {
+                float y = m_Y[0];
+                for (int i = 0; i < m_Y.Length; i++) m_Y[i] = y + k_RowHeight * rows;
+                var label = m_Panel.Text(Root, "", fontSize, TextAlignmentOptions.TopLeft);
+                label.textWrappingMode = TextWrappingModes.Normal;
+                label.richText = true;
+                label.lineSpacing = 8f;
+                Place(label.rectTransform, 0, y, Root.sizeDelta.x, k_RowHeight * rows);
+                m_Refreshers.Add(() => label.text = text());
+            }
+
             /// <summary>キーの割り当て。押すと <paramref name="begin"/> を呼ぶ（割り当て待ちの間は <paramref name="waiting"/> が true）。</summary>
             public void KeyBinding(string label, int column, Func<string> display, Func<bool> waiting, Action begin)
             {

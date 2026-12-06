@@ -115,6 +115,7 @@ namespace Babel.Testing
             ["color-pieces"] = r => r.ColorPieces(),
             ["pc-settings"] = r => r.PCSettings(),
             ["vr-settings"] = r => r.VRSettings(),
+            ["partner-wait"] = r => r.PartnerWait(),
         };
 
         public static IEnumerable<string> Names => Scenarios.Keys;

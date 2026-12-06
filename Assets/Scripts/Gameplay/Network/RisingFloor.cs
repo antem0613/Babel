@@ -47,7 +47,8 @@ namespace Babel.Gameplay
         /// <summary>今の平面の高さ（ワールド Y）。</summary>
         public float Height => m_BaseY.Value + m_Speed.Value * (float)(Now - m_BaseTime.Value);
 
-        double Now => Game != null ? Game.Now : Time.timeAsDouble;
+        // 相手を待っている間は止まる時刻（GameManager.GameNow）で動かす
+        double Now => Game != null ? Game.GameNow : Time.timeAsDouble;
 
         float SpawnHeight => Game != null && Game.Track != null ? Game.Track.SpawnHeight : 0f;
 
@@ -91,7 +92,7 @@ namespace Babel.Gameplay
                 m_LastState = state;
             }
 
-            if (!Config.risingFloorEnabled || state != GameState.Playing) return;
+            if (!Config.risingFloorEnabled || state != GameState.Playing || Game.IsPartnerAway) return;
 
             float maxHeightWorld = SpawnHeight + Game.MaxHeight;
             float highestPC = HighestPC();
@@ -114,6 +115,14 @@ namespace Babel.Gameplay
             // PC が触れたらゲームオーバー
             if (Time.time >= m_GraceUntil && AnyPCBelow(Height))
                 Game.AuthorityTriggerGameOver("せり上がる床に飲み込まれた");
+        }
+
+        /// <summary>権限者用。相手を待って止めていた秒数だけ基準の時刻をずらし、止まる前の高さから続ける。</summary>
+        public void AuthorityShiftTime(double seconds)
+        {
+            if (!IsOwner) return;
+            m_BaseTime.Value += seconds;
+            m_GraceUntil = Time.time + k_Grace;
         }
 
         void SetBase(float y, float speed)

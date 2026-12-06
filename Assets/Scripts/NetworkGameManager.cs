@@ -485,6 +485,21 @@ public class NetworkGameManager : MonoBehaviour
     }
 
     /// <summary>
+    /// 接続が切れた部屋（オンライン）に、部屋の ID で入り直す。入れなければ <see cref="OnConnectionFailedAction"/> を呼ぶ。
+    /// </summary>
+    public virtual async void RejoinSession(string sessionId)
+    {
+        UtilTools.Log($"{k_DebugPrepend}Rejoining session: {sessionId}.");
+        if (await AbleToConnect())
+        {
+            LocalPlayerData.Instance.SetPlayerPrefab();
+            var session = await m_SessionManager.RejoinById(sessionId);
+            if (session == null) ConnectionFailed("部屋に入り直せませんでした");
+            else ConnectToSession(session);
+        }
+    }
+
+    /// <summary>
     /// Creates a new Lobby.
     /// </summary>
     /// <param name="roomName">Name of the lobby.</param>
