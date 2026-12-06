@@ -47,8 +47,9 @@ public readonly struct LobbyEntry
         Session = null;
         Lan = lan;
         IsLan = true;
-        Joinable = lan.Joinable;
-        Note = lan.Players >= lan.MaxPlayers ? "満員" : lan.InGame ? "ゲーム中" : "";
+        bool sameBuild = BuildIdentity.IsCompatible(lan.Build);
+        Joinable = lan.Joinable && sameBuild;
+        Note = !sameBuild ? BuildIdentity.MismatchText : lan.Players >= lan.MaxPlayers ? "満員" : lan.InGame ? "ゲーム中" : "";
     }
 
     public string Name => IsLan ? Lan.Name : Session?.Name ?? "";
@@ -545,7 +546,7 @@ public class LobbyController : MonoBehaviour
             {
                 if (GameSession.CheckForSessionFilter(session)) continue;
                 if (GameSession.CheckForIncompatibilityFilter(session))
-                    m_OnlineSessions.Add(new LobbyEntry(session, false, "Version Conflict"));
+                    m_OnlineSessions.Add(new LobbyEntry(session, false, BuildIdentity.MismatchText));
                 else if (GameSession.IsReservedForOther(session.Properties))
                 {
                     // 接続が切れた人の戻りを待っている部屋は、その人以外の一覧には出さない

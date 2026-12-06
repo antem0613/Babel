@@ -18,8 +18,8 @@ public static class RolePrefabApproval
         s_VRPrefab = vrPlayerPrefab;
 
         nm.NetworkConfig.ConnectionApproval = true;
-        // 先頭 1 バイトがロール、続きがプレイヤーの ID（UTF-8）
-        var key = System.Text.Encoding.UTF8.GetBytes(PlayerIdentity.Current);
+        // 先頭 1 バイトがロール、続きが「プレイヤーの ID 改行 ビルド ID」（UTF-8）
+        var key = System.Text.Encoding.UTF8.GetBytes(PlayerIdentity.Current + "\n" + BuildIdentity.Current);
         var data = new byte[1 + key.Length];
         data[0] = (byte)RoleResolver.Current;
         System.Array.Copy(key, 0, data, 1, key.Length);
@@ -39,10 +39,14 @@ public static class RolePrefabApproval
         if (nm != null && request.ClientNetworkId != nm.LocalClientId)
         {
             string reason = null;
-            string key = request.Payload != null && request.Payload.Length > 1
+            string rest = request.Payload != null && request.Payload.Length > 1
                 ? System.Text.Encoding.UTF8.GetString(request.Payload, 1, request.Payload.Length - 1) : "";
+            int newline = rest.IndexOf('\n');
+            string key = newline >= 0 ? rest.Substring(0, newline) : rest;
+            string build = newline >= 0 ? rest.Substring(newline + 1) : "";
             var game = Babel.Gameplay.GameManager.Instance;
-            if (nm.ConnectedClientsIds.Count >= 2) reason = "部屋が満員です";
+            if (!BuildIdentity.IsCompatible(build)) reason = BuildIdentity.MismatchReason(BuildIdentity.Current, build);
+            else if (nm.ConnectedClientsIds.Count >= 2) reason = "部屋が満員です";
             // ゲーム中に接続が切れた人の戻りを待っている間は、その人しか入れない
             else if (game != null && game.IsSpawned && !game.IsReservedFor(key, role)) reason = Babel.Gameplay.GameManager.ReservedReason;
             else

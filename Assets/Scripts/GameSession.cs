@@ -173,6 +173,15 @@ public class GameSession : MonoBehaviour
             }
             else return null;
 
+            // 違うビルドの部屋には入れない（コード参加では一覧の絞り込みを通らないので、入ったあとで確かめる）
+            if (!IsSameBuild(m_CurrentSession.Properties))
+            {
+                string build = BuildOf(m_CurrentSession);
+                await LeaveSession();
+                OnSessionFailed?.Invoke(BuildIdentity.MismatchReason(build, BuildIdentity.Current));
+                return null;
+            }
+
             // 接続が切れた人の戻りを待っている部屋には、その人しか入れない
             if (IsReservedForOther(m_CurrentSession.Properties))
             {
@@ -234,6 +243,13 @@ public class GameSession : MonoBehaviour
             m_status.Value = "Rejoining room";
             var options = new JoinSessionOptions { PlayerProperties = CreatePlayerProperties() };
             m_CurrentSession = await MultiplayerService.Instance.JoinSessionByIdAsync(sessionId, options);
+            // ビルドを入れ替えたあとは、前の部屋には戻れない
+            if (!IsSameBuild(m_CurrentSession.Properties))
+            {
+                UtilTools.Log($"{k_DebugPrepend}Rejoin refused: build {BuildOf(m_CurrentSession)} / mine {BuildIdentity.Current}", 1);
+                await LeaveSession();
+                return null;
+            }
             if (HasSameRolePlayer(m_CurrentSession))
             {
                 await LeaveSession();
@@ -316,7 +332,7 @@ public class GameSession : MonoBehaviour
                 MaxPlayers = 2,
                 SessionProperties = new Dictionary<string, SessionProperty>
                 {
-                    { k_BuildIdKeyIdentifier, new SessionProperty(Application.version) },
+                    { k_BuildIdKeyIdentifier, new SessionProperty(BuildIdentity.Current) },
                     { k_EditorKeyIdentifier, new SessionProperty(hideEditorFromLobby.ToString()) },
                     { k_HostRoleKeyIdentifier, new SessionProperty(RoleResolver.Current.ToString()) }
                 },
@@ -333,7 +349,7 @@ public class GameSession : MonoBehaviour
                 MaxPlayers = 2,
                 SessionProperties = new Dictionary<string, SessionProperty>
                 {
-                    { k_BuildIdKeyIdentifier, new SessionProperty(Application.version) },
+                    { k_BuildIdKeyIdentifier, new SessionProperty(BuildIdentity.Current) },
                     { k_EditorKeyIdentifier, new SessionProperty(hideEditorFromLobby.ToString()) },
                     { k_HostRoleKeyIdentifier, new SessionProperty(RoleResolver.Current.ToString()) }
                 },
@@ -524,10 +540,17 @@ public class GameSession : MonoBehaviour
         return false;
     }
 
-    public static bool CheckForIncompatibilityFilter(ISessionInfo sessionInfo)
+    /// <summary>違うビルドで作られた部屋か（一緒に遊べない）。</summary>
+    public static bool CheckForIncompatibilityFilter(ISessionInfo sessionInfo) => !IsSameBuild(sessionInfo?.Properties);
+
+    static bool IsSameBuild(IReadOnlyDictionary<string, SessionProperty> properties)
     {
-        return false;
+        string build = properties != null && properties.TryGetValue(k_BuildIdKeyIdentifier, out var b) ? b.Value : "";
+        return BuildIdentity.IsCompatible(build);
     }
+
+    static string BuildOf(ISession session) =>
+        session?.Properties != null && session.Properties.TryGetValue(k_BuildIdKeyIdentifier, out var b) ? b.Value : "";
 
     public static bool CanJoinLobby(ISessionInfo session)
     {
