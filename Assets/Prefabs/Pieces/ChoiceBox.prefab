@@ -159,7 +159,7 @@ MonoBehaviour:
   kind: 3
   count: 2
   group: 1
-  label: "\u3068\u304F\u3079\u3064\u306A\u306F\u3053"
+  label: "\u7279\u5225\u306A\u7BB1"
   lid: {fileID: 4877795999752111574}
 --- !u!1 &1877138567633988088
 GameObject:
@@ -320,7 +320,7 @@ MonoBehaviour:
   kind: 2
   count: 2
   group: 1
-  label: "\u3064\u306A\u3050\u307F\u3061\u306E\u306F\u3053"
+  label: "\u3064\u306A\u3050\u9053\u306E\u7BB1"
   lid: {fileID: 8672912445548791702}
 --- !u!1 &3985284026033438239
 GameObject:
@@ -449,7 +449,7 @@ MonoBehaviour:
   kind: 1
   count: 2
   group: 1
-  label: "\u306E\u307C\u308B\u307F\u3061\u306E\u306F\u3053"
+  label: "\u767B\u308B\u9053\u306E\u7BB1"
   lid: {fileID: 4435978089075465260}
 --- !u!1 &4889297876400470413
 GameObject:

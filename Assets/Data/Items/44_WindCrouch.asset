@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 44_WindCrouch
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 44
-  displayName: "\u3075\u305B\u308B\u304B\u305C\u306E\u307F\u3061"
+  displayName: "\u4F0F\u305B\u308B\u98A8\u306E\u9053"
   capsuleColor: {r: 0.4, g: 0.85, b: 0.75, a: 1}
   weight: 1
   prefab: {fileID: 3665900575269335928, guid: ba4d1b264f8f6084f97cbfb3d7d2503a, type: 3}

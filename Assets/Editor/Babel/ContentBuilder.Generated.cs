@@ -19,16 +19,16 @@ namespace Babel.EditorTools
             var skin = BuildSkin();
             var abilities = BuildAbilities();
 
-            var road = Generated<RoadDefinition>(60, "Road", "みち", 1, k_D1, skin, abilities, PieceStyle.Terrain, canClimb: true, canFlat: true);
-            var crumble = Generated<CrumbleRoadDefinition>(61, "CrumbleRoad", "くずれるゆか", 2, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: false, canFlat: true);
-            var plank = Generated<RotatingPlankDefinition>(62, "RotatingPlank", "まわるあしば", 2, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: false, canFlat: true);
-            var bars = Generated<SpinBarsDefinition>(63, "SpinBars", "まわるバー", 2, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: false, canFlat: true);
-            Generated<InvisibleFloorDefinition>(64, "InvisibleFloor", "みえないゆか", 3, k_D4, skin, abilities, PieceStyle.Puzzle, canClimb: false, canFlat: true, requiresVR: true, maxSize: new Vector3(10f, 5f, 12f));
-            var bobbing = Generated<BobbingStairsDefinition>(65, "BobbingStairs", "うごくかいだん", 3, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: true, canFlat: false);
-            var sensors = Generated<SensorHallGenDefinition>(66, "SensorHall", "センサーのつうろ", 2, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: false, canFlat: true);
+            var road = Generated<RoadDefinition>(60, "Road", "道", 1, k_D1, skin, abilities, PieceStyle.Terrain, canClimb: true, canFlat: true);
+            var crumble = Generated<CrumbleRoadDefinition>(61, "CrumbleRoad", "崩れる床", 2, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: false, canFlat: true);
+            var plank = Generated<RotatingPlankDefinition>(62, "RotatingPlank", "回る足場", 2, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: false, canFlat: true);
+            var bars = Generated<SpinBarsDefinition>(63, "SpinBars", "回るバー", 2, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: false, canFlat: true);
+            Generated<InvisibleFloorDefinition>(64, "InvisibleFloor", "見えない床", 3, k_D4, skin, abilities, PieceStyle.Puzzle, canClimb: false, canFlat: true, requiresVR: true, maxSize: new Vector3(10f, 5f, 12f));
+            var bobbing = Generated<BobbingStairsDefinition>(65, "BobbingStairs", "動く階段", 3, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: true, canFlat: false);
+            var sensors = Generated<SensorHallGenDefinition>(66, "SensorHall", "センサーの通路", 2, k_D3, skin, abilities, PieceStyle.Athletic, canClimb: false, canFlat: true);
 
             // 組み合わせの道: 上のギミック（VR の案内が要るみえないゆかは除く）と、つなぎのみち
-            var combo = Generated<ComboPieceDefinition>(67, "Combo", "くみあわせのみち", 3, k_D5, skin, abilities, PieceStyle.Athletic, canClimb: true, canFlat: true, maxSize: new Vector3(12f, 5f, 14f));
+            var combo = Generated<ComboPieceDefinition>(67, "Combo", "組み合わせの道", 3, k_D5, skin, abilities, PieceStyle.Athletic, canClimb: true, canFlat: true, maxSize: new Vector3(12f, 5f, 14f));
             combo.road = road;
             combo.gimmicks = new GeneratedPieceDefinition[] { crumble, plank, bars, bobbing, sensors };
             EditorUtility.SetDirty(combo);

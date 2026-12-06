@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 10_ButtonDoor
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 10
-  displayName: "\u30DC\u30BF\u30F3\u3068\u3073\u3089"
+  displayName: "\u30DC\u30BF\u30F3\u6249"
   capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
   weight: 1
   prefab: {fileID: 1687654338435249736, guid: 9c613866ec06e6c4488295a932ca0661, type: 3}

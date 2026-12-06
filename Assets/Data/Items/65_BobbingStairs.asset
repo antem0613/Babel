@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 65_BobbingStairs
   m_EditorClassIdentifier: Assembly-CSharp:Babel.Gameplay:BobbingStairsDefinition
   id: 65
-  displayName: "\u3046\u3054\u304F\u304B\u3044\u3060\u3093"
+  displayName: "\u52D5\u304F\u968E\u6BB5"
   capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
   weight: 1
   prefab: {fileID: 0}

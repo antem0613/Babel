@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 25_RailBridge
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 25
-  displayName: "\u3066\u3059\u308A\u306E\u306F\u3057"
+  displayName: "\u624B\u3059\u308A\u4ED8\u304D\u306E\u6A4B"
   capsuleColor: {r: 0.55, g: 0.8, b: 1, a: 1}
   weight: 0.5
   prefab: {fileID: 6376262432120525327, guid: f60100ec4bad75648ba47841c3a42511, type: 3}

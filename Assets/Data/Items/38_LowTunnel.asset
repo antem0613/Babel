@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 38_LowTunnel
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 38
-  displayName: "\u3072\u304F\u3044\u30C8\u30F3\u30CD\u30EB"
+  displayName: "\u4F4E\u3044\u30C8\u30F3\u30CD\u30EB"
   capsuleColor: {r: 0.55, g: 0.8, b: 1, a: 1}
   weight: 1
   prefab: {fileID: 5742261521111084511, guid: ec6008864e0575e47a3b074533608c41, type: 3}

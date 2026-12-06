@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 04_Platform
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 4
-  displayName: "\u3072\u308D\u3070"
+  displayName: "\u5E83\u5834"
   capsuleColor: {r: 0.95, g: 0.92, b: 0.85, a: 1}
   weight: 1
   prefab: {fileID: 7575218528952457173, guid: 94d82169fce05984094476ae4fec7f5d, type: 3}

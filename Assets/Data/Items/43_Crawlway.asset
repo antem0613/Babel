@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 43_Crawlway
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 43
-  displayName: "\u306C\u3051\u3042\u306A\u306E\u3061\u304B\u307F\u3061"
+  displayName: "\u629C\u3051\u7A74\u306E\u8FD1\u9053"
   capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
   weight: 1
   prefab: {fileID: 4315469187094574492, guid: 7b01515beefd2f94091bd907eac484a5, type: 3}

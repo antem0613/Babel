@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 15_GreenSteps
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 15
-  displayName: "\u3044\u308D\u306E\u3060\u3093"
+  displayName: "\u8272\u306E\u6BB5"
   capsuleColor: {r: 0.25, g: 0.78, b: 0.35, a: 1}
   weight: 1
   prefab: {fileID: 1825709553799054955, guid: 146dff72072c0d44cb1bc7a8c60cf0eb, type: 3}

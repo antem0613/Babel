@@ -92,23 +92,23 @@ namespace Babel.Testing
             yield return new WaitForSeconds(0.3f);
             var inv = VRInventory.Instance;
 
-            // ほきゅうばこ: 使うと VR のアイテムが 2 つ増える。1 回だけ
+            // 補給箱: 使うと VR のアイテムが 2 つ増える。1 回だけ
             var chest = supply.GetComponentInChildren<SupplyChest>();
             yield return TeleportAndSettle(supply.TransformPoint(new Vector3(0, 0.55f, -0.6f)), supply.eulerAngles.y);
             var interactor = PC.GetComponent<PCInteractor>();
             PC.POV.SetPitch(45f);
             yield return null;
-            Check(ReferenceEquals(interactor.Current, chest), $"ほきゅうばこの前では「使う」の対象が箱になる（{interactor.Current?.Prompt}）");
+            Check(ReferenceEquals(interactor.Current, chest), $"補給箱の前では「使う」の対象が箱になる（{interactor.Current?.Prompt}）");
             interactor.TryInteract();
             yield return new WaitForSeconds(0.4f);
-            Check(inv.Count == 2 && chest.IsOn, $"ほきゅうばこを開けると VR のアイテムが 2 つ増える（{inv.Count}）");
+            Check(inv.Count == 2 && chest.IsOn, $"補給箱を開けると VR のアイテムが 2 つ増える（{inv.Count}）");
             Check(!chest.CanInteract, "開けた箱はもう開けられない");
             PuzzleStateStore.Instance.RequestInteract(chest);
             yield return new WaitForSeconds(0.3f);
             Check(inv.Count == 2, "開けた箱をもう一度使っても増えない");
             PC.POV.SetPitch(0f);
 
-            // えらぶばこ: 1 つだけ開けられ、選んだ種類のアイテムが増える
+            // 選べる箱: 1 つだけ開けられ、選んだ種類のアイテムが増える
             Game.SendDebugCommand(DebugCommand.ClearInventory);
             yield return new WaitForSeconds(0.3f);
             var chests = choice.GetComponentsInChildren<SupplyChest>();
@@ -116,7 +116,7 @@ namespace Babel.Testing
             PuzzleStateStore.Instance.RequestInteract(climb);
             yield return new WaitForSeconds(0.4f);
             bool allClimb = inv.Count == 2 && Enumerable.Range(0, inv.Count).All(i => Game.Catalog.Get(inv[i]) is PathPieceDefinition p && p.IsClimbable(inv.VariantAt(i)) && p is not AttachmentDefinition);
-            Check(allClimb, $"「のぼるみちのはこ」を開けると、登れる道が 2 つ増える（{inv.Count}）");
+            Check(allClimb, $"「登る道の箱」を開けると、登れる道が 2 つ増える（{inv.Count}）");
             Check(chests.Where(c => c != climb).All(c => !c.CanInteract), "1 つ開けると、ほかの箱は開けられない");
             var flat = chests.First(c => c.kind == SupplyKind.Flat);
             PuzzleStateStore.Instance.RequestInteract(flat);
@@ -125,8 +125,8 @@ namespace Babel.Testing
 
             // 種類ごとの抽選
             var rules = Game.Rules;
-            Check(Game.Catalog.PickSupply(1, 1, 1000f, 30, rules, SupplyKind.Attachment).All(it => Game.Catalog.Get(it.itemId) is AttachmentDefinition), "「とくべつなはこ」からは追加オブジェクトだけが出る");
-            Check(Game.Catalog.PickSupply(2, 1, 1000f, 30, rules, SupplyKind.Flat).All(it => Game.Catalog.Get(it.itemId) is PathPieceDefinition p && !p.IsClimbable(it.variant) && p is not AttachmentDefinition), "「つなぐみちのはこ」からは登れない道だけが出る");
+            Check(Game.Catalog.PickSupply(1, 1, 1000f, 30, rules, SupplyKind.Attachment).All(it => Game.Catalog.Get(it.itemId) is AttachmentDefinition), "「特別な箱」からは追加オブジェクトだけが出る");
+            Check(Game.Catalog.PickSupply(2, 1, 1000f, 30, rules, SupplyKind.Flat).All(it => Game.Catalog.Get(it.itemId) is PathPieceDefinition p && !p.IsClimbable(it.variant) && p is not AttachmentDefinition), "「つなぐ道の箱」からは登れない道だけが出る");
             Game.SendDebugCommand(DebugCommand.Restart);
             yield return new WaitForSeconds(0.5f);
             yield return BackToSpawn();

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 47_SignalBridge
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 47
-  displayName: "\u3042\u3044\u305A\u306E\u306F\u3057"
+  displayName: "\u5408\u56F3\u306E\u6A4B"
   capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
   weight: 1
   prefab: {fileID: 1397649362175297702, guid: e153c6039b1bed04e8067d4a1a9be522, type: 3}

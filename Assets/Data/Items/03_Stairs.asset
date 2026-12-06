@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 03_Stairs
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 3
-  displayName: "\u304B\u3044\u3060\u3093\uFF08\u65E7\uFF09"
+  displayName: "\u968E\u6BB5\uFF08\u65E7\uFF09"
   capsuleColor: {r: 0.95, g: 0.92, b: 0.85, a: 1}
   weight: 0
   prefab: {fileID: 4014405456873858767, guid: 92ca2ad2474f0d74997bf9d55f1cdd11, type: 3}

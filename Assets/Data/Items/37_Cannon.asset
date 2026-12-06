@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 37_Cannon
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.AttachmentDefinition
   id: 37
-  displayName: "\u305F\u3044\u307B\u3046"
+  displayName: "\u5927\u7832"
   capsuleColor: {r: 1, g: 0.85, b: 0.55, a: 1}
   weight: 1
   prefab: {fileID: 2784633914660544086, guid: ca43175d8cc6c544eb4e2b2341492a59, type: 3}

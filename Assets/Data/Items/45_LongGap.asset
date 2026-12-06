@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 45_LongGap
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 45
-  displayName: "\u306A\u304C\u3044\u3059\u304D\u307E"
+  displayName: "\u9577\u3044\u9699\u9593"
   capsuleColor: {r: 0.55, g: 0.8, b: 1, a: 1}
   weight: 1
   prefab: {fileID: 1329992468367492231, guid: 313338d6cfaa9844d8a0149c21d09aa7, type: 3}

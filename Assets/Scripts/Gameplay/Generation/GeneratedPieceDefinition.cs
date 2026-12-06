@@ -25,11 +25,13 @@ namespace Babel.Gameplay
         [Tooltip("大きさの上限（外形, m）")]
         public Vector3 maxSize = new(10f, 5f, 10f);
 
-        readonly Dictionary<int, PieceLayout> m_Cache = new();
+        // アセットを外から書き換えて読み込み直すと、初期化子が走らずに null のまま残ることがあるので、使う前に作る
+        Dictionary<int, PieceLayout> m_Cache;
+        Dictionary<int, PieceLayout> Cache => m_Cache ??= new Dictionary<int, PieceLayout>();
         const int k_CacheLimit = 256;
 
-        void OnEnable() => m_Cache.Clear();
-        void OnValidate() => m_Cache.Clear();
+        void OnEnable() => Cache.Clear();
+        void OnValidate() => Cache.Clear();
 
         public override bool UsesVariant => true;
         public override bool CanBeClimbable => canBeClimbable;
@@ -39,10 +41,10 @@ namespace Babel.Gameplay
         /// <summary>パターン番号 variant の形（同じ番号は覚えておく）。</summary>
         public PieceLayout GetLayout(int variant)
         {
-            if (m_Cache.TryGetValue(variant, out var layout)) return layout;
+            if (Cache.TryGetValue(variant, out var layout)) return layout;
             layout = Generate(variant);
-            if (m_Cache.Count >= k_CacheLimit) m_Cache.Clear();
-            m_Cache[variant] = layout;
+            if (Cache.Count >= k_CacheLimit) Cache.Clear();
+            Cache[variant] = layout;
             return layout;
         }
 

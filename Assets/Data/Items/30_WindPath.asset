@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 30_WindPath
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 30
-  displayName: "\u304B\u305C\u306E\u307F\u3061"
+  displayName: "\u98A8\u306E\u9053"
   capsuleColor: {r: 0.4, g: 0.85, b: 0.75, a: 1}
   weight: 1
   prefab: {fileID: 1740282947516190727, guid: a65bb0040f16d1947ab72814486a065d, type: 3}

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 17_ComboDoor
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 17
-  displayName: "\u3044\u3063\u3057\u3087\u306B\u3042\u3051\u308B"
+  displayName: "\u4E00\u7DD2\u306B\u958B\u3051\u308B\u6249"
   capsuleColor: {r: 0.75, g: 0.45, b: 1, a: 1}
   weight: 1
   prefab: {fileID: 436108007717591556, guid: aa9f55cbdb79b1047a2885b7030b295c, type: 3}

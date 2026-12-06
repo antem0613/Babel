@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 14_BlueDoor
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 14
-  displayName: "\u3044\u308D\u306E\u3068\u3073\u3089"
+  displayName: "\u8272\u306E\u6249"
   capsuleColor: {r: 0.2, g: 0.45, b: 0.95, a: 1}
   weight: 1
   prefab: {fileID: 4742337146027338463, guid: 8275022d2970a5648b9474c1c559869e, type: 3}

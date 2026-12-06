@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 57_Warp
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.WarpDefinition
   id: 57
-  displayName: "\u30EF\u30FC\u30D7\u306E\u3042\u306A"
+  displayName: "\u30EF\u30FC\u30D7\u306E\u7A74"
   capsuleColor: {r: 0.7, g: 0.45, b: 1, a: 1}
   weight: 1
   prefab: {fileID: 5896761393077948377, guid: 95e8df3aca74ad24b8a0f57e6e7a11b9, type: 3}

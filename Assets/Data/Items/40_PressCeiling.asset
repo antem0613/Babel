@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 40_PressCeiling
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 40
-  displayName: "\u304A\u308A\u3066\u304F\u308B\u3066\u3093\u3058\u3087\u3046"
+  displayName: "\u4E0B\u308A\u3066\u304F\u308B\u5929\u4E95"
   capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
   weight: 1
   prefab: {fileID: 5669830163573834470, guid: 171a85779b746934ea9c28c1502dde34, type: 3}

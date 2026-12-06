@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 35_ColorJumpPad
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 35
-  displayName: "\u3044\u308D\u306E\u30B8\u30E3\u30F3\u30D7\u3060\u3044"
+  displayName: "\u8272\u306E\u30B8\u30E3\u30F3\u30D7\u53F0"
   capsuleColor: {r: 0.75, g: 0.45, b: 1, a: 1}
   weight: 1
   prefab: {fileID: 5925710603223148789, guid: 72e496a4d8ab681429d6cb0880f7c745, type: 3}

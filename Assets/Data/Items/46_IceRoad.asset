@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 46_IceRoad
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 46
-  displayName: "\u3053\u304A\u308A\u306E\u307F\u3061"
+  displayName: "\u6C37\u306E\u9053"
   capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
   weight: 1
   prefab: {fileID: 5832158280432457987, guid: 4989e8a5956b39e4a91694436e63f67f, type: 3}

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 61_CrumbleRoad
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.CrumbleRoadDefinition
   id: 61
-  displayName: "\u304F\u305A\u308C\u308B\u3086\u304B"
+  displayName: "\u5D29\u308C\u308B\u5E8A"
   capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
   weight: 1
   prefab: {fileID: 0}

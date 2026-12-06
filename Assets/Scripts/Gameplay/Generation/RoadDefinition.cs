@@ -9,7 +9,7 @@ namespace Babel.Gameplay
     [CreateAssetMenu(menuName = "Babel/Generated/Road", fileName = "Road")]
     public class RoadDefinition : GeneratedPieceDefinition
     {
-        [Header("みち")]
+        [Header("道")]
         public Vector2 lengthRange = new(4f, 10f);
         public Vector2 widthRange = new(1.5f, 3f);
         [Tooltip("上る高さの最大（m）")]

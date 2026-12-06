@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 60_Road
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.RoadDefinition
   id: 60
-  displayName: "\u307F\u3061"
+  displayName: "\u9053"
   capsuleColor: {r: 0.95, g: 0.92, b: 0.85, a: 1}
   weight: 4
   prefab: {fileID: 0}

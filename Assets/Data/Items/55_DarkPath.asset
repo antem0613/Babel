@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 55_DarkPath
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 55
-  displayName: "\u304F\u3089\u3084\u307F\u306E\u307F\u3061"
+  displayName: "\u6697\u95C7\u306E\u9053"
   capsuleColor: {r: 0.4, g: 0.85, b: 0.75, a: 1}
   weight: 1
   prefab: {fileID: 7826770288021878727, guid: 1c15b22851114eb488c6631c9123d125, type: 3}

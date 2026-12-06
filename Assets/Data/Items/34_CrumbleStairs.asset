@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 34_CrumbleStairs
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 34
-  displayName: "\u304F\u305A\u308C\u308B\u304B\u3044\u3060\u3093"
+  displayName: "\u5D29\u308C\u308B\u968E\u6BB5"
   capsuleColor: {r: 0.75, g: 0.45, b: 1, a: 1}
   weight: 1
   prefab: {fileID: 2074460407209448892, guid: 33e09a7cd6758f44ab609a91460f1619, type: 3}

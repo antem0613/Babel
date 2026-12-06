@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 64_InvisibleFloor
   m_EditorClassIdentifier: Assembly-CSharp:Babel.Gameplay:InvisibleFloorDefinition
   id: 64
-  displayName: "\u307F\u3048\u306A\u3044\u3086\u304B"
+  displayName: "\u898B\u3048\u306A\u3044\u5E8A"
   capsuleColor: {r: 0.4, g: 0.85, b: 0.75, a: 1}
   weight: 1
   prefab: {fileID: 0}

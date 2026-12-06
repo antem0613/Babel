@@ -151,13 +151,13 @@ namespace Babel.EditorTools
             var d5 = new Color(0.75f, 0.45f, 1f);
 
             // ---- 難易度 1: 地形だけ ----
-            Piece(1, "Straight", "まっすぐ", 1, white, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 4), r =>
+            Piece(1, "Straight", "真っすぐな道", 1, white, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 4), r =>
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 4), s_M.path));
 
-            Piece(2, "LongStraight", "ながいみち", 1, white, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 6), r =>
+            Piece(2, "LongStraight", "長い道", 1, white, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 6), r =>
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 6), s_M.path));
 
-            Piece(3, "Stairs", "かいだん", 1, white, new Vector3(0, 1f, 0), new Vector3(2, 2f, 4), r =>
+            Piece(3, "Stairs", "階段", 1, white, new Vector3(0, 1f, 0), new Vector3(2, 2f, 4), r =>
             {
                 // 段差 0.25 m（CharacterController の stepOffset 0.3 で歩いて登れる）
                 for (int i = 0; i < 8; i++)
@@ -167,31 +167,31 @@ namespace Babel.EditorTools
                 }
             }, climbable: true);
 
-            Piece(4, "Platform", "ひろば", 1, white, new Vector3(0, 0.25f, 0), new Vector3(3, 0.5f, 3), r =>
+            Piece(4, "Platform", "広場", 1, white, new Vector3(0, 0.25f, 0), new Vector3(3, 0.5f, 3), r =>
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(3, 0.5f, 3), s_M.path));
 
-            Piece(5, "Ramp", "さか", 1, white, new Vector3(0, 1f, 0), new Vector3(2, 2f, 4.3f), r =>
+            Piece(5, "Ramp", "坂", 1, white, new Vector3(0, 1f, 0), new Vector3(2, 2f, 4.3f), r =>
             {
                 float angle = Mathf.Atan2(1.5f, 4f) * Mathf.Rad2Deg;
                 var slab = Box(r, "Slope", new Vector3(0, 0.9f, 0), new Vector3(2, 0.3f, 4.3f), s_M.path);
                 slab.transform.localRotation = Quaternion.Euler(-angle, 0, 0);
             }, climbable: true);
 
-            Piece(6, "Corner", "まがりかど", 1, white, new Vector3(1, 0.25f, 0), new Vector3(4, 0.5f, 4), r =>
+            Piece(6, "Corner", "曲がり角", 1, white, new Vector3(1, 0.25f, 0), new Vector3(4, 0.5f, 4), r =>
             {
                 Box(r, "SlabA", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 4), s_M.path);
                 Box(r, "SlabB", new Vector3(2, 0.25f, 1), new Vector3(2, 0.5f, 2), s_M.path);
             });
 
             // ---- 難易度 2: ジャンプ・動く床 ----
-            Piece(7, "GapJump", "すきま", 2, d2, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 4.5f), r =>
+            Piece(7, "GapJump", "隙間", 2, d2, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 4.5f), r =>
             {
                 Box(r, "SlabA", new Vector3(0, 0.25f, -1.5f), new Vector3(2, 0.5f, 1.5f), s_M.path);
                 Box(r, "SlabB", new Vector3(0, 0.25f, 1.5f), new Vector3(2, 0.5f, 1.5f), s_M.path);
             }, style: PieceStyle.Athletic);
 
             // 入口と出口の床の間は 6.5m（走ってジャンプでも届かない）
-            Piece(8, "MovingFloor", "うごくゆか", 2, d2, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8.5f), r =>
+            Piece(8, "MovingFloor", "動く床", 2, d2, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8.5f), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -3.75f), new Vector3(2, 0.5f, 1), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 3.75f), new Vector3(2, 0.5f, 1), s_M.path);
@@ -203,7 +203,7 @@ namespace Babel.EditorTools
                 mp.period = 6f;
             }, style: PieceStyle.Athletic);
 
-            Piece(9, "Pillars", "あしば", 2, d2, new Vector3(0, 1f, 0), new Vector3(1, 2f, 5), r =>
+            Piece(9, "Pillars", "足場", 2, d2, new Vector3(0, 1f, 0), new Vector3(1, 2f, 5), r =>
             {
                 Box(r, "P1", new Vector3(0, 0.5f, -2), new Vector3(1, 1f, 1), s_M.path);
                 Box(r, "P2", new Vector3(0, 0.75f, 0), new Vector3(1, 1.5f, 1), s_M.path);
@@ -211,7 +211,7 @@ namespace Babel.EditorTools
             }, climbable: true, style: PieceStyle.Athletic);
 
             // ---- 難易度 3: PC だけで解けるパズル ----
-            Piece(10, "ButtonDoor", "ボタンとびら", 3, d3, new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
+            Piece(10, "ButtonDoor", "ボタン扉", 3, d3, new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 5), s_M.path);
                 var button = AddButton(r, new Vector3(-0.7f, 0.5f, -1.8f), SwitchMode.Timed, 6f, "押す");
@@ -220,7 +220,7 @@ namespace Babel.EditorTools
             }, style: PieceStyle.Puzzle);
 
             // 橋の長さは 6.5m（走ってジャンプでも届かない）
-            Piece(11, "TimedBridge", "じかんのはし", 3, d3, new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 9.5f), r =>
+            Piece(11, "TimedBridge", "時限式の橋", 3, d3, new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 9.5f), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -4f), new Vector3(2, 0.5f, 1.5f), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 4f), new Vector3(2, 0.5f, 1.5f), s_M.path);
@@ -246,7 +246,7 @@ namespace Babel.EditorTools
             }, climbable: true, style: PieceStyle.Puzzle);
 
             // ---- 難易度 4: VR の色ボタン 1 色 ----
-            Piece(13, "RedBridge", "いろのはし", 4, ColorId.Red.ToColor(), new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 9.5f), r =>
+            Piece(13, "RedBridge", "色の橋", 4, ColorId.Red.ToColor(), new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 9.5f), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -4f), new Vector3(2, 0.5f, 1.5f), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 4f), new Vector3(2, 0.5f, 1.5f), s_M.path);
@@ -254,7 +254,7 @@ namespace Babel.EditorTools
                 AddBridge(r, new Vector3(0, 0.35f, 0), new Vector3(2, 0.3f, 6.5f), rx, s_M.solid[ColorId.Red], s_M.ghost[ColorId.Red]);
             }, requiresVR: true, style: PieceStyle.Puzzle);
 
-            Piece(14, "BlueDoor", "いろのとびら", 4, ColorId.Blue.ToColor(), new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
+            Piece(14, "BlueDoor", "色の扉", 4, ColorId.Blue.ToColor(), new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 5), s_M.path);
                 var rx = AddColorPole(r, new Vector3(-0.8f, 0.5f, -2.2f), ColorId.Blue, SwitchMode.Toggle, 0f);
@@ -262,7 +262,7 @@ namespace Babel.EditorTools
             }, requiresVR: true, style: PieceStyle.Puzzle);
 
             // 出口は入口より 2m 高い（ジャンプ 1 回では届かない）。0.4m ずつの段を 4 つ
-            Piece(15, "GreenSteps", "いろのだん", 4, ColorId.Green.ToColor(), new Vector3(0, 1.25f, 0.75f), new Vector3(2, 2.5f, 6.5f), r =>
+            Piece(15, "GreenSteps", "色の段", 4, ColorId.Green.ToColor(), new Vector3(0, 1.25f, 0.75f), new Vector3(2, 2.5f, 6.5f), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -1.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
                 Box(r, "End", new Vector3(0, 1.25f, 3.5f), new Vector3(2, 2.5f, 1f), s_M.path);
@@ -284,7 +284,7 @@ namespace Babel.EditorTools
 
             // ---- 難易度 5: 複数色・PC と VR の連携 ----
             // 色の床は 7 枚（7m。走ってジャンプでも届かない）
-            Piece(16, "Alternating", "かわりばんこのいろ", 5, d5, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 9), r =>
+            Piece(16, "Alternating", "交互に変わる色", 5, d5, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 9), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -4f), new Vector3(2, 0.5f, 1f), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 4f), new Vector3(2, 0.5f, 1f), s_M.path);
@@ -304,7 +304,7 @@ namespace Babel.EditorTools
                 }
             }, requiresVR: true, style: PieceStyle.Both);
 
-            Piece(17, "ComboDoor", "いっしょにあける", 5, d5, new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
+            Piece(17, "ComboDoor", "一緒に開ける扉", 5, d5, new Vector3(0, 1.75f, 0), new Vector3(2.4f, 3.5f, 5), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 5), s_M.path);
                 var button = AddButton(r, new Vector3(0.7f, 0.5f, -1.8f), SwitchMode.Timed, 6f, "押す");
@@ -516,7 +516,7 @@ namespace Babel.EditorTools
             d.id = 100;
             if (created)
             {
-                d.displayName = "はかいハンマー";
+                d.displayName = "破壊ハンマー";
                 d.capsuleColor = new Color(0.6f, 0.05f, 0.05f);
                 d.weight = 1f;
                 d.maxRange = 30f;

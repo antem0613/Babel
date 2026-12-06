@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 42_SensorHall
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 42
-  displayName: "\u30BB\u30F3\u30B5\u30FC\u306E\u3064\u3046\u308D"
+  displayName: "\u30BB\u30F3\u30B5\u30FC\u306E\u901A\u8DEF"
   capsuleColor: {r: 0.4, g: 0.85, b: 0.75, a: 1}
   weight: 1
   prefab: {fileID: 7045815974608379791, guid: 336f39c84bd8f23498f6c124fd0112e0, type: 3}

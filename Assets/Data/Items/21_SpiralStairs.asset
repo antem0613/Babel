@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 21_SpiralStairs
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 21
-  displayName: "\u3089\u305B\u3093\u304B\u3044\u3060\u3093"
+  displayName: "\u3089\u305B\u3093\u968E\u6BB5"
   capsuleColor: {r: 0.95, g: 0.92, b: 0.85, a: 1}
   weight: 1
   prefab: {fileID: 6086097260296390441, guid: e08ed2186602cd449bd2ef2085a8dc51, type: 3}

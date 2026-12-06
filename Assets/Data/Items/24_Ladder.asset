@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 24_Ladder
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.AttachmentDefinition
   id: 24
-  displayName: "\u306F\u3057\u3054"
+  displayName: "\u68AF\u5B50"
   capsuleColor: {r: 1, g: 0.85, b: 0.55, a: 1}
   weight: 1
   prefab: {fileID: 823094844990865106, guid: 9721083ced0df9040b2ecced12462019, type: 3}

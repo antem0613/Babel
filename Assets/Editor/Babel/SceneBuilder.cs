@@ -264,7 +264,7 @@ namespace Babel.EditorTools
             // 手すり
             PlaceStatic(course, 1, new Vector3(12, 0, az), 0);
             PlaceStatic(course, 53, new Vector3(12, 0.5f, az), 0);
-            Label(course, "てすり", new Vector3(12, 3f, az - 2.5f), 0.6f);
+            Label(course, "手すり", new Vector3(12, 3f, az - 2.5f), 0.6f);
             // はしご: 道の上に立てる（前後どちらからでも登れ、登り切ると先端の上に立てる）
             PlaceStatic(course, 1, new Vector3(-26, 0, az), 0);
             PlaceStatic(course, 24, new Vector3(-26, 0.5f, az), 0);

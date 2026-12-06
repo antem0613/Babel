@@ -9,7 +9,7 @@ namespace Babel.Gameplay
     [CreateAssetMenu(menuName = "Babel/Generated/Crumble Road", fileName = "CrumbleRoad")]
     public class CrumbleRoadDefinition : GeneratedPieceDefinition
     {
-        [Header("くずれるゆか")]
+        [Header("崩れる床")]
         public Vector2 lengthRange = new(4f, 10f);
         public Vector2 widthRange = new(1.5f, 2.5f);
         [Tooltip("崩れる床の割合の範囲")]

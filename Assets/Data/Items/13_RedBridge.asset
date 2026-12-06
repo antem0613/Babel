@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 13_RedBridge
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 13
-  displayName: "\u3044\u308D\u306E\u306F\u3057"
+  displayName: "\u8272\u306E\u6A4B"
   capsuleColor: {r: 0.92, g: 0.22, b: 0.2, a: 1}
   weight: 1
   prefab: {fileID: 9100469269288259488, guid: 127ed4fdb0ccccc4cb5e185fced74677, type: 3}

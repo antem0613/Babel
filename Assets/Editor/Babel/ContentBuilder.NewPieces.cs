@@ -22,13 +22,13 @@ namespace Babel.EditorTools
         static void BuildNewPieces()
         {
             // ---- 難易度 1: 基本 ----
-            Piece(18, "Short", "みじかいみち", 1, k_D1, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 2), r =>
+            Piece(18, "Short", "短い道", 1, k_D1, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 2), r =>
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 2), s_M.path));
 
             Piece(19, "CurveLeft", "カーブ（左）", 1, k_D1, new Vector3(-0.76f, 0.25f, 2.4f), new Vector3(3.6f, 0.5f, 5.1f), r => Curve(r, 1f));
             Piece(20, "CurveRight", "カーブ（右）", 1, k_D1, new Vector3(0.76f, 0.25f, 2.4f), new Vector3(3.6f, 0.5f, 5.1f), r => Curve(r, -1f));
 
-            Piece(21, "SpiralStairs", "らせんかいだん", 1, k_D1, new Vector3(0, 2.125f, 0), new Vector3(3, 4.25f, 3), r =>
+            Piece(21, "SpiralStairs", "らせん階段", 1, k_D1, new Vector3(0, 2.125f, 0), new Vector3(3, 4.25f, 3), r =>
             {
                 Cylinder(r, "Pole", new Vector3(0, 2.125f, 0), 0.4f, 4.25f, s_M.pole);
                 // 22.5° ずつ回りながら 0.25m ずつ上がる 16 段（1 周で 4m）
@@ -43,16 +43,16 @@ namespace Babel.EditorTools
             }, climbable: true);
 
             // ---- 難易度 2: 少し操作が要る ----
-            Piece(22, "StepBlocks", "だんさブロック", 2, k_D2, new Vector3(0, 1.5f, 0), new Vector3(2, 3, 4), r =>
+            Piece(22, "StepBlocks", "段差ブロック", 2, k_D2, new Vector3(0, 1.5f, 0), new Vector3(2, 3, 4), r =>
             {
                 Box(r, "Low", new Vector3(0, 0.75f, -1), new Vector3(2, 1.5f, 2), s_M.path);
                 Box(r, "High", new Vector3(0, 1.5f, 1), new Vector3(2, 3f, 2), s_M.pathDark);
             }, climbable: true, style: PieceStyle.Athletic);
 
-            Piece(23, "Narrow", "ほそいみち", 2, k_D2, new Vector3(0, 0.25f, 0), new Vector3(0.2f, 0.5f, 6), r =>
+            Piece(23, "Narrow", "細い道", 2, k_D2, new Vector3(0, 0.25f, 0), new Vector3(0.2f, 0.5f, 6), r =>
                 Box(r, "Beam", new Vector3(0, 0.25f, 0), new Vector3(0.2f, 0.5f, 6), s_M.path), style: PieceStyle.Athletic);
 
-            Piece(25, "RailBridge", "てすりのはし", 2, k_D2, new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 8), r =>
+            Piece(25, "RailBridge", "手すり付きの橋", 2, k_D2, new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 8), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8), s_M.path);
                 Box(r, "RailL", new Vector3(-0.95f, 1f, 0), new Vector3(0.1f, 1f, 8), s_M.rail);
@@ -60,14 +60,14 @@ namespace Babel.EditorTools
             }, style: PieceStyle.Assist, weight: 0.5f);
 
             // ---- 難易度 3: タイミングが要る ----
-            Piece(26, "JumpPad", "ジャンプだい", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 2), r =>
+            Piece(26, "JumpPad", "ジャンプ台", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 2), r =>
             {
                 Box(r, "Base", new Vector3(0, 0.15f, 0), new Vector3(2, 0.3f, 2), s_M.pathDark);
                 var pad = Box(r, "Pad", new Vector3(0, 0.4f, 0), new Vector3(1.6f, 0.2f, 1.6f), s_M.spring);
                 pad.AddComponent<PCSurface>().bounceSpeed = 12f; // 約 5m
             }, climbable: true, style: PieceStyle.Athletic);
 
-            Piece(27, "CrumbleFloor", "くずれるゆか", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 6), r =>
+            Piece(27, "CrumbleFloor", "崩れる床", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 6), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -2.5f), new Vector3(2, 0.5f, 1), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 2.5f), new Vector3(2, 0.5f, 1), s_M.path);
@@ -81,7 +81,7 @@ namespace Babel.EditorTools
 
             // 回る速さは Prefab のルートの RotatingPlatform で調整する（作り直しても調整した値を残す）
             float rotatingSpeed = ExistingValue<RotatingPlatform, float>("Rotating", c => c.degreesPerSecond, 30f);
-            Piece(28, "Rotating", "まわるあしば", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(4.2f, 0.5f, 7), r =>
+            Piece(28, "Rotating", "回る足場", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(4.2f, 0.5f, 7), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -2.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 2.75f), new Vector3(2, 0.5f, 1.5f), s_M.path);
@@ -94,7 +94,7 @@ namespace Babel.EditorTools
             }, style: PieceStyle.Athletic);
 
             // 隣どうしが逆向きに 2.4m 上下する。差が小さくなった瞬間に飛び移る（いつでもジャンプで届くわけではない）
-            Piece(29, "BobbingStairs", "うごくかいだん", 3, k_D3, new Vector3(0, 2.3f, 0.5f), new Vector3(2, 4.6f, 7), r =>
+            Piece(29, "BobbingStairs", "動く階段", 3, k_D3, new Vector3(0, 2.3f, 0.5f), new Vector3(2, 4.6f, 7), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -2.25f), new Vector3(2, 0.5f, 1.5f), s_M.path);
                 Box(r, "Landing", new Vector3(0, 1.8f, 3.25f), new Vector3(2, 3.6f, 1.5f), s_M.path);
@@ -115,7 +115,7 @@ namespace Babel.EditorTools
             // ---- 難易度 4: 二人の協力が要る ----
             // 横から強い風が吹く道。風よけの板は VR が青を押している間だけ奥へ動く（離すと止まる）。
             // 押したり離したりして、歩いている PC の横に板を合わせて風を遮る
-            Piece(30, "WindPath", "かぜのみち", 4, k_D4, new Vector3(0.6f, 1.0f, 0), new Vector3(3.2f, 2.0f, 6), r =>
+            Piece(30, "WindPath", "風の道", 4, k_D4, new Vector3(0.6f, 1.0f, 0), new Vector3(3.2f, 2.0f, 6), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 6), s_M.path);
                 Box(r, "Fan", new Vector3(1.95f, 0.9f, 0), new Vector3(0.3f, 1.6f, 6f), s_M.pole);
@@ -161,7 +161,7 @@ namespace Babel.EditorTools
                 Tune(r, seesaw, "speed", 30f, 55f, 5f);
             }, requiresVR: true, climbable: true, style: PieceStyle.Puzzle);
 
-            Piece(32, "ColorStairs", "いろのかいだん", 4, k_D4, new Vector3(0, 1.65f, -0.25f), new Vector3(2, 3.3f, 5.5f), r =>
+            Piece(32, "ColorStairs", "色の階段", 4, k_D4, new Vector3(0, 1.65f, -0.25f), new Vector3(2, 3.3f, 5.5f), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -2.5f), new Vector3(2, 0.5f, 1), s_M.path);
                 Box(r, "Landing", new Vector3(0, 1.65f, 1.75f), new Vector3(2, 3.3f, 1.5f), s_M.path);
@@ -202,7 +202,7 @@ namespace Babel.EditorTools
             }, requiresVR: true, style: PieceStyle.Athletic);
 
             // ---- 難易度 5: 両方が要る ----
-            Piece(34, "CrumbleStairs", "くずれるかいだん", 5, k_D5, new Vector3(0, 1.5f, 0.5f), new Vector3(2, 3, 7), r =>
+            Piece(34, "CrumbleStairs", "崩れる階段", 5, k_D5, new Vector3(0, 1.5f, 0.5f), new Vector3(2, 3, 7), r =>
             {
                 Box(r, "Landing", new Vector3(0, 1.5f, 3.5f), new Vector3(2, 3f, 1), s_M.path);
                 // 0.25m ずつ 12 段。歩いて登れるが、止まると崩れる
@@ -215,7 +215,7 @@ namespace Babel.EditorTools
                 }
             }, climbable: true, style: PieceStyle.Athletic);
 
-            Piece(35, "ColorJumpPad", "いろのジャンプだい", 5, k_D5, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 2), r =>
+            Piece(35, "ColorJumpPad", "色のジャンプ台", 5, k_D5, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 2), r =>
             {
                 Box(r, "Base", new Vector3(0, 0.15f, 0), new Vector3(2, 0.3f, 2), s_M.pathDark);
                 var red = AddColorPole(r, new Vector3(-0.85f, 0.3f, -0.85f), ColorId.Red, SwitchMode.Hold, 0f);
@@ -233,7 +233,7 @@ namespace Babel.EditorTools
             // 乗ったことは覚えていて、スタートの床に戻るとやり直しになる。
             // 床は全部見える: まだ乗れない床はごく薄く、次に押せる床は半透明、押している間は実体
             // 入口と出口の床の間は 6.5m（走ってジャンプでも届かない）
-            Piece(36, "SwitchCrossing", "スイッチわたり", 5, k_D5, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8.5f), r =>
+            Piece(36, "SwitchCrossing", "スイッチ渡り", 5, k_D5, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8.5f), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -3.75f), new Vector3(2, 0.5f, 1), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 3.75f), new Vector3(2, 0.5f, 1), s_M.path);
@@ -298,7 +298,7 @@ namespace Babel.EditorTools
             }, requiresVR: true, style: PieceStyle.Both);
 
             // 大砲: 道の上に据える追加オブジェクト。土台の対角 2 点の下に道が要る
-            Attachment(37, "Cannon", "たいほう", 3, new Vector3(0, 1.55f, 0.25f), new Vector3(2, 3.1f, 2.8f),
+            Attachment(37, "Cannon", "大砲", 3, new Vector3(0, 1.55f, 0.25f), new Vector3(2, 3.1f, 2.8f),
                 new[] { new Vector3(-0.7f, 0, -1f), new Vector3(0.7f, 0, 0.4f) }, r =>
             {
                 Box(r, "Base", new Vector3(0, 0.4f, -0.3f), new Vector3(1.6f, 0.8f, 1.6f), s_M.pole);
@@ -322,7 +322,7 @@ namespace Babel.EditorTools
 
             // ---- しゃがみが要る道 ----
             // ひくいトンネル: 天井の低い通路（高さ 1.1m）。しゃがんで進むので遅い
-            Piece(38, "LowTunnel", "ひくいトンネル", 2, k_D2, new Vector3(0, 1.0f, 0), new Vector3(2.4f, 2.0f, 6), r =>
+            Piece(38, "LowTunnel", "低いトンネル", 2, k_D2, new Vector3(0, 1.0f, 0), new Vector3(2.4f, 2.0f, 6), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 6), s_M.path);
                 Box(r, "WallL", new Vector3(-1.1f, 1.0f, 0), new Vector3(0.2f, 1.0f, 6), s_M.pathDark);
@@ -333,7 +333,7 @@ namespace Babel.EditorTools
 
             // まわるバー: 低いバー（ジャンプで越える）と高いバー（しゃがんでくぐる）が道の上を回る。当たると弾き飛ばされる
             float barSpeed = ExistingValue<RotatingPlatform, float>("SpinBars", c => c.degreesPerSecond, 120f);
-            Piece(39, "SpinBars", "まわるバー", 3, k_D3, new Vector3(0, 0.95f, 0), new Vector3(2.8f, 1.9f, 7), r =>
+            Piece(39, "SpinBars", "回るバー", 3, k_D3, new Vector3(0, 0.95f, 0), new Vector3(2.8f, 1.9f, 7), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 7), s_M.path);
                 foreach (var (z, height, name, phase) in new[] { (-1.75f, 0.35f, "Low", 0f), (1.75f, 1.25f, "High", 90f) })
@@ -353,7 +353,7 @@ namespace Babel.EditorTools
             }, style: PieceStyle.Athletic);
 
             // おりてくるてんじょう: 3 枚の天井が順に 1.1m まで下りてくる。立ったままだと横へ弾き出される
-            Piece(40, "PressCeiling", "おりてくるてんじょう", 3, k_D3, new Vector3(0, 1.6f, 0), new Vector3(2.4f, 3.2f, 6), r =>
+            Piece(40, "PressCeiling", "下りてくる天井", 3, k_D3, new Vector3(0, 1.6f, 0), new Vector3(2.4f, 3.2f, 6), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 6), s_M.path);
                 // 支柱は天井の板の継ぎ目に置く（横へ弾き出された PC がぶつからないように）
@@ -411,7 +411,7 @@ namespace Babel.EditorTools
 
             // センサーのつうろ: 高い帯（しゃがんでくぐる）と低い帯（跳び越える）が交互に、出口側から入口側へ迫ってくる。
             // 入口側の端まで来ると出口側から繰り返し出てくる。触れるとスタートへ戻される。VR が青を押している間は高い帯が消える
-            Piece(42, "SensorHall", "センサーのつうろ", 4, k_D4, new Vector3(0, 1.0f, 0), new Vector3(2.4f, 2.0f, 8), r =>
+            Piece(42, "SensorHall", "センサーの通路", 4, k_D4, new Vector3(0, 1.0f, 0), new Vector3(2.4f, 2.0f, 8), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8), s_M.path);
                 var respawn = Empty(r, "Respawn", new Vector3(0, 0.55f, -3.5f));
@@ -447,7 +447,7 @@ namespace Babel.EditorTools
             }, requiresVR: true, style: PieceStyle.Both);
 
             // ぬけあなのちかみち: 壁の低い穴（高さ 1.1m）をしゃがんでくぐり、中のはしごで上（3.3m）へ出る
-            Piece(43, "Crawlway", "ぬけあなのちかみち", 3, k_D3, new Vector3(0, 1.65f, 0), new Vector3(2, 3.3f, 4), r =>
+            Piece(43, "Crawlway", "抜け穴の近道", 3, k_D3, new Vector3(0, 1.65f, 0), new Vector3(2, 3.3f, 4), r =>
             {
                 Box(r, "Floor", new Vector3(0, 0.15f, 0), new Vector3(2, 0.3f, 4), s_M.path);
                 Box(r, "WallL", new Vector3(-0.8f, 1.8f, 0), new Vector3(0.4f, 3f, 4), s_M.path);
@@ -463,7 +463,7 @@ namespace Babel.EditorTools
             }, climbable: true, style: PieceStyle.Athletic);
 
             // ふせるかぜのみち: かぜのみちより強い風。しゃがむと受ける風が半分になり、少しずつなら進める。風よけと組み合わせる
-            Piece(44, "WindCrouch", "ふせるかぜのみち", 4, k_D4, new Vector3(0.6f, 1.0f, 0), new Vector3(3.2f, 2.0f, 8), r =>
+            Piece(44, "WindCrouch", "伏せる風の道", 4, k_D4, new Vector3(0.6f, 1.0f, 0), new Vector3(3.2f, 2.0f, 8), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8), s_M.path);
                 Box(r, "Fan", new Vector3(1.95f, 0.9f, 0), new Vector3(0.3f, 1.6f, 8f), s_M.pole);
@@ -495,7 +495,7 @@ namespace Babel.EditorTools
 
             // ---- 走りを使う道 ----
             // ながいすきま: 4m の隙間。歩いてのジャンプ（約 2.8m）では届かず、走ってジャンプ（約 5.1m）すると越えられる
-            Piece(45, "LongGap", "ながいすきま", 2, k_D2, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8f), r =>
+            Piece(45, "LongGap", "長い隙間", 2, k_D2, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8f), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -3f), new Vector3(2, 0.5f, 2), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 3f), new Vector3(2, 0.5f, 2), s_M.path);
@@ -503,7 +503,7 @@ namespace Babel.EditorTools
 
             // こおりのみち: 細いすべる床。止まりにくく、走って入ると止まれない
             var ice = Material("Ice", new Color(0.7f, 0.9f, 1f), smoothness: 0.95f);
-            Piece(46, "IceRoad", "こおりのみち", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(1.4f, 0.5f, 8), r =>
+            Piece(46, "IceRoad", "氷の道", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(1.4f, 0.5f, 8), r =>
             {
                 var slab = Box(r, "Ice", new Vector3(0, 0.25f, 0), new Vector3(1.4f, 0.5f, 8), ice);
                 var surface = slab.AddComponent<PCSurface>();
@@ -513,7 +513,7 @@ namespace Babel.EditorTools
 
             // あいずのはし: ボタンを押すと 2.3 秒だけ橋が出る。歩くと間に合わず、走らないと渡れない
             // 橋の長さは 6.5m（走ってジャンプでも届かない）
-            Piece(47, "SignalBridge", "あいずのはし", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 10.5f), r =>
+            Piece(47, "SignalBridge", "合図の橋", 3, k_D3, new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 10.5f), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -4.25f), new Vector3(2, 0.5f, 2), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 4.25f), new Vector3(2, 0.5f, 2), s_M.path);
@@ -524,25 +524,25 @@ namespace Babel.EditorTools
 
             // ---- 補給（PC が VR を助ける） ----
             var chestMat = Material("Chest", new Color(0.75f, 0.5f, 0.25f));
-            Piece(48, "SupplyBox", "ほきゅうばこ", 2, k_D2, new Vector3(0, 0.7f, 0), new Vector3(3, 1.4f, 3), r =>
+            Piece(48, "SupplyBox", "補給箱", 2, k_D2, new Vector3(0, 0.7f, 0), new Vector3(3, 1.4f, 3), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(3, 0.5f, 3), s_M.path);
-                AddChest(r, "Chest", new Vector3(0, 0.5f, 0.6f), SupplyKind.Any, 0, "ほきゅうばこ", chestMat, chestMat);
+                AddChest(r, "Chest", new Vector3(0, 0.5f, 0.6f), SupplyKind.Any, 0, "補給箱", chestMat, chestMat);
             }, style: PieceStyle.Assist, weight: 0.7f);
 
             // えらぶばこ: 3 つの箱（登れる道 / つなぐ道 / 追加オブジェクト）のどれか 1 つだけ開けられる
-            Piece(49, "ChoiceBox", "えらぶばこ", 3, k_D3, new Vector3(0, 0.7f, 0), new Vector3(4, 1.4f, 3), r =>
+            Piece(49, "ChoiceBox", "選べる箱", 3, k_D3, new Vector3(0, 0.7f, 0), new Vector3(4, 1.4f, 3), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(4, 0.5f, 3), s_M.path);
-                AddChest(r, "ChestClimb", new Vector3(-1.3f, 0.5f, 0.6f), SupplyKind.Climbable, 1, "のぼるみちのはこ", chestMat, s_M.solid[ColorId.Green]);
-                AddChest(r, "ChestFlat", new Vector3(0, 0.5f, 0.6f), SupplyKind.Flat, 1, "つなぐみちのはこ", chestMat, s_M.solid[ColorId.Blue]);
-                AddChest(r, "ChestSpecial", new Vector3(1.3f, 0.5f, 0.6f), SupplyKind.Attachment, 1, "とくべつなはこ", chestMat, s_M.solid[ColorId.Yellow]);
+                AddChest(r, "ChestClimb", new Vector3(-1.3f, 0.5f, 0.6f), SupplyKind.Climbable, 1, "登る道の箱", chestMat, s_M.solid[ColorId.Green]);
+                AddChest(r, "ChestFlat", new Vector3(0, 0.5f, 0.6f), SupplyKind.Flat, 1, "つなぐ道の箱", chestMat, s_M.solid[ColorId.Blue]);
+                AddChest(r, "ChestSpecial", new Vector3(1.3f, 0.5f, 0.6f), SupplyKind.Attachment, 1, "特別な箱", chestMat, s_M.solid[ColorId.Yellow]);
             }, style: PieceStyle.Assist, weight: 0.7f);
 
             // ---- 片方にしか見えない道 ----
             // みえないゆか: ジグザグの足場が VR にしか見えない。PC は VR の声を頼りに渡る
             var hidden = Material("HiddenTile", new Color(0.55f, 0.85f, 1f));
-            Piece(54, "InvisibleFloor", "みえないゆか", 4, k_D4, new Vector3(0, 0.25f, 0), new Vector3(3, 0.5f, 9), r =>
+            Piece(54, "InvisibleFloor", "見えない床", 4, k_D4, new Vector3(0, 0.25f, 0), new Vector3(3, 0.5f, 9), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -4f), new Vector3(3, 0.5f, 1), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 4f), new Vector3(3, 0.5f, 1), s_M.path);
@@ -557,7 +557,7 @@ namespace Babel.EditorTools
             // くらやみのみち: 屋根付きの通路の中は PC の画面が真っ暗。通路の床は 3 列 × 8 段のマス目のうち、
             // パターンごとに決まるジグザグの道筋だけにあり、ほかは穴（DarkCorridor）。
             // VR が黄を押している間だけ照らされる。屋根は PC にだけ見える（VR は上から中が見える）
-            Piece(55, "DarkPath", "くらやみのみち", 4, k_D4, new Vector3(0, 1.6f, 0), new Vector3(3.6f, 3.2f, 10), r =>
+            Piece(55, "DarkPath", "暗闇の道", 4, k_D4, new Vector3(0, 1.6f, 0), new Vector3(3.6f, 3.2f, 10), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -4.5f), new Vector3(3, 0.5f, 1), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 4.5f), new Vector3(3, 0.5f, 1), s_M.path);
@@ -595,7 +595,7 @@ namespace Babel.EditorTools
             // うそのみち: 2 列 5 段の床。各段のどちらかが乗るとすぐ消えるにせもの。VR にだけ印が見える。
             // 床の上は低い天井（床から 1.9m。PC にだけ見える）で、高く跳べないので段を飛ばして進めない
             var markMat = Material("FakeMark", new Color(1f, 0.25f, 0.2f));
-            Piece(56, "FakePath", "うそのみち", 5, k_D5, new Vector3(0, 1.3f, 0), new Vector3(2.4f, 2.6f, 9.4f), r =>
+            Piece(56, "FakePath", "偽の道", 5, k_D5, new Vector3(0, 1.3f, 0), new Vector3(2.4f, 2.6f, 9.4f), r =>
             {
                 Box(r, "Start", new Vector3(0, 0.25f, -4.2f), new Vector3(2.4f, 0.5f, 1), s_M.path);
                 Box(r, "End", new Vector3(0, 0.25f, 4.2f), new Vector3(2.4f, 0.5f, 1), s_M.path);
@@ -622,7 +622,7 @@ namespace Babel.EditorTools
             }, requiresVR: true, style: PieceStyle.Both);
 
             // ---- ワープのあな（置き方はジップラインと同じ: VR が道のソケット 2 か所を選ぶ） ----
-            WarpHole(57, "Warp", "ワープのあな", 3);
+            WarpHole(57, "Warp", "ワープの穴", 3);
 
             // ---- 形をパターン番号から計算で作る道（ID 60〜） ----
             BuildGeneratedPieces();
@@ -669,7 +669,7 @@ namespace Babel.EditorTools
             }, PieceStyle.Athletic);
 
             // はしご: 道の上に立てる。壁は無く前後どちらからでも登れ、登り切ると先端の上に立てる
-            Attachment(24, "Ladder", "はしご", 2, new Vector3(0, 2, 0), new Vector3(1, 4, 0.2f),
+            Attachment(24, "Ladder", "梯子", 2, new Vector3(0, 2, 0), new Vector3(1, 4, 0.2f),
                 new[] { new Vector3(-0.45f, 0, 0), new Vector3(0.45f, 0, 0) }, r =>
             {
                 Box(r, "RailL", new Vector3(-0.45f, 2, 0), new Vector3(0.08f, 4, 0.08f), s_M.rope, collider: false);
@@ -690,7 +690,7 @@ namespace Babel.EditorTools
                 ladder.topHalfWidth = 0.3f;
             }, PieceStyle.Athletic);
 
-            Attachment(53, "Handrail", "てすり", 1, new Vector3(0, 0.5f, 0), new Vector3(2, 1, 4),
+            Attachment(53, "Handrail", "手すり", 1, new Vector3(0, 0.5f, 0), new Vector3(2, 1, 4),
                 new[] { new Vector3(-0.95f, 0, -1.8f), new Vector3(0.95f, 0, -1.8f), new Vector3(-0.95f, 0, 1.8f), new Vector3(0.95f, 0, 1.8f) }, r =>
             {
                 Box(r, "RailL", new Vector3(-0.95f, 0.5f, 0), new Vector3(0.1f, 1f, 4), s_M.rail);

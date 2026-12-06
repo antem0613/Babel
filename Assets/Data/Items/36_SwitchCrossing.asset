@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 36_SwitchCrossing
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 36
-  displayName: "\u30B9\u30A4\u30C3\u30C1\u308F\u305F\u308A"
+  displayName: "\u30B9\u30A4\u30C3\u30C1\u6E21\u308A"
   capsuleColor: {r: 0.75, g: 0.45, b: 1, a: 1}
   weight: 1
   prefab: {fileID: 5286930011500585489, guid: 95d611b42c1ca84499bdebbb70bf600e, type: 3}

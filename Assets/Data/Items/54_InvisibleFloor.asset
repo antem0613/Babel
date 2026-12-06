@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 54_InvisibleFloor
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 54
-  displayName: "\u307F\u3048\u306A\u3044\u3086\u304B\uFF08\u65E7\uFF09"
+  displayName: "\u898B\u3048\u306A\u3044\u5E8A\uFF08\u65E7\uFF09"
   capsuleColor: {r: 0.4, g: 0.85, b: 0.75, a: 1}
   weight: 0
   prefab: {fileID: 1310991127644739950, guid: a72a408ec5c278e4989ec2adc366cd81, type: 3}

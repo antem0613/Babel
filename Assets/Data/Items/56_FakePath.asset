@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 56_FakePath
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 56
-  displayName: "\u3046\u305D\u306E\u307F\u3061"
+  displayName: "\u507D\u306E\u9053"
   capsuleColor: {r: 0.75, g: 0.45, b: 1, a: 1}
   weight: 1
   prefab: {fileID: 2472471620209745806, guid: 52cae73e1db94ee4e9fc6598e0297cea, type: 3}

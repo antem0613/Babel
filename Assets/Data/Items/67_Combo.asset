@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 67_Combo
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.ComboPieceDefinition
   id: 67
-  displayName: "\u304F\u307F\u3042\u308F\u305B\u306E\u307F\u3061"
+  displayName: "\u7D44\u307F\u5408\u308F\u305B\u306E\u9053"
   capsuleColor: {r: 0.75, g: 0.45, b: 1, a: 1}
   weight: 1
   prefab: {fileID: 0}

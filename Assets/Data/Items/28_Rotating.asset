@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 28_Rotating
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 28
-  displayName: "\u307E\u308F\u308B\u3042\u3057\u3070\uFF08\u65E7\uFF09"
+  displayName: "\u56DE\u308B\u8DB3\u5834\uFF08\u65E7\uFF09"
   capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
   weight: 0
   prefab: {fileID: 1076398259047401526, guid: 2eda18d0a17583e4e906e4fd4ef032d8, type: 3}

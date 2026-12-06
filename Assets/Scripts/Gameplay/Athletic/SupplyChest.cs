@@ -26,7 +26,7 @@ namespace Babel.Gameplay
         [Min(1)] public int count = 2;
         [Tooltip("0 以外なら、同じ道の中で同じ番号の箱はどれか 1 つしか開けない")]
         public int group;
-        public string label = "ほきゅうばこ";
+        public string label = "補給箱";
         [Tooltip("開いたときに動かすふた（任意）")]
         public Transform lid;
 
