@@ -295,12 +295,25 @@ public class PCPlayerController : MonoBehaviour
         var body = transform.position + characterController.center;
         var input = canMove ? inputMove : Vector2.zero;
 
-        // はしご: 範囲内で前へ進む入力をしている間は重力なしで登る
+        // はしご: 範囲内で前へ進む入力をしている間は重力なしで登る。先端まで登ったら、はしごの上に乗る
         // 大砲で飛んでいる間は入力が効かない（軌道は撃ち出したときに決まる）。落ちてきて着地したら解除
         if (flightLocked && isGrounded && verticalVelocity <= 0f) flightLocked = false;
         if (flightLocked) input = Vector2.zero;
         var ladder = PCLadder.Find(body);
-        IsClimbing = ladder != null && input.y > 0.1f;
+        bool wasClimbing = IsClimbing;
+        // 単独のはしごは、面に向かって進むときだけ登る（先端から外へ歩いて降りるときに、また登り始めない）
+        bool free = ladder != null && ladder.freeStanding;
+        bool atTop = free && ladder.ReachedTop(transform.position);
+        IsClimbing = ladder != null && input.y > 0.1f && !atTop &&
+            (!free || ladder.IsMovingToward(transform.position, transform.forward * input.y + transform.right * input.x));
+        if (wasClimbing && atTop)
+        {
+            // 登り切った: まわりに足場が無くても、はしごの先端の上に立たせる
+            SetPositionDirect(ladder.TopPoint(transform.position));
+            verticalVelocity = -initFallSpeed;
+            airMomentum = Vector3.zero;
+            airPeakY = transform.position.y;
+        }
 
         bool landed = false;
         float fallHeight = 0f;

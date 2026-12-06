@@ -52,21 +52,6 @@ namespace Babel.EditorTools
             Piece(23, "Narrow", "ほそいみち", 2, k_D2, new Vector3(0, 0.25f, 0), new Vector3(0.2f, 0.5f, 6), r =>
                 Box(r, "Beam", new Vector3(0, 0.25f, 0), new Vector3(0.2f, 0.5f, 6), s_M.path), style: PieceStyle.Athletic);
 
-            Piece(24, "Ladder", "はしご", 2, k_D2, new Vector3(0, 2, 0.1f), new Vector3(2, 4, 2.8f), r =>
-            {
-                Box(r, "Wall", new Vector3(0, 2, 0.5f), new Vector3(2, 4, 2), s_M.path);
-                // 見た目だけのはしご（前面 -Z）
-                Box(r, "RailL", new Vector3(-0.45f, 2, -0.55f), new Vector3(0.08f, 4, 0.08f), s_M.rope, collider: false);
-                Box(r, "RailR", new Vector3(0.45f, 2, -0.55f), new Vector3(0.08f, 4, 0.08f), s_M.rope, collider: false);
-                for (int i = 0; i < 10; i++)
-                    Box(r, $"Rung{i}", new Vector3(0, 0.3f + i * 0.4f, -0.55f), new Vector3(0.9f, 0.06f, 0.06f), s_M.rope, collider: false);
-                var ladder = r.gameObject.AddComponent<PCLadder>();
-                // PC の体の中心（足元 + 0.9m）がこの範囲にあれば登れる。上は足元が壁の上（4m）を越えるまで
-                ladder.center = new Vector3(0, 2.6f, -0.85f);
-                ladder.size = new Vector3(1.6f, 5.2f, 1.0f);
-                ladder.climbSpeed = 2.5f;
-            }, climbable: true, style: PieceStyle.Athletic);
-
             Piece(25, "RailBridge", "てすりのはし", 2, k_D2, new Vector3(0, 0.75f, 0), new Vector3(2, 1.5f, 8), r =>
             {
                 Box(r, "Slab", new Vector3(0, 0.25f, 0), new Vector3(2, 0.5f, 8), s_M.path);
@@ -312,7 +297,9 @@ namespace Babel.EditorTools
                 reset.resetTargets = plates.ToArray();
             }, requiresVR: true, style: PieceStyle.Both);
 
-            Piece(37, "Cannon", "たいほう", 3, k_D3, new Vector3(0, 1.55f, 0.25f), new Vector3(2, 3.1f, 2.8f), r =>
+            // 大砲: 道の上に据える追加オブジェクト。土台の対角 2 点の下に道が要る
+            Attachment(37, "Cannon", "たいほう", 3, new Vector3(0, 1.55f, 0.25f), new Vector3(2, 3.1f, 2.8f),
+                new[] { new Vector3(-0.7f, 0, -1f), new Vector3(0.7f, 0, 0.4f) }, r =>
             {
                 Box(r, "Base", new Vector3(0, 0.4f, -0.3f), new Vector3(1.6f, 0.8f, 1.6f), s_M.pole);
                 var barrel = Empty(r, "Barrel", new Vector3(0, 1.0f, -0.6f));
@@ -331,7 +318,7 @@ namespace Babel.EditorTools
                 cannon.launchSpeed = cannonSpeed;
                 cannon.delay = cannonDelay;
                 barrel.transform.localRotation = Quaternion.Euler(-cannonAngle, 0, 0);
-            }, climbable: true, style: PieceStyle.Athletic);
+            }, PieceStyle.Athletic);
 
             // ---- しゃがみが要る道 ----
             // ひくいトンネル: 天井の低い通路（高さ 1.1m）。しゃがんで進むので遅い
@@ -679,6 +666,28 @@ namespace Babel.EditorTools
                 surface.reboundMultiplier = 1.3f;
                 surface.minReboundHeight = 1f;
                 surface.maxReboundHeight = 12f;
+            }, PieceStyle.Athletic);
+
+            // はしご: 道の上に立てる。壁は無く前後どちらからでも登れ、登り切ると先端の上に立てる
+            Attachment(24, "Ladder", "はしご", 2, new Vector3(0, 2, 0), new Vector3(1, 4, 0.2f),
+                new[] { new Vector3(-0.45f, 0, 0), new Vector3(0.45f, 0, 0) }, r =>
+            {
+                Box(r, "RailL", new Vector3(-0.45f, 2, 0), new Vector3(0.08f, 4, 0.08f), s_M.rope, collider: false);
+                Box(r, "RailR", new Vector3(0.45f, 2, 0), new Vector3(0.08f, 4, 0.08f), s_M.rope, collider: false);
+                for (int i = 0; i < 10; i++)
+                    Box(r, $"Rung{i}", new Vector3(0, 0.3f + i * 0.4f, 0), new Vector3(0.9f, 0.06f, 0.06f), s_M.rope, collider: false);
+                // すり抜けないように、はしごの面だけ当たり判定を付ける（上に立てるのもこの上面）
+                var body = r.gameObject.AddComponent<BoxCollider>();
+                body.center = new Vector3(0, 2, 0);
+                body.size = new Vector3(1, 4, 0.12f);
+                var ladder = r.gameObject.AddComponent<PCLadder>();
+                // PC の体の中心（足元 + 0.9m）がこの範囲にあれば登れる
+                ladder.center = new Vector3(0, 2.65f, 0);
+                ladder.size = new Vector3(1.6f, 5.3f, 2f);
+                ladder.climbSpeed = 2.5f;
+                ladder.freeStanding = true;
+                ladder.topHeight = 4f;
+                ladder.topHalfWidth = 0.3f;
             }, PieceStyle.Athletic);
 
             Attachment(53, "Handrail", "てすり", 1, new Vector3(0, 0.5f, 0), new Vector3(2, 1, 4),

@@ -9,19 +9,23 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 575ef2dc92ef5da44b96d7a75e948b02, type: 3}
+  m_Script: {fileID: 11500000, guid: 2da07a6de1439b5458e5d7a0ef41fd06, type: 3}
   m_Name: 37_Cannon
-  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.AttachmentDefinition
   id: 37
   displayName: "\u305F\u3044\u307B\u3046"
-  capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
+  capsuleColor: {r: 1, g: 0.85, b: 0.55, a: 1}
   weight: 1
   prefab: {fileID: 2784633914660544086, guid: ca43175d8cc6c544eb4e2b2341492a59, type: 3}
   miniature: {fileID: 0}
   difficulty: 3
-  climbable: 1
+  climbable: 0
   style: 1
   requiresVR: 0
   boundsCenter: {x: 0, y: 1.55, z: 0.25}
   boundsSize: {x: 2, y: 3.1, z: 2.8}
   randomizeVariant: 0
+  anchors:
+  - {x: -0.7, y: 0, z: -1}
+  - {x: 0.7, y: 0, z: 0.4}
+  supportDistance: 0.4

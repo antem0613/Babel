@@ -383,7 +383,6 @@ namespace Babel.EditorTools
             [12] = new[] { new Vector3(0, 4.7f, 2f) },
             [18] = new[] { new Vector3(0, 0.5f, 0) },
             [22] = new[] { new Vector3(0, 1.5f, -1f), new Vector3(0, 3f, 1f) },
-            [24] = new[] { new Vector3(0, 4f, 0.8f) },
             [25] = new[] { new Vector3(0, 0.5f, -3.5f), new Vector3(0, 0.5f, 3.5f) },
             [29] = new[] { new Vector3(0, 3.6f, 3.25f) },
             [31] = new[] { new Vector3(0, 2.3f, 3.75f) },

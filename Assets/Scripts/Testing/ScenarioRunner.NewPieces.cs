@@ -9,9 +9,9 @@ namespace Babel.Testing
     /// <summary>追加した道（ID 18〜37）と追加オブジェクト（50〜53）のシナリオ。T06 で実行する。</summary>
     public partial class ScenarioRunner
     {
-        static readonly int[] k_NewPieceIds = Enumerable.Range(18, 40).Where(id => id < 50 || id > 53).ToArray(); // 18〜49, 54〜57（50〜53 は追加オブジェクト）
-        static readonly int[] k_AttachmentIds = { 50, 51, 52, 53 };
-        static readonly HashSet<int> k_ExpectClimbable = new() { 3, 5, 9, 12, 15, 21, 22, 24, 26, 29, 31, 32, 34, 35, 37, 43, 65 };
+        static readonly int[] k_NewPieceIds = Enumerable.Range(18, 40).Where(id => id != 24 && id != 37 && (id < 50 || id > 53)).ToArray(); // 18〜49, 54〜57（24・37・50〜53 は追加オブジェクト）
+        static readonly int[] k_AttachmentIds = { 24, 37, 50, 51, 52, 53 };
+        static readonly HashSet<int> k_ExpectClimbable = new() { 3, 5, 9, 12, 15, 21, 22, 26, 29, 31, 32, 34, 35, 43, 65 };
 
         /// <summary>T06 の展示場に置いた道（名前で探す）。</summary>
         static Transform FindPiece(string name)
@@ -166,6 +166,21 @@ namespace Babel.Testing
             Check(PlacementRules.Validate(rope, aEnd, r0) == PlacementResult.Ok, $"道の端に立てたロープは置ける（{PlacementRules.Validate(rope, aEnd, r0)}）");
             Check(PlacementRules.Validate(rope, aEnd + Vector3.forward * 3f, r0) == PlacementResult.NoSupport, "ロープの柱が道から外れると置けない");
             Check(PlacementRules.Validate(trampoline, a.position + Vector3.up * 0.5f, r0) == PlacementResult.Ok, "道の上のトランポリンは置ける");
+            var ladderDef = Game.Catalog.Get(24);
+            Check(ladderDef is AttachmentDefinition, "はしごは置いた道の上に付ける追加オブジェクト");
+            if (ladderDef is AttachmentDefinition ladderAtt)
+            {
+                Check(PlacementRules.Validate(ladderAtt, a.position + Vector3.up * 0.5f, r0) == PlacementResult.Ok,
+                    $"道の上のはしごは置ける（{PlacementRules.Validate(ladderAtt, a.position + Vector3.up * 0.5f, r0)}）");
+                Check(PlacementRules.Validate(ladderAtt, mid + Vector3.up * 6f, r0) == PlacementResult.NoSupport, "宙に浮いたはしごは置けない");
+            }
+            if (Game.Catalog.Get(37) is AttachmentDefinition cannonAtt)
+            {
+                Check(PlacementRules.Validate(cannonAtt, a.position + Vector3.up * 0.5f, r0) == PlacementResult.Ok,
+                    $"道の上の大砲は置ける（{PlacementRules.Validate(cannonAtt, a.position + Vector3.up * 0.5f, r0)}）");
+                Check(PlacementRules.Validate(cannonAtt, mid + Vector3.up * 6f, r0) == PlacementResult.NoSupport, "宙に浮いた大砲は置けない");
+            }
+            else Check(false, "大砲は置いた道の上に付ける追加オブジェクト");
             Check(Game.Catalog.Get(52).name.Contains("Trampoline") && Game.Catalog.Get(52) is PathPieceDefinition t && t.displayName == "トランポリン", "バネはトランポリンという名前になった");
             Check(PlacementRules.Validate(straight, mid + Vector3.up * 6f, r0) == PlacementResult.Ok, "ふつうの道は今まで通り宙にも置ける");
             Check(PlacementResult.NoSupport.ToJapanese() != PlacementResult.NoSupport.ToString(), "置けない理由が日本語で出る");
@@ -368,23 +383,37 @@ namespace Babel.Testing
             var zip = FindPiece("Zipline");
             if (ladder == null || rope == null || zip == null) { Check(false, "はしご・ロープ・ジップラインが無い（T06 で実行）"); yield break; }
 
-            // はしご: 前面で前へ進む入力を続けると上に出られる
-            yield return TeleportAndSettle(ladder.TransformPoint(new Vector3(0, 0.05f, -0.95f)), 0f);
-            PC.SetMoveInput(new Vector2(0, 1));
-            bool climbed = false;
-            for (float t = 0; t < 3f; t += Time.deltaTime)
+            // はしご: 壁は無く、前後どちらからでも前へ進む入力を続けると先端まで登り、はしごの上に立てる
+            var ladderPiece = ladder.GetComponent<PCLadder>();
+            Check(ladder.GetComponentsInChildren<Collider>().All(c => c.transform == ladder),
+                "はしごには壁も天板も無い（当たり判定ははしごの面だけ）");
+            foreach (float side in new[] { -1f, 1f })
             {
-                climbed |= PC.IsClimbing;
-                if (PC.transform.position.y - ladder.position.y > 4f) break;
-                yield return null;
+                string name = side < 0 ? "前" : "後ろ";
+                var ladderStart = ladder.TransformPoint(new Vector3(0, 0.05f, 0.95f * side));
+                yield return TeleportAndSettle(ladderStart, ladder.eulerAngles.y + (side < 0 ? 0f : 180f));
+                PC.SetMoveInput(new Vector2(0, 1));
+                bool climbed = false;
+                for (float t = 0; t < 3f; t += Time.deltaTime)
+                {
+                    climbed |= PC.IsClimbing;
+                    if (climbed && !PC.IsClimbing && PC.transform.position.y - ladder.position.y > 3.9f) break;
+                    yield return null;
+                }
+                PC.SetMoveInput(Vector2.zero);
+                yield return WaitGrounded();
+                yield return new WaitForSeconds(0.3f);
+                var local = ladder.InverseTransformPoint(PC.transform.position);
+                Check(climbed, $"はしごの{name}から前へ進むと登り始める");
+                Check(Mathf.Abs(local.y - ladderPiece.topHeight) < 0.15f && Mathf.Abs(local.z) < 0.3f,
+                    $"はしごの{name}から登り切ると、まわりに足場が無くても先端の上に立てる（高さ {local.y:0.00} / 面からのずれ {local.z:0.00}）");
             }
-            // 上に出たら少しだけ前へ進んで止まる（壁の上は奥行き 2m）
-            yield return new WaitForSeconds(0.25f);
+            // 先端から降りられる（前へ歩くと落ちる）
+            PC.SetMoveInput(new Vector2(0, 1));
+            yield return new WaitForSeconds(0.8f);
             PC.SetMoveInput(Vector2.zero);
-            yield return WaitGrounded();
-            float top = PC.transform.position.y - ladder.position.y;
-            Check(climbed, "はしごの前で前へ進むと登り始める");
-            Check(top > 3.9f, $"はしごで上（4m）まで登って上に立てる（{top:0.0}m）");
+            Check(PC.transform.position.y - ladder.position.y < 3.5f, $"先端で前へ歩くと降りられる（高さ {PC.transform.position.y - ladder.position.y:0.0}m）");
+            yield return BackToSpawn();
 
             // ロープ（振り子）: つかまって前後にこぐと振れ幅が大きくなり、前へ振れたときに離すと遠くへ飛ぶ
             var swing = rope.GetComponent<PCSwingRope>();

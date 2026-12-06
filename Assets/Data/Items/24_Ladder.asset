@@ -9,19 +9,23 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 575ef2dc92ef5da44b96d7a75e948b02, type: 3}
+  m_Script: {fileID: 11500000, guid: 2da07a6de1439b5458e5d7a0ef41fd06, type: 3}
   m_Name: 24_Ladder
-  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.AttachmentDefinition
   id: 24
   displayName: "\u306F\u3057\u3054"
-  capsuleColor: {r: 0.55, g: 0.8, b: 1, a: 1}
+  capsuleColor: {r: 1, g: 0.85, b: 0.55, a: 1}
   weight: 1
   prefab: {fileID: 823094844990865106, guid: 9721083ced0df9040b2ecced12462019, type: 3}
   miniature: {fileID: 0}
   difficulty: 2
-  climbable: 1
+  climbable: 0
   style: 1
   requiresVR: 0
-  boundsCenter: {x: 0, y: 2, z: 0.1}
-  boundsSize: {x: 2, y: 4, z: 2.8}
+  boundsCenter: {x: 0, y: 2, z: 0}
+  boundsSize: {x: 1, y: 4, z: 0.2}
   randomizeVariant: 0
+  anchors:
+  - {x: -0.45, y: 0, z: 0}
+  - {x: 0.45, y: 0, z: 0}
+  supportDistance: 0.4

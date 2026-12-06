@@ -206,7 +206,7 @@ namespace Babel.EditorTools
         }
 
         /// <summary>
-        /// T06: 追加した道（ID 18〜36）を難易度ごとの列に並べた展示場と、追加オブジェクト（ロープ・ジップライン・バネ・手すり）の見本。
+        /// T06: 追加した道（ID 18〜36）を難易度ごとの列に並べた展示場と、追加オブジェクト（はしご・たいほう・ロープ・ジップライン・バネ・手すり）の見本。
         /// PC で歩いて試せる。Z X C V で VR の色ボタンを代わりに押せる。VR で置いて試すときは F12 で新しい道を渡す。
         /// </summary>
         static void BuildT06()
@@ -265,6 +265,14 @@ namespace Babel.EditorTools
             PlaceStatic(course, 1, new Vector3(12, 0, az), 0);
             PlaceStatic(course, 53, new Vector3(12, 0.5f, az), 0);
             Label(course, "てすり", new Vector3(12, 3f, az - 2.5f), 0.6f);
+            // はしご: 道の上に立てる（前後どちらからでも登れ、登り切ると先端の上に立てる）
+            PlaceStatic(course, 1, new Vector3(-26, 0, az), 0);
+            PlaceStatic(course, 24, new Vector3(-26, 0.5f, az), 0);
+            Label(course, "はしご（前へ進むと登る / 先端の上に立てる）", new Vector3(-26, 5.5f, az - 2.5f), 0.6f);
+            // 大砲: 道の上に据える（E で入ると撃ち出される）
+            PlaceStatic(course, 1, new Vector3(-36, 0, az), 0);
+            PlaceStatic(course, 37, new Vector3(-36, 0.5f, az), 0);
+            Label(course, "たいほう（E で入ると撃ち出される）", new Vector3(-36, 5.5f, az - 2.5f), 0.6f);
             // ワープのあな: 低い道の穴と、高い台の上の道の穴を結ぶ（ゲームでは VR がソケット 2 か所を選ぶ）
             var warpLow = PlaceStatic(course, 1, new Vector3(30, 0, az - 4), 0);
             Box(course, "WarpTower", new Vector3(30, 1.5f, az + 6), new Vector3(2, 3, 4), ContentBuilder.PathMaterial);
