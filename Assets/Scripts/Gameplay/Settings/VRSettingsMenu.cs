@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Turning;
 using UnityEngine.XR.Interaction.Toolkit.Samples.Hands;
 using UnityEngine.XR.Interaction.Toolkit.Samples.StarterAssets;
@@ -103,6 +104,23 @@ namespace Babel.Gameplay
             }
         }
 
+        readonly Dictionary<XRInputValueReader, XRInputValueReader.InputSourceMode> m_TurnInputModes = new();
+
+        /// <summary>左手の入力は使わず、右手の入力は use のときだけリグの元の設定で読む。</summary>
+        void SetTurnInputs(XRInputValueReader left, XRInputValueReader right, bool use)
+        {
+            SetInput(left, false);
+            SetInput(right, use);
+        }
+
+        void SetInput(XRInputValueReader reader, bool use)
+        {
+            if (reader == null) return;
+            if (!m_TurnInputModes.TryGetValue(reader, out var original))
+                m_TurnInputModes[reader] = original = reader.inputSourceMode;
+            reader.inputSourceMode = use ? original : XRInputValueReader.InputSourceMode.Unused;
+        }
+
         void Apply()
         {
             var scope = m_Origin != null ? m_Origin.transform : transform;
@@ -110,10 +128,17 @@ namespace Babel.Gameplay
                 turn.turnAmount = GameSettings.SnapTurnAngle.Value;
             foreach (var turn in scope.GetComponentsInChildren<ContinuousTurnProvider>(true))
                 turn.turnSpeed = GameSettings.SmoothTurnSpeed.Value;
-            // スティックの入力を、スナップターンとなめらかな回転のどちらに使うか（左右のコントローラーそれぞれ）
+            // 向きを変えるのは右スティックだけ（左スティックはインベントリの持ち替えに使う）。
+            // スナップターンとなめらかな回転は、設定で選んだ方だけが右スティックを読む
+            // （リグの ControllerInputActionManager は入力の参照が空で切り替えないので、ここで読む入力を決める）
+            bool smooth = GameSettings.SmoothTurn.Value;
+            foreach (var turn in scope.GetComponentsInChildren<SnapTurnProvider>(true))
+                SetTurnInputs(turn.leftHandTurnInput, turn.rightHandTurnInput, !smooth);
+            foreach (var turn in scope.GetComponentsInChildren<ContinuousTurnProvider>(true))
+                SetTurnInputs(turn.leftHandTurnInput, turn.rightHandTurnInput, smooth);
             foreach (var controller in scope.GetComponentsInChildren<ControllerInputActionManager>(true))
-                if (controller.isSmoothTurnEnabled != GameSettings.SmoothTurn.Value)
-                    controller.isSmoothTurnEnabled = GameSettings.SmoothTurn.Value;
+                if (controller.isSmoothTurnEnabled != smooth)
+                    controller.isSmoothTurnEnabled = smooth;
         }
 
         void LateUpdate()

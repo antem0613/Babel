@@ -148,32 +148,61 @@ namespace Babel.Testing
             Check(!placer.IsActive && inv.Count == countBefore && registry.Count == piecesBefore, $"カプセルで離すと置かずに戻る（{inv.Count}/{countBefore}, {registry.Count}/{piecesBefore}）");
             Check(Miniature() != null && Miniature().activeSelf, "戻したあとカプセルの中身が見える");
 
-            // --- 持ち替え（左スティック前後と同じ処理を直接呼ぶ） ---
+            // --- 左スティックは持ち替え専用で、向きを変えるのは右スティックだけ ---
+            var snap = origin.GetComponentInChildren<UnityEngine.XR.Interaction.Toolkit.Locomotion.Turning.SnapTurnProvider>(true);
+            var smooth = origin.GetComponentInChildren<UnityEngine.XR.Interaction.Toolkit.Locomotion.Turning.ContinuousTurnProvider>(true);
+            const XRInputValueReader.InputSourceMode unused = XRInputValueReader.InputSourceMode.Unused;
+            if (snap != null && smooth != null)
+            {
+                Check(snap.leftHandTurnInput.inputSourceMode == unused && smooth.leftHandTurnInput.inputSourceMode == unused, "左スティックでは向きを変えない");
+                Check((snap.rightHandTurnInput.inputSourceMode != unused) != (smooth.rightHandTurnInput.inputSourceMode != unused),
+                    $"右スティックはスナップターンとなめらかな回転のどちらか一方だけ（スナップ {snap.rightHandTurnInput.inputSourceMode} / なめらか {smooth.rightHandTurnInput.inputSourceMode}）");
+            }
+
+            // --- 持ち替え（左スティックと同じ処理を直接呼ぶ。左右 = 同じ段の隣、前後 = 段の変更） ---
             if (inv.Count >= 2)
             {
+                float RowY(int i) => view.ExpandedSlotPosition(i).y;
+                bool SameRow(int i, int j) => Mathf.Abs(RowY(i) - RowY(j)) < 0.01f * scale;
                 yield return Grab();
                 AimAt(FreeSpot());
                 yield return new WaitForSeconds(0.2f);
                 Check(placer.CanSwitch, "ほかに物があれば持ち替えられる");
-                placer.Switch(1);
-                yield return new WaitForSeconds(0.2f);
-                int next = (slot + 1) % inv.Count;
-                Check(placer.IsActive && placer.ActiveSlot == next && placer.GrabbedSlot == slot && placer.CurrentItemName == Game.Catalog.Get(inv[next]).displayName,
-                    $"次の物に持ち替わる（持っている {placer.ActiveSlot} / 掴んでいるカプセル {placer.GrabbedSlot}）");
-                Check(Miniature().activeSelf && !capsules.GetChild(next).Find("Miniature").gameObject.activeSelf, "持ち替えると、持っている物のカプセルの中身が隠れ、元のカプセルの中身は見える");
-                placer.Switch(-1);
-                yield return new WaitForSeconds(0.2f);
-                Check(placer.ActiveSlot == slot, "前の物に戻せる");
-                placer.Switch(-1);
-                yield return new WaitForSeconds(0.2f);
-                int prev = (slot - 1 + inv.Count) % inv.Count;
-                Check(placer.ActiveSlot == prev, $"前へ回すと端から反対側へ回る（{placer.ActiveSlot} / {prev}）");
+
+                if (placer.Switch(1, 0))
+                {
+                    yield return new WaitForSeconds(0.2f);
+                    int side = placer.ActiveSlot;
+                    Check(placer.IsActive && side != slot && SameRow(side, slot) && placer.GrabbedSlot == slot && placer.CurrentItemName == Game.Catalog.Get(inv[side]).displayName,
+                        $"左右で同じ段の隣の物に持ち替わる（持っている {side} / 掴んでいるカプセル {placer.GrabbedSlot}）");
+                    Check(Miniature().activeSelf && !capsules.GetChild(side).Find("Miniature").gameObject.activeSelf, "持ち替えると、持っている物のカプセルの中身が隠れ、元のカプセルの中身は見える");
+                    placer.Switch(-1, 0);
+                    yield return new WaitForSeconds(0.2f);
+                    Check(placer.ActiveSlot == slot, "反対に倒すと元の物に戻る");
+                }
+                else Debug.Log("[Scenario] SKIP 同じ段にほかの物が無い");
+
+                if (placer.Switch(0, 1))
+                {
+                    yield return new WaitForSeconds(0.2f);
+                    int back = placer.ActiveSlot;
+                    Check(RowY(back) > RowY(slot) + 0.01f * scale, $"前に倒すと奥の段の物に持ち替わる（{slot} → {back}）");
+                    Check(!placer.Switch(0, 1), "奥の段より先には行かない");
+                    placer.Switch(0, -1);
+                    yield return new WaitForSeconds(0.2f);
+                    Check(SameRow(placer.ActiveSlot, slot), $"後ろに倒すと手前の段に戻る（{placer.ActiveSlot}）");
+                }
+                else Debug.Log("[Scenario] SKIP 奥の段に物が無い");
+
                 // 持ち替えた物のカプセルに手を戻して離すと、置かずに戻る（掴んでいるのは元のカプセル）
-                hand.position += view.ExpandedSlotPosition(prev) - interactor.transform.position;
+                placer.Switch(1, 0);
+                yield return new WaitForSeconds(0.2f);
+                int held = placer.ActiveSlot;
+                hand.position += view.ExpandedSlotPosition(held) - interactor.transform.position;
                 yield return new WaitForSeconds(0.4f);
-                hand.position += capsules.GetChild(prev).position - interactor.transform.position;
+                hand.position += capsules.GetChild(held).position - interactor.transform.position;
                 yield return new WaitForSeconds(0.1f);
-                Check(placer.IsReturning, "持ち替えた物のカプセルに手を戻すと、戻す扱いになる");
+                Check(placer.IsReturning, $"持っている物のカプセル（{held}）に手を戻すと、戻す扱いになる");
                 yield return Release();
                 Check(!placer.IsActive && inv.Count == countBefore && registry.Count == piecesBefore, "持ち替えた物をカプセルで離すと置かずに戻る");
             }

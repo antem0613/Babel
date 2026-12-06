@@ -310,6 +310,30 @@ namespace Babel.Gameplay
             return m_Center + (dir * radius + Vector3.up * rise) * m_Scale;
         }
 
+        /// <summary>
+        /// 持ち替え先のスロット。dx は同じ段の中で左右（右が +1、端で反対側へ回る）、
+        /// dy は段の変更（奥が +1、手前が -1。端では回らない）で、行き先の段では同じ列（無ければその段のいちばん右の物）。
+        /// 物が入っているのはインベントリの数より前のスロットだけ。行き先が無ければ -1。
+        /// </summary>
+        public int NeighborSlot(int slot, int dx, int dy, int filled)
+        {
+            int n = m_Slots.Count;
+            if (slot < 0 || slot >= n) return -1;
+            int rows = Mathf.Clamp(m_Rows, 1, Mathf.Max(1, n));
+            int perRow = Mathf.CeilToInt(n / (float)rows);
+            int row = slot / perRow;
+            int col = slot % perRow;
+
+            int targetRow = row + dy;
+            if (targetRow < 0 || targetRow >= rows) return -1;
+            int start = targetRow * perRow;
+            int count = Mathf.Min(Mathf.Min(start + perRow, n), filled) - start; // その段の物の数
+            if (count <= 0) return -1;
+            if (dy != 0) return start + Mathf.Min(col, count - 1);
+            if (count <= 1) return -1;
+            return start + ((col + dx) % count + count) % count;
+        }
+
         /// <summary>広げたときのスロットの位置（テストで手を伸ばす先）。</summary>
         public Vector3 ExpandedSlotPosition(int index) => SlotPosition(index, 1f, out _);
 

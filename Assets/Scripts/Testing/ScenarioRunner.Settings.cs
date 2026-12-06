@@ -243,6 +243,9 @@ namespace Babel.Testing
             GameSettings.SmoothTurnSpeed.Value = 120f;
             Check(managers.Length > 0 && managers.All(m => m.isSmoothTurnEnabled) && smooth != null && Mathf.Approximately(smooth.turnSpeed, 120f),
                 $"「なめらか」にすると回り方と速さが入る（{managers.Length} 個, 速さ {(smooth != null ? smooth.turnSpeed : -1)}）");
+            const UnityEngine.XR.Interaction.Toolkit.Inputs.Readers.XRInputValueReader.InputSourceMode unusedInput = UnityEngine.XR.Interaction.Toolkit.Inputs.Readers.XRInputValueReader.InputSourceMode.Unused;
+            Check(smooth != null && turn != null && smooth.rightHandTurnInput.inputSourceMode != unusedInput && turn.rightHandTurnInput.inputSourceMode == unusedInput,
+                "「なめらか」の間、右スティックはなめらかな回転だけを読む（スナップターンは止まる）");
 
             // 視点の高さ: Camera Offset が補正の分だけ動く
             var offset = origin.CameraFloorOffsetObject.transform;
@@ -257,6 +260,8 @@ namespace Babel.Testing
             yield return null;
             yield return null;
             Check(managers.All(m => m.isSmoothTurnEnabled == defaultSmooth), $"初期値に戻すと回り方も戻る（{defaultSmooth}）");
+            Check((turn.rightHandTurnInput.inputSourceMode != unusedInput) == !defaultSmooth && (smooth.rightHandTurnInput.inputSourceMode != unusedInput) == defaultSmooth,
+                "初期値に戻すと、右スティックが読む回転も戻る");
             Check(Mathf.Approximately(turn.turnAmount, defaultTurn) && Mathf.Abs(offset.localPosition.y - baseY) < 0.001f,
                 $"初期値に戻す（角度 {turn.turnAmount} / 高さ {offset.localPosition.y:0.00}）");
 

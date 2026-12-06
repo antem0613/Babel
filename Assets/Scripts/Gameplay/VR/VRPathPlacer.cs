@@ -13,11 +13,12 @@ namespace Babel.Gameplay
     /// グリップを離すと確定する。破壊アイテムを掴んでいるときは、手のレイで狙った道を赤く示し、離すと壊す。
     /// 手をカプセルに戻して（またはレイでカプセルを指して）離すと、何もせずカプセルに戻す。
     ///
-    /// 操作: グリップ = 掴む / 離す = 確定 / 掴んでいる手のスティック左右 = 90° 回転 /
+    /// 操作（どちらの手で掴んでも同じ）: グリップ = 掴む / 離す = 確定 / 右スティック左右 = 90° 回転 /
     /// 右スティック前後 = 掴んでいる物を手のレイの向きに遠ざける・近づける（いちばん近くて手元、
     /// いちばん遠くて VR プレイヤーの中心から <see cref="m_MaxReach"/> まで） /
-    /// 左スティック前後 = 持っている物をインベントリの次・前の物に持ち替える（ジップラインの 2 本目を持っている間と、
-    /// ほかに物が無いときはできない）。持ち替えても、離すときは最初に掴んだカプセルの掴みで判定する
+    /// 左スティック左右 = 腰のカプセルの同じ段の左右の物に持ち替える / 左スティック前後 = 奥・手前の段の物に持ち替える。
+    /// 持ち替えはジップラインの 2 本目を持っている間と、行き先に物が無いときはできない。
+    /// 持ち替えても、離すときは最初に掴んだカプセルの掴みで判定する
     ///
     /// ジップラインは 2 段階で置く: カプセルを掴んで道のソケットにかざして離すと 1 本目のゲートの場所が決まり、
     /// そのまま 2 本目のゲートがケーブルでつながった状態で手に付いてくる（掴み直さない）。
@@ -223,28 +224,30 @@ namespace Babel.Gameplay
             }
         }
 
-        /// <summary>インベントリの次（dir = 1）・前（dir = -1）の物に持ち替える。向き・距離はそのまま。</summary>
-        public bool Switch(int dir)
+        /// <summary>
+        /// 腰のカプセルの並びで隣の物に持ち替える。dx = 同じ段の左右（右が +1）、dy = 段の変更（奥が +1）。
+        /// 向き・距離はそのまま。行き先が無ければ何もしない。
+        /// </summary>
+        public bool Switch(int dx, int dy)
         {
             if (!CanSwitch) return false;
+            if (m_View == null && !TryGetComponent(out m_View)) return false;
             var inv = VRInventory.Instance;
-            int n = inv.Count;
-            for (int k = 1; k < n; k++)
+            int index = m_View.NeighborSlot(m_Slot, dx, dy, inv.Count);
+            if (index < 0 || index == m_Slot) return false;
+            int id = inv[index];
+            if (id <= 0 || GameManager.Instance.Catalog.Get(id) == null) return false;
+            ClearHeldVisuals();
+            if (!Setup(index, id))
             {
-                int index = ((m_Slot + dir * k) % n + n) % n;
-                int id = inv[index];
-                if (id <= 0 || GameManager.Instance.Catalog.Get(id) == null) continue;
-                ClearHeldVisuals();
-                if (!Setup(index, id))
-                {
-                    Cancel();
-                    return false;
-                }
-                Haptic(0.15f, 0.04f);
-                return true;
+                Cancel();
+                return false;
             }
-            return false;
+            Haptic(0.15f, 0.04f);
+            return true;
         }
+
+        VRInventoryView m_View;
 
         /// <summary>手がカプセルに戻っているか。戻っている間はプレビューを隠し、離すとカプセルに戻す。</summary>
         public void SetReturning(bool returning) => m_Returning = returning && m_Mode != Mode.None;
@@ -560,11 +563,10 @@ namespace Babel.Gameplay
 
         void ReadStick()
         {
-            Vector2 stick = Vector2.zero;
-            var handedness = m_Interactor != null ? m_Interactor.handedness : InteractorHandedness.Right;
-            stick = handedness == InteractorHandedness.Left ? m_LeftStick.ReadValue<Vector2>() : m_RightStick.ReadValue<Vector2>();
+            // 右スティック: 左右で回転、前後で遠ざける・近づける。左スティック: 持ち替え（どちらの手で掴んでいても同じ）
+            var stick = m_RightStick.ReadValue<Vector2>();
 
-            if (Mathf.Abs(stick.x) > 0.7f)
+            if (Mathf.Abs(stick.x) > 0.7f && Mathf.Abs(stick.x) > Mathf.Abs(stick.y))
             {
                 if (!m_StickLatched)
                 {
@@ -578,27 +580,24 @@ namespace Babel.Gameplay
                 m_StickLatched = false;
             }
 
-            // 左スティック前後: インベントリの次・前の物に持ち替える（左手で掴んでいるときの左右は回転）
+            // 右スティック前後: 掴んでいる物を遠ざける・近づける（左右に倒しているときは回転なので動かさない）
+            if ((m_Mode == Mode.Place || IsZipline) && Mathf.Abs(stick.y) > 0.2f && Mathf.Abs(stick.y) > Mathf.Abs(stick.x))
+                m_Push += stick.y * m_PushSpeed * Time.deltaTime; // 上限は HeldPosition で切る
+
+            // 左スティック: 左右で同じ段の隣、前後で奥・手前の段の物に持ち替える。倒した向きの大きい方で決め、戻すまで 1 回だけ
             var left = m_LeftStick.ReadValue<Vector2>();
-            if (Mathf.Abs(left.y) > 0.7f && Mathf.Abs(left.y) > Mathf.Abs(left.x))
+            if (left.magnitude > 0.7f)
             {
                 if (!m_SwitchLatched)
                 {
                     m_SwitchLatched = true;
-                    Switch(left.y > 0f ? 1 : -1);
+                    if (Mathf.Abs(left.x) >= Mathf.Abs(left.y)) Switch(left.x > 0f ? 1 : -1, 0);
+                    else Switch(0, left.y > 0f ? 1 : -1);
                 }
             }
-            else if (Mathf.Abs(left.y) < 0.3f)
+            else if (left.magnitude < 0.3f)
             {
                 m_SwitchLatched = false;
-            }
-
-            // 右スティック前後: 掴んでいる物を遠ざける・近づける（左右に倒しているときは回転なので動かさない）
-            if (m_Mode == Mode.Place || IsZipline)
-            {
-                var push = m_RightStick.ReadValue<Vector2>();
-                if (Mathf.Abs(push.y) > 0.2f && Mathf.Abs(push.y) > Mathf.Abs(push.x))
-                    m_Push += push.y * m_PushSpeed * Time.deltaTime; // 上限は HeldPosition で切る
             }
         }
 
