@@ -388,12 +388,12 @@ namespace Babel.Testing
             return $"{(pc != null ? "pc" : "vr")} open={isOpen} tab={(panel != null && panel.Current != null ? panel.Current.Title : "-")} cursor={Cursor.lockState}";
         }
 
-        /// <summary>run &lt;シナリオ名|all&gt; — <see cref="ScenarioRunner"/> を実行。</summary>
+        /// <summary>run &lt;シナリオ名 [シナリオ名...]|all&gt; — <see cref="ScenarioRunner"/> を実行。複数なら順に続けて実行。</summary>
         public static string Run(string[] args)
         {
             var r = ScenarioRunner.Instance;
             if (r == null) return "no ScenarioRunner in scene";
-            return r.Run(args.Length > 0 ? args[0] : "all");
+            return r.Run(args.Length > 0 ? string.Join(",", args) : "all");
         }
 
         /// <summary>シナリオの実行状況。</summary>

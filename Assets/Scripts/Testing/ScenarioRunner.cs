@@ -12,7 +12,7 @@ namespace Babel.Testing
     /// テスト用シーンで動く自動検証。シナリオはキー入力を介さず、ゲームの処理を直接動かして結果を確かめる。
     /// 結果は "[Scenario] PASS/FAIL" でコンソールに出る。
     ///
-    /// 実行: F10 で今のシーン向けのシナリオをすべて実行 / ブリッジの "hook Run &lt;名前|all&gt;"。
+    /// 実行: F10 で今のシーン向けのシナリオをすべて実行 / ブリッジの "hook Run &lt;名前[,名前...]|all&gt;"。
     /// シナリオを足すときは <see cref="Scenarios"/> に追加する。
     /// </summary>
     public partial class ScenarioRunner : MonoBehaviour
@@ -122,7 +122,10 @@ namespace Babel.Testing
         public string Run(string name)
         {
             if (IsRunning) return "already running";
-            var names = name == "all" ? sceneScenarios.ToList() : new List<string> { name };
+            // "all" はこのシーンの既定のシナリオ。ほかはカンマか空白で区切って複数指定できる
+            var names = name == "all" ? sceneScenarios.ToList()
+                : name.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (names.Count == 0) return "no scenario given";
             foreach (var n in names)
                 if (!Scenarios.ContainsKey(n)) return $"unknown scenario: {n}. known: {string.Join(", ", Scenarios.Keys)}";
             StartCoroutine(RunAll(names));
