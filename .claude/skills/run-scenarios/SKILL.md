@@ -42,7 +42,7 @@ Babel のゲーム動作の確認は、テスト用シーンを再生して `Sce
 
 | シーン | 既定 | ほか（このシーンで流す） |
 |---|---|---|
-| T01_PCMovement | pc-jump, pc-ledge-jump, pc-fall-respawn, emote | pc-settings |
+| T01_PCMovement | pc-jump, pc-ledge-jump, pc-fall-respawn, emote | pc-settings, pc-ping |
 | T02_VRPlacement（VR ロール） | vr-place, vr-destroy, vr-placer-ui | vr-grab-release, vr-settings, vr-foot-height, vr-color-buttons, vr-zipline, vr-generated |
 | T03_Puzzles | puzzle-button-door, puzzle-red-bridge, puzzle-combo-door | |
 | T04_CourseFlow | vr-place, course-flow, gameover-retry, rising-floor | partner-wait |

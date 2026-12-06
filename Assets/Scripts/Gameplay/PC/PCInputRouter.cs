@@ -98,6 +98,13 @@ namespace Babel.Gameplay
             if (!m_POV.enabled && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                 m_POV.enabled = true;
 
+            // エモートのメニューを開いている間は、マウスと右スティックをメニューの選択に使う
+            if (PCEmoteWheel.IsOpen)
+            {
+                m_POV.SetLookInput(Vector2.zero);
+                return;
+            }
+
             var look = m_LookMouse.ReadValue<Vector2>() * (m_MouseSensitivity * GameSettings.MouseSensitivity.Value)
                        + m_LookStick.ReadValue<Vector2>() * (m_StickLookSpeed * GameSettings.PadSensitivity.Value * 60f * Time.deltaTime);
             if (GameSettings.InvertY.Value) look.y = -look.y;

@@ -154,7 +154,7 @@ namespace Babel.EditorTools
             Box(course, "HighDeck", new Vector3(8, 1.75f, -4.5f), new Vector3(3, 0.5f, 3), ContentBuilder.PathMaterial);
             Label(course, "落下復帰はスポーンへ", new Vector3(8, 4f, -4.5f));
 
-            Label(course, "T01 PC 移動 / 1〜4: エモート（三人称で確認）", new Vector3(0, 4.5f, 10), 1.4f);
+            Label(course, "T01 PC 移動 / B: エモート（三人称で確認）", new Vector3(0, 4.5f, 10), 1.4f);
 
             AddSystems(GameRules.Sandbox(), requireBothRoles: false);
             AddRigs();

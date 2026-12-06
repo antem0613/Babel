@@ -154,12 +154,15 @@ namespace Babel.Gameplay
                 }
             }
 
-            // 下部: 操作とエモート
-            var emoteSet = PCEmoteController.Local != null ? PCEmoteController.Local.Set : null;
-            string emotes = "";
-            if (emoteSet != null)
-                for (int i = 0; i < emoteSet.entries.Count && i < 4; i++) emotes += $"[{PCControls.KeyLabel(PCControls.Emote(i))}] {emoteSet.entries[i].displayName}   ";
-            if (emotes.Length > 0) Shadowed(new Rect(0, h - 32, w, 22), "エモート: " + emotes, m_Small);
+            // 下部: エモートメニューとピンの案内（メニューを開いている間はメニューが案内を出す）
+            if (!PCEmoteWheel.IsOpen)
+            {
+                var emoteSet = PCEmoteController.Local != null ? PCEmoteController.Local.Set : null;
+                string hint = "";
+                if (emoteSet != null && emoteSet.Count > 0) hint += $"[{PCControls.KeyLabel(PCControls.EmoteWheel)}] エモート　";
+                if (PCPingController.Local != null) hint += $"[{PCControls.KeyLabel(PCControls.Ping)}] ピン";
+                if (hint.Length > 0) Shadowed(new Rect(0, h - 32, w, 22), hint.TrimEnd('　'), m_Small);
+            }
         }
 
         /// <summary>残りの割合（1 = 満タン）を横長のゲージで出す。</summary>

@@ -28,7 +28,7 @@ namespace Babel.Gameplay
         public bool IsPlaying => m_Routine != null;
         public int CurrentIndex { get; private set; } = -1;
 
-        /// <summary>再生開始（全クライアント）。引数は番号と長さ。</summary>
+        /// <summary>再生開始（全クライアント）。引数は番号と長さ（ループするものは -1）。</summary>
         public event Action<int, float> EmoteStarted;
         public event Action EmoteEnded;
 
@@ -103,11 +103,20 @@ namespace Babel.Gameplay
         IEnumerator PlayRoutine(int index, EmoteSet.Entry entry)
         {
             CurrentIndex = index;
-            float duration = entry.Duration;
+            // ループするものは止められるまで続ける（長さは -1 で知らせる）
+            float duration = entry.loop ? -1f : entry.Duration;
             if (m_Animator != null && m_Animator.runtimeAnimatorController != null)
-                m_Animator.CrossFadeInFixedTime(entry.stateName, m_EmoteSet.crossFade, 0, 0f);
+            {
+                string state = m_EmoteSet.StateNameOf(index);
+                if (m_Animator.HasState(0, Animator.StringToHash(state)))
+                    m_Animator.CrossFadeInFixedTime(state, m_EmoteSet.crossFade, 0, 0f);
+                else
+                    Debug.LogWarning($"[PCEmoteController] Animator に「{state}」がありません（{entry.displayName}）。EmoteSet の Animator Controller を同期してください", this);
+            }
             EmoteStarted?.Invoke(index, duration);
 
+            if (entry.loop)
+                while (true) yield return null;
             yield return new WaitForSeconds(duration);
 
             m_Routine = null;

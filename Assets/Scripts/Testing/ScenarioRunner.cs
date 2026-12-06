@@ -114,6 +114,7 @@ namespace Babel.Testing
             ["moving-pieces"] = r => r.MovingPieces(),
             ["color-pieces"] = r => r.ColorPieces(),
             ["pc-settings"] = r => r.PCSettings(),
+            ["pc-ping"] = r => r.PCPing(),
             ["vr-settings"] = r => r.VRSettings(),
             ["partner-wait"] = r => r.PartnerWait(),
         };
@@ -284,13 +285,20 @@ namespace Babel.Testing
             Check(emote.Set != null && emote.Set.entries.All(e => e.clip != null), "エモートのクリップがすべて設定されている");
             var animator = emote.GetComponentInChildren<Animator>();
             Check(animator != null && animator.runtimeAnimatorController != null, "アバターに Animator Controller がある");
+            if (animator != null)
+            {
+                var missing = Enumerable.Range(0, emote.Set.Count).Select(emote.Set.StateNameOf)
+                    .Where(s => !animator.HasState(0, Animator.StringToHash(s))).ToList();
+                Check(missing.Count == 0, $"EmoteSet のすべてのエモートのステートが Animator にある（無い: {string.Join(", ", missing)}）");
+            }
 
             Check(emote.Request(0), "エモート 0 を要求できる");
             yield return new WaitForSeconds(0.6f);
             Check(emote.IsPlaying && emote.CurrentIndex == 0, "エモート再生中になる");
             var info = animator.GetCurrentAnimatorStateInfo(0);
             var next = animator.GetNextAnimatorStateInfo(0);
-            Check(info.IsName(emote.Set.entries[0].stateName) || next.IsName(emote.Set.entries[0].stateName), "Animator がエモートのステートにいる");
+            string state0 = emote.Set.StateNameOf(0);
+            Check(info.IsName(state0) || next.IsName(state0), "Animator がエモートのステートにいる");
             Check(Vector3.Distance(cam.localPosition, camHome) > 1f, "再生中はカメラが三人称に引く");
 
             var renderers = emote.GetComponentsInChildren<Renderer>();
@@ -301,6 +309,35 @@ namespace Babel.Testing
             Check(!emote.IsPlaying, "クリップの長さで終わる");
             Check(Vector3.Distance(cam.localPosition, camHome) < 0.2f, "終わるとカメラが一人称に戻る");
             Check(renderers.Length == 0 || renderers.All(r => !r.enabled), "一人称では自分のアバターを隠す");
+
+            // ラジアルメニューから選ぶ
+            var wheel = PC.GetComponent<PCEmoteWheel>();
+            Check(wheel != null, "PC リグにエモートのラジアルメニューがある");
+            if (wheel == null || emote.Set.Count < 2) yield break;
+            wheel.Open();
+            yield return null;
+            Check(PCEmoteWheel.IsOpen, "メニューが開く");
+            Check(wheel.Highlighted == -1, "開いた直後は何も選んでいない");
+            wheel.PointAtSlot(1);
+            Check(wheel.Highlighted == 1, $"2 番目の方向へ向けると 2 番目を指す（{wheel.Highlighted}）");
+            int started = -1;
+            System.Action<int, float> onStarted = (i, _) => started = i;
+            emote.EmoteStarted += onStarted;
+            Check(wheel.Confirm(), "決定するとエモートを要求できる");
+            Check(!PCEmoteWheel.IsOpen, "決定するとメニューが閉じる");
+            yield return WaitUntil(() => started >= 0, 3f);
+            emote.EmoteStarted -= onStarted;
+            Check(started == 1, $"メニューで選んだエモートが再生される（{started}）");
+            yield return new WaitForSeconds(0.2f);
+            string state1 = emote.Set.StateNameOf(1);
+            Check(!emote.IsPlaying || animator.GetCurrentAnimatorStateInfo(0).IsName(state1) || animator.GetNextAnimatorStateInfo(0).IsName(state1), "Animator が選んだエモートのステートにいる");
+            emote.RequestStop();
+            yield return WaitUntil(() => !emote.IsPlaying, 3f);
+            Check(!emote.IsPlaying, "止められる");
+
+            // 何も指さずに閉じると再生しない
+            wheel.Open();
+            Check(!wheel.Confirm() && !PCEmoteWheel.IsOpen, "真ん中のまま決定すると何もせずに閉じる");
         }
 
         // ---------------- Puzzles ----------------

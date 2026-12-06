@@ -12,22 +12,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0fbc812cd95c1541855b3f0fa284a30, type: 3}
   m_Name: EmoteSet
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.EmoteSet
+  animatorController: {fileID: 9100000, guid: c429c9da9146c714c8cb9f7f62481ded, type: 2}
   idleState: Idle
   crossFade: 0.15
   entries:
   - displayName: "\u30DD\u30FC\u30BA"
+    icon: {fileID: 0}
     clip: {fileID: 1827226128182048838, guid: a5bb753a78445dd4d9307ddf41bc17eb, type: 3}
-    stateName: Emote0
+    loop: 0
     durationOverride: 0
+    customState: 
   - displayName: "\u6307\u30D1\u30C3\u30C1\u30F3"
+    icon: {fileID: 0}
     clip: {fileID: 1827226128182048838, guid: e55a4643845d4cf43a3556c76531feef, type: 3}
-    stateName: Emote1
+    loop: 0
     durationOverride: 0
+    customState: 
   - displayName: "\u3044\u306E\u308B"
+    icon: {fileID: 0}
     clip: {fileID: 1827226128182048838, guid: f52b3396ad5969d48b48e641d79a7763, type: 3}
-    stateName: Emote2
+    loop: 0
     durationOverride: 0
+    customState: 
   - displayName: "\u307E\u307B\u3046"
+    icon: {fileID: 0}
     clip: {fileID: 1827226128182048838, guid: 9cb3089a916e6cf469d83a01da88b2f6, type: 3}
-    stateName: Emote3
+    loop: 0
     durationOverride: 0
+    customState: 

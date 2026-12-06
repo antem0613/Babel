@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// PC プレイヤーの操作（移動・ジャンプ・走る・しゃがむ・使う・エモート・押して話す）。設定画面でキーボードの割り当てを変えられる。
+    /// PC プレイヤーの操作（移動・ジャンプ・走る・しゃがむ・使う・エモートメニュー・ピン・押して話す）。設定画面でキーボードの割り当てを変えられる。
     /// 変えた割り当ては Easy Save のファイル（<see cref="SettingsStore"/>）に保存し、起動時に読み込む。ゲームパッドの割り当ては固定。
     /// アクションは常に有効にしておき、各コンポーネントは読むだけにする（設定画面を開いている間は
     /// <see cref="PCSettingsMenu.IsOpen"/> を見て無視する）。
@@ -14,7 +14,6 @@ namespace Babel.Gameplay
     public static class PCControls
     {
         const string k_SaveKey = "pc.bindings";
-        public const int k_EmoteCount = 4;
 
         static InputActionMap s_Map;
 
@@ -32,9 +31,12 @@ namespace Babel.Gameplay
         public static InputAction Run => Map.FindAction("Run", true);
         public static InputAction Crouch => Map.FindAction("Crouch", true);
         public static InputAction Interact => Map.FindAction("Interact", true);
-        public static InputAction Emote(int index) => Map.FindAction($"Emote{index + 1}", true);
+        /// <summary>押している間エモートのラジアルメニューを開く（<see cref="PCEmoteWheel"/>）。</summary>
+        public static InputAction EmoteWheel => Map.FindAction("EmoteWheel", true);
         /// <summary>ボイスチャットを「押している間だけ話す」にしたときに押すキー。</summary>
         public static InputAction PushToTalk => Map.FindAction("PushToTalk", true);
+        /// <summary>見ている先にピンを立てる（<see cref="PCPingController"/>）。</summary>
+        public static InputAction Ping => Map.FindAction("Ping", true);
 
         /// <summary>割り当てを変えられる 1 か所（アクションと、そのキーボードの割り当ての位置）。</summary>
         public readonly struct Rebindable
@@ -50,7 +52,7 @@ namespace Babel.Gameplay
                 BindingIndex = bindingIndex;
             }
 
-            public string DisplayName => Action.GetBindingDisplayString(BindingIndex);
+            public string DisplayName => BindingLabel(Action, BindingIndex);
             public string EffectivePath => Action.bindings[BindingIndex].effectivePath;
         }
 
@@ -66,13 +68,14 @@ namespace Babel.Gameplay
                     new("後ろへ", move, CompositePart(move, "down")),
                     new("左へ", move, CompositePart(move, "left")),
                     new("右へ", move, CompositePart(move, "right")),
-                    new("ジャンプ", Jump, FirstKeyboard(Jump)),
-                    new("走る", Run, FirstKeyboard(Run)),
-                    new("しゃがむ", Crouch, FirstKeyboard(Crouch)),
-                    new("使う", Interact, FirstKeyboard(Interact)),
+                    new("ジャンプ", Jump, FirstPCBinding(Jump)),
+                    new("走る", Run, FirstPCBinding(Run)),
+                    new("しゃがむ", Crouch, FirstPCBinding(Crouch)),
+                    new("使う", Interact, FirstPCBinding(Interact)),
                 };
-                for (int i = 0; i < k_EmoteCount; i++) list.Add(new($"エモート {i + 1}", Emote(i), FirstKeyboard(Emote(i))));
-                list.Add(new("話す", PushToTalk, FirstKeyboard(PushToTalk)));
+                list.Add(new("エモートメニュー", EmoteWheel, FirstPCBinding(EmoteWheel)));
+                list.Add(new("ピン", Ping, FirstPCBinding(Ping)));
+                list.Add(new("話す", PushToTalk, FirstPCBinding(PushToTalk)));
                 return list;
             }
         }
@@ -102,11 +105,9 @@ namespace Babel.Gameplay
             AddButton("Run", "<Keyboard>/leftShift", "<Gamepad>/leftStickPress");
             AddButton("Crouch", "<Keyboard>/leftCtrl", "<Gamepad>/buttonEast");
             AddButton("Interact", "<Keyboard>/e", "<Gamepad>/buttonWest");
-            AddButton("Emote1", "<Keyboard>/1", "<Gamepad>/dpad/up");
-            AddButton("Emote2", "<Keyboard>/2", "<Gamepad>/dpad/right");
-            AddButton("Emote3", "<Keyboard>/3", "<Gamepad>/dpad/down");
-            AddButton("Emote4", "<Keyboard>/4", "<Gamepad>/dpad/left");
+            AddButton("EmoteWheel", "<Keyboard>/b", "<Gamepad>/dpad/up");
             AddButton("PushToTalk", "<Keyboard>/t", "<Gamepad>/leftShoulder");
+            AddButton("Ping", "<Mouse>/middleButton", "<Gamepad>/rightShoulder");
 
             Load();
             s_Map.Enable();
@@ -118,12 +119,31 @@ namespace Babel.Gameplay
             foreach (var p in paths) a.AddBinding(p);
         }
 
-        static int FirstKeyboard(InputAction action)
+        /// <summary>最初のキーボードかマウスの割り当て（設定画面で変えられるもの）の位置。</summary>
+        static int FirstPCBinding(InputAction action)
         {
             var bindings = action.bindings;
             for (int i = 0; i < bindings.Count; i++)
-                if (!bindings[i].isComposite && !bindings[i].isPartOfComposite && bindings[i].path.StartsWith("<Keyboard>")) return i;
+            {
+                if (bindings[i].isComposite || bindings[i].isPartOfComposite) continue;
+                var path = bindings[i].path;
+                if (path.StartsWith("<Keyboard>") || path.StartsWith("<Mouse>")) return i;
+            }
             return -1;
+        }
+
+        /// <summary>割り当ての表示名。マウスのボタンは日本語にする。</summary>
+        static string BindingLabel(InputAction action, int index)
+        {
+            if (index < 0) return action.GetBindingDisplayString();
+            switch (action.bindings[index].effectivePath)
+            {
+                case "<Mouse>/middleButton": return "中クリック";
+                case "<Mouse>/rightButton": return "右クリック";
+                case "<Mouse>/forwardButton": return "マウス進む";
+                case "<Mouse>/backButton": return "マウス戻る";
+                default: return action.GetBindingDisplayString(index);
+            }
         }
 
         /// <summary>最初の合成（WASD）のうち、名前が <paramref name="part"/> の部分。</summary>
@@ -140,12 +160,8 @@ namespace Babel.Gameplay
             return -1;
         }
 
-        /// <summary>画面の案内に出す、キーボードの割り当ての名前（例: "E"）。</summary>
-        public static string KeyLabel(InputAction action)
-        {
-            int i = FirstKeyboard(action);
-            return i >= 0 ? action.GetBindingDisplayString(i) : action.GetBindingDisplayString();
-        }
+        /// <summary>画面の案内に出す、キーボード（かマウス）の割り当ての名前（例: "E"、"中クリック"）。</summary>
+        public static string KeyLabel(InputAction action) => BindingLabel(action, FirstPCBinding(action));
 
         // 保存の形式: 「操作の名前/割り当ての番号」→ キー（例: "Jump/0" → "<Keyboard>/j"）。
         // Input System の SaveBindingOverridesAsJson は割り当ての ID で照合するが、コードで作るアクションの ID は

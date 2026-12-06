@@ -57,6 +57,7 @@ namespace Babel.Gameplay
             Ensure<PCInteractor>(go);
             Ensure<PCRespawner>(go);
             Ensure<PCEmoteInput>(go);
+            Ensure<PCEmoteWheel>(go);
             Ensure<PCHud>(go);
             Ensure<PCSettingsMenu>(go);
 

@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 7827116853697751135}
   - component: {fileID: 7323189607769256167}
   - component: {fileID: 3726285559634861623}
+  - component: {fileID: 6198410000000000001}
   m_Layer: 0
   m_Name: PC Network Player
   m_TagString: Untagged
@@ -283,3 +284,17 @@ Transform:
     type: 3}
   m_PrefabInstance: {fileID: 8087391982991385817}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &6198410000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5733176236019770861}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cd61451e4474e6392e42486825d8ad5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCPingController
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_Material: {fileID: 2100000, guid: fd7caaa634906ee4db9c3acfbc7b5a27, type: 2}

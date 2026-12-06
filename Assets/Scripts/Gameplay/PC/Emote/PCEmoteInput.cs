@@ -4,8 +4,9 @@ using UnityEngine.InputSystem;
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// エモートの入力（既定は 1〜4 キー / 十字キー。設定画面で変えられる）と、再生中の三人称カメラ。PC のローカルリグに付ける。
+    /// エモート再生中の三人称カメラと、動いたときの取りやめ。PC のローカルリグに付ける。
     /// 一人称だと自分のエモートが見えないので、再生中だけカメラを後ろへ引く。
+    /// エモートを選ぶのは <see cref="PCEmoteWheel"/>（ラジアルメニュー）。
     /// </summary>
     [RequireComponent(typeof(PCPlayerController))]
     public class PCEmoteInput : MonoBehaviour
@@ -16,7 +17,6 @@ namespace Babel.Gameplay
         [SerializeField] bool m_CancelOnMove = true;
 
         PCPlayerController m_Controller;
-        System.Action<InputAction.CallbackContext>[] m_Handlers;
         Transform m_Camera;
         Vector3 m_CameraHomeLocal;
         Quaternion m_CameraHomeRot;
@@ -29,34 +29,16 @@ namespace Babel.Gameplay
         void Awake()
         {
             m_Controller = GetComponent<PCPlayerController>();
-            m_Handlers = new System.Action<InputAction.CallbackContext>[PCControls.k_EmoteCount];
-            for (int i = 0; i < m_Handlers.Length; i++)
-            {
-                int index = i;
-                m_Handlers[i] = _ => { if (!PCSettingsMenu.IsOpen) Trigger(index); };
-            }
-        }
-
-        void OnEnable()
-        {
-            for (int i = 0; i < m_Handlers.Length; i++) PCControls.Emote(i).performed += m_Handlers[i];
         }
 
         void OnDisable()
         {
-            for (int i = 0; i < m_Handlers.Length; i++) PCControls.Emote(i).performed -= m_Handlers[i];
             SetThirdPerson(false);
         }
 
         void OnDestroy()
         {
             Bind(null);
-        }
-
-        void Trigger(int index)
-        {
-            var emote = PCEmoteController.Local;
-            if (emote != null) emote.Request(index);
         }
 
         void Bind(PCEmoteController controller)

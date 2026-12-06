@@ -428,6 +428,38 @@ namespace Babel.Testing
             return e.Request(I(args[0])) ? $"emote {args[0]} requested" : "rejected";
         }
 
+        /// <summary>PC のカメラの中央の先にピンを立てる（見た目の確認用）。</summary>
+        public static string Ping(string[] args)
+        {
+            var p = PCPingController.Local;
+            if (p == null) return "no local ping controller";
+            // 引数があれば、PC の前方その距離の床に向けて立てる（例: Ping 6）
+            if (args.Length > 0 && PCPlayerController.Local != null)
+            {
+                var cam = PCPlayerController.Local.TargetCamera.transform;
+                var flat = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized;
+                var target = cam.position + flat * F(args[0]) + Vector3.down * 3f;
+                if (p.FindTarget(new Ray(cam.position, (target - cam.position).normalized), out var pt, out var n) )
+                {
+                    p.PlaceLocal(pt, n, true);
+                    return $"placed at {pt}";
+                }
+                return "no surface";
+            }
+            return p.RequestFromCamera() ? $"pinged (pins={p.Pins.Count})" : "rejected";
+        }
+
+        /// <summary>エモートのラジアルメニューを開いて、指定した位置の項目を指す（見た目の確認用）。引数なしで閉じる。</summary>
+        public static string EmoteWheel(string[] args)
+        {
+            var wheel = Object.FindFirstObjectByType<PCEmoteWheel>();
+            if (wheel == null) return "no emote wheel";
+            if (args.Length == 0) { wheel.Close(); return "closed"; }
+            wheel.Open();
+            wheel.PointAtSlot(I(args[0]));
+            return $"open highlighted={wheel.Highlighted}";
+        }
+
         public static string Jump(string[] args)
         {
             var pc = PCPlayerController.Local;

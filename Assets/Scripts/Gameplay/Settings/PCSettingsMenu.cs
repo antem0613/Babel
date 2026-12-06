@@ -146,9 +146,10 @@ namespace Babel.Gameplay
                    $"走る {K(PCControls.Run)}{hold(GameSettings.RunToggle.Value)}　しゃがむ {K(PCControls.Crouch)}{hold(GameSettings.CrouchToggle.Value)}\n" +
                    $"使う {K(PCControls.Interact)}　ロープ・大砲・ジップライン・ボタン・箱など（近づくと案内が出ます）\n" +
                    "梯子は、梯子に向かって前へ進むと登ります\n" +
-                   $"エモート {K(PCControls.Emote(0))}〜{K(PCControls.Emote(3))}　話す {K(PCControls.PushToTalk)}（「押している間だけ話す」のとき）\n" +
+                   $"エモート {K(PCControls.EmoteWheel)}（押している間メニューが開き、マウスを向けて離すと決定）\n" +
+                   $"ピン {K(PCControls.Ping)}（画面の中央の先に印を立てる。相手にも見え、しばらくすると消える）　話す {K(PCControls.PushToTalk)}（「押している間だけ話す」のとき）\n" +
                    "色の床や扉は、VR が同じ色のボタンを押している間だけ動きます\n" +
-                   "パッド: 左スティック 移動、A ジャンプ、X 使う、B しゃがむ、スティック押し込み 走る\n" +
+                   "パッド: 左スティック 移動、A ジャンプ、X 使う、B しゃがむ、スティック押し込み 走る、十字キー上 エモート（右スティックで選ぶ）、RB ピン\n" +
                    "設定を開く・閉じる <b>Esc</b>（パッドは Start）";
         }
 

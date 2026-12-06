@@ -550,43 +550,41 @@ namespace Babel.EditorTools
             return AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
         }
 
+        /// <summary>
+        /// エモートのコントローラーと一覧を、無ければ作る。あるものは作り直さない（エモートの追加・変更は EmoteSet を編集する）。
+        /// エモートのステートは <see cref="EmoteAnimatorSync"/> が EmoteSet に合わせる。
+        /// </summary>
         static EmoteSet BuildEmotes()
         {
             EnsureFolder(AnimationDir);
-            var idle = LoadClip("IdleChill") ?? LoadClip("Idle");
 
-            // コントローラーは毎回作り直す（ステート構成を確実にそろえる）。GUID は保つ
             var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(EmoteControllerPath);
             if (controller == null)
                 controller = AnimatorController.CreateAnimatorControllerAtPath(EmoteControllerPath);
             var sm = controller.layers[0].stateMachine;
-            foreach (var s in sm.states.ToArray()) sm.RemoveState(s.state);
-
-            var idleState = sm.AddState("Idle", new Vector3(300, 0, 0));
-            idleState.motion = idle;
-            sm.defaultState = idleState;
+            if (!sm.states.Any(s => s.state.name == "Idle"))
+            {
+                var idleState = sm.AddState("Idle", new Vector3(300, 0, 0));
+                idleState.motion = LoadClip("IdleChill") ?? LoadClip("Idle");
+                sm.defaultState = idleState;
+                EditorUtility.SetDirty(controller);
+            }
 
             var set = LoadOrCreate<EmoteSet>(EmoteSetPath);
-            set.idleState = "Idle";
-            // 表示名と長さはインスペクターで調整する値なので引き継ぐ
-            var previous = set.entries != null ? set.entries.ToDictionary(e => e.stateName, e => e) : new Dictionary<string, EmoteSet.Entry>();
-            set.entries = new List<EmoteSet.Entry>();
-            for (int i = 0; i < k_Emotes.Length; i++)
+            if (set.animatorController == null) set.animatorController = controller;
+            if (string.IsNullOrEmpty(set.idleState)) set.idleState = "Idle";
+            if (set.Count == 0)
             {
-                var clip = LoadClip(k_Emotes[i].clip);
-                var state = sm.AddState($"Emote{i}", new Vector3(300, 80 * (i + 1), 0));
-                state.motion = clip;
-                var entry = new EmoteSet.Entry { displayName = k_Emotes[i].label, clip = clip, stateName = $"Emote{i}" };
-                if (previous.TryGetValue(entry.stateName, out var old))
+                set.entries = new List<EmoteSet.Entry>();
+                foreach (var (clipName, label) in k_Emotes)
                 {
-                    entry.displayName = old.displayName;
-                    entry.durationOverride = old.durationOverride;
+                    var clip = LoadClip(clipName);
+                    if (clip == null) Debug.LogWarning($"[ContentBuilder] emote clip not found: {clipName}");
+                    set.entries.Add(new EmoteSet.Entry { displayName = label, clip = clip });
                 }
-                set.entries.Add(entry);
-                if (clip == null) Debug.LogWarning($"[ContentBuilder] emote clip not found: {k_Emotes[i].clip}");
             }
-            EditorUtility.SetDirty(controller);
             EditorUtility.SetDirty(set);
+            EmoteAnimatorSync.Sync(set);
             return set;
         }
 
@@ -604,6 +602,13 @@ namespace Babel.EditorTools
                 if (!root.TryGetComponent<PCEmoteController>(out var emote)) emote = root.AddComponent<PCEmoteController>();
                 SetPrivate(emote, "m_EmoteSet", set);
                 SetPrivate(emote, "m_Animator", animator);
+
+                // ピン（値はプレハブで調整するので、付いていないときだけ付ける）
+                if (!root.TryGetComponent<PCPingController>(out _))
+                {
+                    var ping = root.AddComponent<PCPingController>();
+                    SetPrivate(ping, "m_Material", AssetDatabase.LoadAssetAtPath<Material>(TransparentMaterialPath));
+                }
                 PrefabUtility.SaveAsPrefabAsset(root, PCNetworkPlayerPath);
             }
             finally
@@ -818,6 +823,7 @@ namespace Babel.EditorTools
                 root.AddComponent<PCInteractor>();
                 root.AddComponent<PCRespawner>();
                 root.AddComponent<PCEmoteInput>();
+                root.AddComponent<PCEmoteWheel>();
                 root.AddComponent<PCHud>();
 
                 PrefabUtility.SaveAsPrefabAsset(root, PCRigPath);

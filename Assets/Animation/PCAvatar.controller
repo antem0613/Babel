@@ -49,7 +49,7 @@ AnimatorState:
   m_TimeParameterActive: 0
   m_Motion: {fileID: 1827226128182048838, guid: f52b3396ad5969d48b48e641d79a7763,
     type: 3}
-  m_Tag: 
+  m_Tag: AutoEmote
   m_SpeedParameter: 
   m_MirrorParameter: 
   m_CycleOffsetParameter: 
@@ -132,7 +132,7 @@ AnimatorState:
   m_TimeParameterActive: 0
   m_Motion: {fileID: 1827226128182048838, guid: a5bb753a78445dd4d9307ddf41bc17eb,
     type: 3}
-  m_Tag: 
+  m_Tag: AutoEmote
   m_SpeedParameter: 
   m_MirrorParameter: 
   m_CycleOffsetParameter: 
@@ -159,7 +159,7 @@ AnimatorState:
   m_TimeParameterActive: 0
   m_Motion: {fileID: 1827226128182048838, guid: e55a4643845d4cf43a3556c76531feef,
     type: 3}
-  m_Tag: 
+  m_Tag: AutoEmote
   m_SpeedParameter: 
   m_MirrorParameter: 
   m_CycleOffsetParameter: 
@@ -186,7 +186,7 @@ AnimatorState:
   m_TimeParameterActive: 0
   m_Motion: {fileID: 1827226128182048838, guid: 9cb3089a916e6cf469d83a01da88b2f6,
     type: 3}
-  m_Tag: 
+  m_Tag: AutoEmote
   m_SpeedParameter: 
   m_MirrorParameter: 
   m_CycleOffsetParameter: 

@@ -2930,7 +2930,7 @@ GameObject:
   - component: {fileID: 1949922467}
   - component: {fileID: 1949922466}
   m_Layer: 0
-  m_Name: "Label: T01 PC \u79FB\u52D5 / 1\u301C4: \u30A8\u30E2\u30FC\u30C8\uFF08\u4E09\u4EBA\u79F0\u3067\u78BA\u8A8D\uFF09"
+  m_Name: "Label: T01 PC \u79FB\u52D5 / B: \u30A8\u30E2\u30FC\u30C8\uFF08\u4E09\u4EBA\u79F0\u3067\u78BA\u8A8D\uFF09"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2975,7 +2975,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "T01 PC \u79FB\u52D5 / 1\u301C4: \u30A8\u30E2\u30FC\u30C8\uFF08\u4E09\u4EBA\u79F0\u3067\u78BA\u8A8D\uFF09"
+  m_text: "T01 PC \u79FB\u52D5 / B: \u30A8\u30E2\u30FC\u30C8\uFF08\u4E09\u4EBA\u79F0\u3067\u78BA\u8A8D\uFF09"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: ea2e161aed484864886ae060b3828dab, type: 2}
   m_sharedMaterial: {fileID: 4975296139945990196, guid: ea2e161aed484864886ae060b3828dab,
