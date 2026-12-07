@@ -108,6 +108,8 @@ namespace Babel.Gameplay
         [Header("PC")]
         [Tooltip("最後に接地した高さからこれ以上落ちたら復帰 (m)")]
         public float fallRespawnDistance = 30f;
+        [Tooltip("今のチェックポイントの高さからこれ以上下で、今の区間の道以外（下の階層の古い道や地面）に立ったら復帰 (m)。0 以下で無効")]
+        public float belowCheckpointRespawnDepth = 4f;
 
         public static GameRules Normal() => new GameRules { mode = GameMode.Normal };
 

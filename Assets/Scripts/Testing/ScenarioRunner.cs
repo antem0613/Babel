@@ -72,6 +72,7 @@ namespace Babel.Testing
             ["pc-jump"] = r => r.PCJump(),
             ["pc-ledge-jump"] = r => r.PCLedgeJump(),
             ["pc-fall-respawn"] = r => r.PCFallRespawn(),
+            ["pc-below-checkpoint"] = r => r.PCBelowCheckpoint(),
             ["emote"] = r => r.EmoteScenario(),
             ["puzzle-button-door"] = r => r.ButtonDoor(),
             ["puzzle-red-bridge"] = r => r.RedBridge(),
@@ -273,6 +274,67 @@ namespace Babel.Testing
             var expected = Game.Track.RespawnPose(Game.CurrentCheckpoint, Game.Rules).position;
             Check(Vector3.Distance(PC.transform.position, expected) < 2f, "復帰位置は最後のチェックポイント（またはスポーン）");
             yield return WaitGrounded();
+        }
+
+        /// <summary>今のチェックポイントより下の階層（前の区間の道）に立つと復帰し、今の区間の道なら低くても復帰しない。</summary>
+        IEnumerator PCBelowCheckpoint()
+        {
+            var registry = PlacedPieceRegistry.Instance;
+            if (PC == null || registry == null || Game.Track == null) { Check(false, "コースが無い（T04 で実行）"); yield break; }
+            float depth = Game.Rules.belowCheckpointRespawnDepth;
+            if (depth <= 0f) { Check(false, "belowCheckpointRespawnDepth が無効"); yield break; }
+
+            Game.SendDebugCommand(DebugCommand.Restart);
+            yield return new WaitForSeconds(0.5f);
+            var cp0 = Game.Track.GetCheckpoint(0, Game.Rules);
+            if (cp0 == null) { Check(false, "チェックポイントが無い"); yield break; }
+            PC.Teleport(cp0.transform.position + Vector3.up * 0.2f, Quaternion.identity);
+            yield return new WaitForSeconds(1f);
+            Check(Game.CurrentCheckpoint == 0, "チェックポイント 0 を通過した");
+            var respawnAt = Game.Track.RespawnPose(0, Game.Rules).position;
+
+            var respawner = PC.GetComponent<PCRespawner>();
+            bool fired = false;
+            Action onRespawn = () => fired = true;
+            respawner.Respawned += onRespawn;
+
+            // 地面のない遠くに、チェックポイントより depth + 3 m 下を上面にした広場を置く
+            const int plazaId = 4;
+            var def = Game.Catalog.Get(plazaId) as PathPieceDefinition;
+            if (def == null) { Check(false, "広場（ID 4）が無い"); respawner.Respawned -= onRespawn; yield break; }
+            float top = respawnAt.y - depth - 3f;
+            var spot = Game.Track.Center + new Vector3(200f, 0f, 200f);
+            var origin = new Vector3(spot.x, top - def.GetBounds(0).max.y, spot.z);
+            var standAt = new Vector3(spot.x, top + 0.2f, spot.z) + def.GetBounds(0).center.x * Vector3.right + def.GetBounds(0).center.z * Vector3.forward;
+
+            // 前の区間の道（下の階層）→ 復帰する
+            int oldUid = registry.AuthorityAdd(plazaId, 0, origin, 0, Game.Section - 1);
+            yield return new WaitForSeconds(0.2f);
+            PC.Teleport(standAt, Quaternion.identity);
+            float t = 0;
+            while (!fired && t < 2f) { t += Time.deltaTime; yield return null; }
+            Check(fired, "前の区間の道（チェックポイントより下）に立つと復帰する");
+            Check(Vector3.Distance(PC.transform.position, respawnAt) < 2f, "復帰先は今のチェックポイント");
+            registry.AuthorityRemove(oldUid);
+            yield return new WaitForSeconds(0.2f);
+
+            // 今の区間の道 → 低くても復帰しない
+            fired = false;
+            int curUid = registry.AuthorityAdd(plazaId, 0, origin, 0, Game.Section);
+            yield return new WaitForSeconds(0.2f);
+            PC.Teleport(standAt, Quaternion.identity);
+            yield return WaitGrounded();
+            yield return new WaitForSeconds(1f);
+            string ground = PC.TryGetGround(out var hit)
+                ? $"{hit.collider.name} / 区間 {(PlacedPieceInstance.FromCollider(hit.collider) is { } gp ? gp.Section.ToString() : "道でない")}"
+                : "なし";
+            Check(!fired && PC.IsGrounded && PC.transform.position.y < respawnAt.y - depth,
+                $"今の区間の道ならチェックポイントより下でも復帰しない（復帰 {fired} / 接地 {PC.IsGrounded} / 高さ {PC.transform.position.y:0.0} / 基準 {respawnAt.y - depth:0.0} / 足元 {ground} / 今の区間 {Game.Section}）");
+            registry.AuthorityRemove(curUid);
+
+            respawner.Respawned -= onRespawn;
+            Game.SendDebugCommand(DebugCommand.Restart);
+            yield return new WaitForSeconds(0.5f);
         }
 
         IEnumerator EmoteScenario()

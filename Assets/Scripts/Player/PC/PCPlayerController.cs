@@ -431,7 +431,8 @@ public class PCPlayerController : MonoBehaviour
         return true;
     }
 
-    bool TryGetGround(out RaycastHit hit)
+    /// <summary>足元の地面を調べる（立っている道の判定に使う）。</summary>
+    public bool TryGetGround(out RaycastHit hit)
     {
         var origin = transform.position + characterController.center;
         float distance = characterController.height * 0.5f + 0.3f;

@@ -27,7 +27,27 @@ namespace Babel.Gameplay
             float y = transform.position.y;
             bool fellTooFar = y < m_Controller.LastGroundedY - fallLimit;
             bool belowWorld = y < track.SpawnHeight - m_KillDepthBelowSpawn;
-            if (fellTooFar || belowWorld) Respawn();
+            if (fellTooFar || belowWorld || LandedBelowCheckpoint(game, track, y)) Respawn();
+        }
+
+        /// <summary>
+        /// 今のチェックポイントより下の階層（前の区間の道や地面）に着地したか。
+        /// 下の道からは戻れないことがあり、VR もそこへは道を置けないので、チェックポイントへ戻す。
+        /// 今の区間に置いた道はチェックポイントより低く置かれることがあるので対象外。
+        /// </summary>
+        bool LandedBelowCheckpoint(GameManager game, CourseTrack track, float y)
+        {
+            if (game == null || !game.IsSpawned || game.Rules == null) return false;
+            float depth = game.Rules.belowCheckpointRespawnDepth;
+            if (depth <= 0f || game.CurrentCheckpoint < 0 || !m_Controller.IsGrounded) return false;
+
+            float checkpointY = track.RespawnPose(game.CurrentCheckpoint, game.Rules).position.y;
+            if (y >= checkpointY - depth) return false;
+
+            // 足元が分からないとき（テレポート直後など）は戻さない
+            if (!m_Controller.TryGetGround(out var hit)) return false;
+            var piece = PlacedPieceInstance.FromCollider(hit.collider);
+            return piece == null || piece.Section < game.Section;
         }
 
         public void Respawn()

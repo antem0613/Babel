@@ -94,6 +94,7 @@ stateDiagram-v2
 | | `playerRadius` / `playerHeight` | 0.45 / 1.9 | 配置判定で PC を近似するカプセル |
 | VR | `vrPlayerScale` | 10 | VR プレイヤーの大きさ（PC に対する倍率） |
 | PC | `fallRespawnDistance` | 30 | 最後に立った高さからこれだけ落ちたら復帰 |
+| | `belowCheckpointRespawnDepth` | 4 | 今のチェックポイントの高さからこれ以上下で、今の区間の道以外に立ったら復帰（0 以下で無効） |
 
 `GameRules.Sandbox()` は機能テスト用（詰みなし・床なし・チェックポイント 99）。T01 / T02 / T03 / T06 はシーンの上書きでこれと同じ値（`stuckTimeout` 99999・`checkpointsToClear` 99・床なし）になっており、T05 は `mode` を Endless に上書きしています。GameScene と T04 は上書きなし（プレハブの値そのまま）です。
 
@@ -149,7 +150,7 @@ VR は「今の復帰位置の高さ」から「次の目標の高さ」の間�
 
 ## 7. 落下と復帰
 
-`PCRespawner`（PC のリグ）: 最後に立った高さから `fallRespawnDistance` 以上落ちるか、スポーンより大きく下に落ちたら、最後に通過したチェックポイントへ瞬間移動します。ローカルだけで完結し、`GameManager.NotifyPCRespawned` で全員に「PC が戻った」を知らせます（崩れた床が戻る）。
+`PCRespawner`（PC のリグ）: 最後に立った高さから `fallRespawnDistance` 以上落ちるか、スポーンより大きく下に落ちたら、最後に通過したチェックポイントへ瞬間移動します。また、今のチェックポイントより `belowCheckpointRespawnDepth` 以上下で、**今の区間に置いた道以外**（前の区間の古い道やコースの地面）に立ったときも戻します。下の階層からは戻れないことがあり、VR もそこへは道を置けないためです。今の区間の道はチェックポイントより低く置かれることがあるので対象外です（足元の判定が取れないときも戻しません）。ローカルだけで完結し、`GameManager.NotifyPCRespawned` で全員に「PC が戻った」を知らせます（崩れた床が戻る）。
 
 ## 8. 記録
 
