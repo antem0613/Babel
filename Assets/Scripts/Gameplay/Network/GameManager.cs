@@ -63,17 +63,30 @@ namespace Babel.Gameplay
         readonly NetworkVariable<double> m_GameOverTime = new(0, k_Read, k_Write);
         readonly NetworkVariable<int> m_Attempt = new(0, k_Read, k_Write);
         readonly NetworkVariable<int> m_PlacedTotal = new(0, k_Read, k_Write);
+        /// <summary>ゲーム中に相手の接続が切れて、戻ってくるのを待っている（その間は進行を止める）</summary>
+        readonly NetworkVariable<bool> m_PartnerAway = new(false, k_Read, k_Write);
+        readonly NetworkVariable<double> m_AwaySince = new(0, k_Read, k_Write);
+        readonly NetworkVariable<PlayerRole> m_AwayRole = new(PlayerRole.PC, k_Read, k_Write);
+        /// <summary>接続が切れた人の ID（<see cref="PlayerIdentity"/>）。待っている間は、この人しか入れない</summary>
+        readonly NetworkVariable<FixedString64Bytes> m_AwayKey = new("", k_Read, k_Write);
+        /// <summary>今いるプレイヤーのロールごとの ID（全員の端末で覚える。権限者が交代しても、抜けた人を見分けられるように）</summary>
+        readonly string[] m_KeyByRole = new string[2];
 
         float m_ReadyTimer;
         bool m_VRWasPresent;
-        bool m_BothWerePresent;
         float m_PartnerMissingTimer;
         float m_ReturnAt = -1f;
+        /// <summary>この端末で、相手を待ちながら「待ち続ける」を選んだときの、次に聞くまでの待ち時間（秒）</summary>
+        double m_AskAgainAt;
+        bool m_LocalPCPlaced;
 
-        [Tooltip("相手が抜けてから待機画面へ戻すまでの秒数（本番のみ。PC と VR の両方が必要な設定のとき）")]
+        [Tooltip("相手が自分で部屋を出たときに、待機画面へ戻すまでの秒数（本番のみ。PC と VR の両方が必要な設定のとき）")]
         [SerializeField] float m_PartnerLeftReturnDelay = 3f;
+        [Tooltip("ゲーム中に相手の接続が切れてから、残った人に「待機画面へ戻るか」を聞くまでの秒数。「待ち続ける」を選ぶと、またこの秒数たってから聞く")]
+        [SerializeField] float m_PartnerAskDelay = 60f;
         float m_LastReportedHeight = float.MinValue;
         float m_NextHeightReport;
+        bool m_RecordPending;
 
         public ItemCatalog Catalog => m_Catalog;
         public GameRules Rules => m_Rules;
@@ -96,18 +109,63 @@ namespace Babel.Gameplay
 
         public double Now => NetworkManager != null && NetworkManager.IsListening ? NetworkManager.ServerTime.Time : Time.timeAsDouble;
 
+        /// <summary>
+        /// ゲームの進行に使う時刻。相手を待っている間は止まる（待ち始めた時刻のまま）。
+        /// 再開したときに、待った分だけ基準の時刻を後ろへずらす。
+        /// </summary>
+        public double GameNow => m_PartnerAway.Value ? m_AwaySince.Value : Now;
+
         public double ElapsedSeconds
         {
             get
             {
                 if (m_State.Value == GameState.Waiting) return 0;
-                double end = m_State.Value is GameState.Cleared or GameState.Ended ? m_EndTime.Value : Now;
+                double end = m_State.Value is GameState.Cleared or GameState.Ended ? m_EndTime.Value : GameNow;
                 return Math.Max(0, end - m_StartTime.Value);
             }
         }
 
         /// <summary>詰み判定までの残り秒数（インベントリが空のときだけ意味がある）。</summary>
-        public double StuckRemaining => m_Rules.stuckTimeout - (Now - m_LastProgressTime.Value);
+        public double StuckRemaining => m_Rules.stuckTimeout - (GameNow - m_LastProgressTime.Value);
+
+        /// <summary>ゲーム中に相手の接続が切れて、戻ってくるのを待っている。この間は進行が止まり、操作もできない。</summary>
+        public bool IsPartnerAway => m_PartnerAway.Value;
+
+        /// <summary>接続が切れているロール。</summary>
+        public PlayerRole AwayRole => m_AwayRole.Value;
+
+        /// <summary>相手を待ち始めてからの秒数。</summary>
+        public double PartnerAwaySeconds => m_PartnerAway.Value ? Math.Max(0, Now - m_AwaySince.Value) : 0;
+
+        /// <summary>残った人に「待機画面へ戻るか」を聞いているか（この端末だけの状態）。</summary>
+        public bool IsAskingToLeave => m_PartnerAway.Value && PartnerAwaySeconds >= Math.Max(m_PartnerAskDelay, m_AskAgainAt);
+
+        /// <summary>「待ち続ける」。しばらくたったらまた聞く。</summary>
+        public void KeepWaiting() => m_AskAgainAt = PartnerAwaySeconds + m_PartnerAskDelay;
+
+        /// <summary>入ろうとした人を断るときの理由。</summary>
+        public const string ReservedReason = "この部屋は、接続が切れたプレイヤーが戻るのを待っています";
+
+        /// <summary>
+        /// この人（ID とロール）が今この部屋に入れるか。相手の戻りを待っている間は、抜けた本人（同じ ID・同じロール）だけ。
+        /// 抜けた人の ID が分からないとき（古い版の相手など）はロールだけで判断する。
+        /// </summary>
+        public bool IsReservedFor(string key, PlayerRole role)
+        {
+            if (!m_PartnerAway.Value) return true;
+            if (role != m_AwayRole.Value) return false;
+            var away = m_AwayKey.Value.ToString();
+            return string.IsNullOrEmpty(away) || away == key;
+        }
+
+        /// <summary>部屋の一覧に知らせる「入れる人」の印。抜けた人の ID、分からなければ "*"（誰にも見せない）。</summary>
+        public static string ReservationOf(string awayKey) => string.IsNullOrEmpty(awayKey) ? "*" : awayKey;
+
+        /// <summary>接続が切れた人の ID（待っていなければ空）。</summary>
+        public string AwayKey => m_PartnerAway.Value ? m_AwayKey.Value.ToString() : "";
+
+        /// <summary>テスト用。聞くまでの秒数を変える。</summary>
+        public float PartnerAskDelay { get => m_PartnerAskDelay; set => m_PartnerAskDelay = value; }
 
         public event Action<GameState> StateChanged;
         public event Action<int> CheckpointChanged;
@@ -122,6 +180,7 @@ namespace Babel.Gameplay
         public override void OnNetworkSpawn()
         {
             m_State.OnValueChanged += OnStateChanged;
+            m_PartnerAway.OnValueChanged += OnPartnerAwayChanged;
             m_CurrentCheckpoint.OnValueChanged += OnCheckpointChanged;
             m_Seed.OnValueChanged += OnSeedChanged;
             OnSeedChanged(0, m_Seed.Value);
@@ -131,7 +190,10 @@ namespace Babel.Gameplay
 
         public override void OnNetworkDespawn()
         {
+            // ゲームを抜ける（待機画面へ戻るなど）ときは、入れる人の制限を外す
+            if (IsOwner && m_PartnerAway.Value) NetworkGameManager.Instance?.sessionManager?.SetReservedFor("");
             m_State.OnValueChanged -= OnStateChanged;
+            m_PartnerAway.OnValueChanged -= OnPartnerAwayChanged;
             m_CurrentCheckpoint.OnValueChanged -= OnCheckpointChanged;
             m_Seed.OnValueChanged -= OnSeedChanged;
         }
@@ -148,8 +210,48 @@ namespace Babel.Gameplay
             base.OnDestroy();
         }
 
-        void OnStateChanged(GameState previous, GameState current) => StateChanged?.Invoke(current);
+        void OnStateChanged(GameState previous, GameState current)
+        {
+            // 終了時刻などほかの値が同じ更新で届き切ってから記録する
+            if (current is GameState.Cleared or GameState.Ended && previous != current) m_RecordPending = true;
+            StateChanged?.Invoke(current);
+        }
+
+        /// <summary>このゲームの結果を自己ベストとして記録する（各クライアントが自分の端末に）。</summary>
+        void SubmitRecord()
+        {
+            m_RecordPending = false;
+            if (m_State.Value is not (GameState.Cleared or GameState.Ended)) return;
+            PersonalRecords.Submit(Mode, new GameRecord
+            {
+                time = ElapsedSeconds,
+                height = m_MaxHeight.Value,
+                checkpoints = m_CurrentCheckpoint.Value + 1,
+                placed = m_PlacedTotal.Value,
+            });
+        }
         void OnCheckpointChanged(int previous, int current) => CheckpointChanged?.Invoke(current);
+
+        void OnPartnerAwayChanged(bool previous, bool current)
+        {
+            // 次に待つときは、また最初から数えて聞く
+            if (!current) m_AskAgainAt = 0;
+        }
+
+        /// <summary>
+        /// 途中から入った（入り直した）PC を、今の復帰位置に立たせる。最初から入っていた PC は開始前に現れるので何もしない。
+        /// </summary>
+        void PlaceLateJoinedPC()
+        {
+            if (m_LocalPCPlaced) return;
+            var pc = PCPlayerController.Local;
+            if (pc == null) return;
+            m_LocalPCPlaced = true;
+            if (m_State.Value == GameState.Waiting || Track == null) return;
+            var pose = Track.RespawnPose(m_CurrentCheckpoint.Value, m_Rules);
+            pc.Teleport(pose.position, pose.rotation);
+            m_LastReportedHeight = float.MinValue;
+        }
 
         // ================================================================
         // 権限者側の進行
@@ -160,11 +262,16 @@ namespace Babel.Gameplay
             if (!IsSpawned)
                 return;
 
+            PlaceLateJoinedPC();
+            RememberPlayerKeys();
             ReportLocalHeight();
+            if (m_RecordPending) SubmitRecord();
 
             if (!IsOwner) return;
 
             WatchPartner();
+            // 相手を待っている間は進行を止める（時間・詰み判定・ゲームオーバー後のリトライ）
+            if (m_PartnerAway.Value) return;
 
             switch (m_State.Value)
             {
@@ -206,7 +313,10 @@ namespace Babel.Gameplay
         }
 
         /// <summary>
-        /// 本番（両ロールが必要な設定）で、ゲーム中に相手が抜けたら待機画面へ戻す。
+        /// 本番（両ロールが必要な設定）で、ゲーム中に相手がいなくなったときの扱い。
+        /// 相手が自分で部屋を出たなら、少ししてから待機画面へ戻す。
+        /// 接続が切れたなら、そのままの状態で止めて戻ってくるのを待つ（戻ってきたら続きから）。
+        /// 待つかやめるかは、残った人が選ぶ（<see cref="IsAskingToLeave"/>）。
         /// </summary>
         void WatchPartner()
         {
@@ -219,23 +329,78 @@ namespace Babel.Gameplay
                 }
                 return;
             }
-            if (!m_RequireBothRoles) return;
-
-            bool both = BothRolesPresent();
-            if (both)
+            if (!m_RequireBothRoles || m_State.Value == GameState.Waiting)
             {
-                m_BothWerePresent = true;
-                m_PartnerMissingTimer = 0f;
+                if (m_PartnerAway.Value) AuthorityResume();
                 return;
             }
-            if (!m_BothWerePresent) return;
+
+            if (BothRolesPresent())
+            {
+                m_PartnerMissingTimer = 0f;
+                // 待っている間は、抜けた本人が戻ったときだけ再開する（別の人が入っても待ち続ける）
+                if (m_PartnerAway.Value && ReturnedPlayerIsTheOneAway()) AuthorityResume();
+                return;
+            }
+            if (m_PartnerAway.Value) return;
 
             // 接続のゆらぎで一瞬見えなくなることがあるので少し待つ
             m_PartnerMissingTimer += Time.deltaTime;
             if (m_PartnerMissingTimer < 1f) return;
-            m_BothWerePresent = false;
-            AnnounceRpc("相手が抜けました。待機画面へ戻ります");
-            m_ReturnAt = Time.time + m_PartnerLeftReturnDelay;
+            m_PartnerMissingTimer = 0f;
+
+            var missing = AnyRolePresent(PlayerRole.PC) ? PlayerRole.VR : PlayerRole.PC;
+            if (s_LeftByChoice.HasValue && s_LeftByChoice.Value == missing && Time.unscaledTime - s_LeftByChoiceAt < 30f)
+            {
+                s_LeftByChoice = null;
+                AnnounceRpc("相手が部屋を出ました。待機画面へ戻ります");
+                m_ReturnAt = Time.time + m_PartnerLeftReturnDelay;
+                return;
+            }
+            AuthorityPause(missing);
+        }
+
+        void AuthorityPause(PlayerRole missing)
+        {
+            m_AwaySince.Value = Now;
+            m_AwayRole.Value = missing;
+            m_AwayKey.Value = new FixedString64Bytes(m_KeyByRole[(int)missing] ?? "");
+            m_PartnerAway.Value = true;
+            NetworkGameManager.Instance?.sessionManager?.SetReservedFor(ReservationOf(m_AwayKey.Value.ToString()));
+            ColorSignalHub.Instance?.AuthorityReleaseAll();
+            Debug.Log($"[Game] {missing} の接続が切れたので、戻るまで止めます");
+        }
+
+        void AuthorityResume()
+        {
+            double paused = Math.Max(0, Now - m_AwaySince.Value);
+            // 待った分だけ基準の時刻を後ろへずらし、止まる前の続きから進める
+            m_StartTime.Value += paused;
+            m_LastProgressTime.Value += paused;
+            m_GameOverTime.Value += paused;
+            RisingFloor.Instance?.AuthorityShiftTime(paused);
+            m_PartnerAway.Value = false;
+            m_AwayKey.Value = default;
+            NetworkGameManager.Instance?.sessionManager?.SetReservedFor("");
+            AnnounceRpc("相手が戻りました");
+            Debug.Log($"[Game] {m_AwayRole.Value} が戻ったので再開します（{paused:0} 秒止めていました）");
+        }
+
+        /// <summary>自分から部屋を出たロール（全員の端末に覚えておき、権限者が交代しても区別できるようにする）</summary>
+        static PlayerRole? s_LeftByChoice;
+        static float s_LeftByChoiceAt;
+
+        /// <summary>自分から部屋を出る直前に呼ぶ。残った人は待たずに待機画面へ戻る。</summary>
+        public void NotifyLeavingByChoice()
+        {
+            if (IsSpawned) LeavingByChoiceRpc(RoleResolver.Current);
+        }
+
+        [Rpc(SendTo.Everyone)]
+        void LeavingByChoiceRpc(PlayerRole role)
+        {
+            s_LeftByChoice = role;
+            s_LeftByChoiceAt = Time.unscaledTime;
         }
 
         void ReturnToWaitingRoomAsAuthority()
@@ -248,6 +413,30 @@ namespace Babel.Gameplay
                 return;
             }
             NetworkGameManager.Instance.ReturnToWaitingRoom();
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => s_LeftByChoice = null;
+
+        /// <summary>今いるプレイヤーの ID をロールごとに覚える（抜けたあとも残す）。</summary>
+        void RememberPlayerKeys()
+        {
+            foreach (var p in FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None))
+            {
+                if (!p.IsSpawned) continue;
+                var key = p.playerKey;
+                if (!string.IsNullOrEmpty(key)) m_KeyByRole[(int)p.playerRole] = key;
+            }
+        }
+
+        /// <summary>待っているロールに今いるプレイヤーが、抜けた本人か（ID が分からなければロールだけで判断）。</summary>
+        bool ReturnedPlayerIsTheOneAway()
+        {
+            var away = m_AwayKey.Value.ToString();
+            if (string.IsNullOrEmpty(away)) return true;
+            foreach (var p in FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None))
+                if (p.IsSpawned && p.playerRole == m_AwayRole.Value && p.playerKey == away) return true;
+            return false;
         }
 
         static bool BothRolesPresent() => AnyRolePresent(PlayerRole.PC) && AnyRolePresent(PlayerRole.VR);
@@ -263,6 +452,8 @@ namespace Babel.Gameplay
         {
             if (!IsOwner) return;
             m_ReadyTimer = 0f;
+            if (m_PartnerAway.Value) NetworkGameManager.Instance?.sessionManager?.SetReservedFor("");
+            m_PartnerAway.Value = false;
 
             PlacedPieceRegistry.Instance?.AuthorityClear();
             PuzzleStateStore.Instance?.AuthorityClear();
@@ -296,9 +487,19 @@ namespace Babel.Gameplay
             VRInventory.Instance.AuthorityAdd(ids);
         }
 
+        /// <summary>権限者用。補給の箱などから、種類を指定してアイテムを足す。</summary>
+        public void AuthorityGrantItems(int count, SupplyKind kind)
+        {
+            if (!IsOwner || count <= 0 || VRInventory.Instance == null) return;
+            var ids = m_Catalog.PickSupply(m_Seed.Value, m_DrawCount.Value, m_MaxHeight.Value, count, m_Rules, kind);
+            m_DrawCount.Value++;
+            VRInventory.Instance.AuthorityAdd(ids);
+            m_LastProgressTime.Value = Now;
+        }
+
         void AuthorityReachCheckpoint(int index)
         {
-            if (m_State.Value != GameState.Playing || index != m_CurrentCheckpoint.Value + 1) return;
+            if (m_State.Value != GameState.Playing || m_PartnerAway.Value || index != m_CurrentCheckpoint.Value + 1) return;
             if (Mode == GameMode.Normal && index >= CheckpointsToClear) return;
 
             m_CurrentCheckpoint.Value = index;
@@ -306,15 +507,12 @@ namespace Babel.Gameplay
             AuthorityRefill(m_Rules.refillPerCheckpoint);
             VRInventory.Instance?.AuthorityTakeSnapshot();
 
-            string msg = Mode == GameMode.Normal
-                ? (IsGoalActive ? $"チェックポイント {index + 1}/{CheckpointsToClear} 通過！ゴールが開きました" : $"チェックポイント {index + 1}/{CheckpointsToClear} 通過！")
-                : $"チェックポイント {index + 1} 通過！";
-            AnnounceRpc(msg);
+            // チェックポイント通過のお知らせは出さない
         }
 
         void AuthorityReachGoal()
         {
-            if (m_State.Value != GameState.Playing || !IsGoalActive) return;
+            if (m_State.Value != GameState.Playing || m_PartnerAway.Value || !IsGoalActive) return;
             m_EndTime.Value = Now;
             m_State.Value = GameState.Cleared;
             AnnounceRpc("ゴール！クリアおめでとう！");
@@ -325,7 +523,8 @@ namespace Babel.Gameplay
             if (m_State.Value != GameState.Playing) return;
             m_GameOverTime.Value = Now;
             m_State.Value = GameState.GameOver;
-            AnnounceRpc(Mode == GameMode.Normal ? $"ゲームオーバー: {reason}（チェックポイントからやり直します）" : $"ゲームオーバー: {reason}");
+            // お知らせは出さない（画面中央の GAME OVER だけ）。理由はログにだけ残す
+            Debug.Log($"[Game] ゲームオーバー: {reason}");
         }
 
         /// <summary>通常モードのリトライ: 今の区間に置いた道を消し、インベントリをチェックポイント時点に戻す。</summary>
@@ -342,7 +541,7 @@ namespace Babel.Gameplay
                 RisingFloor.Instance?.AuthorityOnRetry(pose.position.y);
                 RespawnPCRpc(pose.position, pose.rotation);
             }
-            AnnounceRpc("リトライ！");
+            // チェックポイントからの復帰ではお知らせを出さない
         }
 
         /// <summary>権限者用。他のシステム（せり上がる床など）からゲームオーバーにする。</summary>
@@ -390,7 +589,7 @@ namespace Babel.Gameplay
             if (IsSpawned) RestartRpc();
         }
 
-        /// <summary>クリア後・エンドレス終了後に、部屋はそのままで待機画面へ戻る（誰が押してもよい）。</summary>
+        /// <summary>部屋はそのままで、2 人とも待機画面へ戻る（誰が押してもよい。ゲームの途中でも戻れる）。</summary>
         public void RequestReturnToWaitingRoom()
         {
             if (IsSpawned) ReturnToWaitingRoomRpc();
@@ -399,13 +598,27 @@ namespace Babel.Gameplay
         [Rpc(SendTo.Owner)]
         void ReturnToWaitingRoomRpc()
         {
-            if (m_State.Value is GameState.Cleared or GameState.Ended or GameState.GameOver || DebugFlags.Enabled)
+            if (m_State.Value != GameState.Waiting || DebugFlags.Enabled)
                 ReturnToWaitingRoomAsAuthority();
         }
 
         public void SendDebugCommand(DebugCommand command)
         {
             if (IsSpawned && DebugFlags.Enabled) DebugCommandRpc(command);
+        }
+
+        /// <summary>テスト用。指定したアイテムを VR のインベントリに入れる。</summary>
+        public void SendDebugGive(int itemId)
+        {
+            if (IsSpawned && DebugFlags.Enabled) DebugGiveRpc(itemId);
+        }
+
+        [Rpc(SendTo.Owner)]
+        void DebugGiveRpc(int itemId)
+        {
+            if (!DebugFlags.Enabled || m_Catalog.Get(itemId) == null || VRInventory.Instance == null) return;
+            VRInventory.Instance.AuthorityAdd(new[] { itemId });
+            AnnounceRpc($"テスト: {m_Catalog.Get(itemId).displayName} を渡しました");
         }
 
         /// <summary>PC クライアントで、接地中の高さが伸びたら報告する。</summary>
@@ -438,7 +651,7 @@ namespace Babel.Gameplay
         void ReportHeightRpc(float height, RpcParams rpcParams = default)
         {
             if (!DebugFlags.Enabled && !GameAuthority.SenderIs(rpcParams.Receive.SenderClientId, PlayerRole.PC)) return;
-            if (m_State.Value != GameState.Playing || height <= m_MaxHeight.Value) return;
+            if (m_State.Value != GameState.Playing || m_PartnerAway.Value || height <= m_MaxHeight.Value) return;
             m_MaxHeight.Value = height;
             m_LastProgressTime.Value = Now;
         }
@@ -446,12 +659,14 @@ namespace Babel.Gameplay
         [Rpc(SendTo.Owner)]
         void GiveUpRpc()
         {
+            if (m_PartnerAway.Value) return;
             AuthorityGameOver("ギブアップ");
         }
 
         [Rpc(SendTo.Owner)]
         void RestartRpc()
         {
+            if (m_PartnerAway.Value) return;
             if (m_State.Value is GameState.Cleared or GameState.Ended || DebugFlags.Enabled)
                 AuthorityStartGame(true);
         }
@@ -522,6 +737,25 @@ namespace Babel.Gameplay
             var pc = PCPlayerController.Local;
             if (pc != null) pc.Teleport(position, rotation);
             m_LastReportedHeight = float.MinValue;
+            PCRespawned?.Invoke();
         }
+
+        /// <summary>PC がリスポーンした（落ちて戻った・リトライ・開始）。全クライアントで呼ばれる（崩れた床を戻すなど）。</summary>
+        public static event System.Action PCRespawned;
+
+        /// <summary>PC クライアントで、落ちてリスポーンしたことを全員に知らせる（自分の画面ではすぐに呼ぶ）。</summary>
+        public static void NotifyPCRespawned()
+        {
+            PCRespawned?.Invoke();
+            var game = Instance;
+            if (game != null && game.IsSpawned) game.PCRespawnedOwnerRpc();
+        }
+
+        // 全員に配る（PC の画面では 2 回呼ばれるが、元に戻すだけなので害は無い）
+        [Rpc(SendTo.Owner)]
+        void PCRespawnedOwnerRpc() => PCRespawnedEveryoneRpc();
+
+        [Rpc(SendTo.Everyone)]
+        void PCRespawnedEveryoneRpc() => PCRespawned?.Invoke();
     }
 }

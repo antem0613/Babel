@@ -1,3 +1,4 @@
+using System;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -12,6 +13,9 @@ namespace Babel.Gameplay
     public class RisingFloor : NetworkBehaviour
     {
         public static RisingFloor Instance { get; private set; }
+
+        /// <summary>プレイ中に上昇が始まった瞬間（全クライアント）。画面に警告を出すのに使う。</summary>
+        public static event Action RiseStarted;
 
         const NetworkVariableReadPermission k_Read = NetworkVariableReadPermission.Everyone;
         const NetworkVariableWritePermission k_Write = NetworkVariableWritePermission.Owner;
@@ -43,7 +47,8 @@ namespace Babel.Gameplay
         /// <summary>今の平面の高さ（ワールド Y）。</summary>
         public float Height => m_BaseY.Value + m_Speed.Value * (float)(Now - m_BaseTime.Value);
 
-        double Now => Game != null ? Game.Now : Time.timeAsDouble;
+        // 相手を待っている間は止まる時刻（GameManager.GameNow）で動かす
+        double Now => Game != null ? Game.GameNow : Time.timeAsDouble;
 
         float SpawnHeight => Game != null && Game.Track != null ? Game.Track.SpawnHeight : 0f;
 
@@ -52,6 +57,15 @@ namespace Babel.Gameplay
             PCPlayerController.Local != null ? PCPlayerController.Local.transform.position.y - Height : float.PositiveInfinity;
 
         void Awake() => Instance = this;
+
+        public override void OnNetworkSpawn() => m_Active.OnValueChanged += OnActiveChanged;
+
+        public override void OnNetworkDespawn() => m_Active.OnValueChanged -= OnActiveChanged;
+
+        void OnActiveChanged(bool previous, bool current)
+        {
+            if (!previous && current && Game != null && Game.State == GameState.Playing) RiseStarted?.Invoke();
+        }
 
         public override void OnDestroy()
         {
@@ -78,7 +92,7 @@ namespace Babel.Gameplay
                 m_LastState = state;
             }
 
-            if (!Config.risingFloorEnabled || state != GameState.Playing) return;
+            if (!Config.risingFloorEnabled || state != GameState.Playing || Game.IsPartnerAway) return;
 
             float maxHeightWorld = SpawnHeight + Game.MaxHeight;
             float highestPC = HighestPC();
@@ -90,7 +104,6 @@ namespace Babel.Gameplay
                 {
                     m_Active.Value = true;
                     SetBase(maxHeightWorld - Config.risingStartDepth, Config.risingSpeed);
-                    Game.AuthorityAnnounce("下から何かがせり上がってきた！急いで登れ！");
                 }
                 return;
             }
@@ -102,6 +115,14 @@ namespace Babel.Gameplay
             // PC が触れたらゲームオーバー
             if (Time.time >= m_GraceUntil && AnyPCBelow(Height))
                 Game.AuthorityTriggerGameOver("せり上がる床に飲み込まれた");
+        }
+
+        /// <summary>権限者用。相手を待って止めていた秒数だけ基準の時刻をずらし、止まる前の高さから続ける。</summary>
+        public void AuthorityShiftTime(double seconds)
+        {
+            if (!IsOwner) return;
+            m_BaseTime.Value += seconds;
+            m_GraceUntil = Time.time + k_Grace;
         }
 
         void SetBase(float y, float speed)

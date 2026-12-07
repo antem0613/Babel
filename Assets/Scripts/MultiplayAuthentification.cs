@@ -117,7 +117,8 @@ public class MultiplayAuthentification : MonoBehaviour
         }
     }
 
-    string GetPlayerIDArg()
+    /// <summary>起動引数 -PlayerArg:N の N（同じ PC で複数起動するときに、認証や保存先を分けるのに使う）。無ければ空。</summary>
+    public static string GetPlayerIDArg()
     {
         string playerID = "";
         string[] args = System.Environment.GetCommandLineArgs();

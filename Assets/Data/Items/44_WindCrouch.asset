@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 575ef2dc92ef5da44b96d7a75e948b02, type: 3}
+  m_Name: 44_WindCrouch
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
+  id: 44
+  displayName: "\u4F0F\u305B\u308B\u98A8\u306E\u9053"
+  capsuleColor: {r: 0.4, g: 0.85, b: 0.75, a: 1}
+  weight: 1
+  prefab: {fileID: 3665900575269335928, guid: ba4d1b264f8f6084f97cbfb3d7d2503a, type: 3}
+  miniature: {fileID: 0}
+  difficulty: 4
+  climbable: 0
+  style: 2
+  requiresVR: 1
+  boundsCenter: {x: 0.6, y: 1, z: 0}
+  boundsSize: {x: 3.2, y: 2, z: 8}
+  randomizeVariant: 1

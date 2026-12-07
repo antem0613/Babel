@@ -29,6 +29,16 @@ public class GameSession : MonoBehaviour
     /// <summary>各プレイヤーのロール（プレイヤープロパティ）。同じロール同士が同じ部屋に入らないよう確認に使う。</summary>
     public const string k_RoleKeyIdentifier = "Role";
     public const string k_PlayerNameKeyIdentifier = "PlayerName";
+    /// <summary>
+    /// ゲーム中に接続が切れた人の戻りを待っている間、その人の ID（<see cref="PlayerIdentity"/>）を入れる部屋のプロパティ。
+    /// 空でなければ、その人しか入れない（一覧では「入れません」と出す）。
+    /// </summary>
+    public const string k_ReservedKeyIdentifier = "Reserved";
+    /// <summary>プレイヤーの ID（プレイヤープロパティ）。</summary>
+    public const string k_PlayerKeyIdentifier = "Key";
+
+    /// <summary>部屋に入れる人の制限（空なら制限なし）。部屋の主が替わったら、新しい主が書き直す。</summary>
+    string m_Reserved = "";
 
     public SessionType sessionType => m_sessionType;
 
@@ -163,6 +173,23 @@ public class GameSession : MonoBehaviour
             }
             else return null;
 
+            // 違うビルドの部屋には入れない（コード参加では一覧の絞り込みを通らないので、入ったあとで確かめる）
+            if (!IsSameBuild(m_CurrentSession.Properties))
+            {
+                string build = BuildOf(m_CurrentSession);
+                await LeaveSession();
+                OnSessionFailed?.Invoke(BuildIdentity.MismatchReason(build, BuildIdentity.Current));
+                return null;
+            }
+
+            // 接続が切れた人の戻りを待っている部屋には、その人しか入れない
+            if (IsReservedForOther(m_CurrentSession.Properties))
+            {
+                await LeaveSession();
+                OnSessionFailed?.Invoke("この部屋は、接続が切れたプレイヤーが戻るのを待っています。");
+                return null;
+            }
+
             // コード参加では一覧の絞り込みを通らないので、入ったあとで同じロールのプレイヤーがいないか確かめる
             if (HasSameRolePlayer(m_CurrentSession))
             {
@@ -195,6 +222,46 @@ public class GameSession : MonoBehaviour
             }
             UtilTools.Log($"{k_DebugPrepend}{failureMessage}\n\n{e}", 1);
             OnSessionFailed?.Invoke($"{failureMessage}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 接続が切れた部屋に、部屋の ID で入り直す。前の参加が残っていれば先に抜けてから入る。
+    /// 入れなければ null（失敗の通知は出さない。呼んだ側がくり返すか決める）。
+    /// </summary>
+    public async UniTask<ISession> RejoinById(string sessionId)
+    {
+        if (m_CurrentSession != null)
+        {
+            try { await LeaveSession(); }
+            catch (Exception e) { UtilTools.Log($"{k_DebugPrepend}Leave before rejoin failed: {e.Message}", 1); }
+            m_CurrentSession = null;
+        }
+        try
+        {
+            m_status.Value = "Rejoining room";
+            var options = new JoinSessionOptions { PlayerProperties = CreatePlayerProperties() };
+            m_CurrentSession = await MultiplayerService.Instance.JoinSessionByIdAsync(sessionId, options);
+            // ビルドを入れ替えたあとは、前の部屋には戻れない
+            if (!IsSameBuild(m_CurrentSession.Properties))
+            {
+                UtilTools.Log($"{k_DebugPrepend}Rejoin refused: build {BuildOf(m_CurrentSession)} / mine {BuildIdentity.Current}", 1);
+                await LeaveSession();
+                return null;
+            }
+            if (HasSameRolePlayer(m_CurrentSession))
+            {
+                await LeaveSession();
+                return null;
+            }
+            ConnectedToSession();
+            return m_CurrentSession;
+        }
+        catch (Exception e)
+        {
+            UtilTools.Log($"{k_DebugPrepend}Rejoin failed: {e.Message}", 1);
+            m_CurrentSession = null;
             return null;
         }
     }
@@ -265,7 +332,7 @@ public class GameSession : MonoBehaviour
                 MaxPlayers = 2,
                 SessionProperties = new Dictionary<string, SessionProperty>
                 {
-                    { k_BuildIdKeyIdentifier, new SessionProperty(Application.version) },
+                    { k_BuildIdKeyIdentifier, new SessionProperty(BuildIdentity.Current) },
                     { k_EditorKeyIdentifier, new SessionProperty(hideEditorFromLobby.ToString()) },
                     { k_HostRoleKeyIdentifier, new SessionProperty(RoleResolver.Current.ToString()) }
                 },
@@ -282,7 +349,7 @@ public class GameSession : MonoBehaviour
                 MaxPlayers = 2,
                 SessionProperties = new Dictionary<string, SessionProperty>
                 {
-                    { k_BuildIdKeyIdentifier, new SessionProperty(Application.version) },
+                    { k_BuildIdKeyIdentifier, new SessionProperty(BuildIdentity.Current) },
                     { k_EditorKeyIdentifier, new SessionProperty(hideEditorFromLobby.ToString()) },
                     { k_HostRoleKeyIdentifier, new SessionProperty(RoleResolver.Current.ToString()) }
                 },
@@ -298,7 +365,35 @@ public class GameSession : MonoBehaviour
     {
         { k_PlayerNameKeyIdentifier, new PlayerProperty(LocalPlayerData.Instance != null ? LocalPlayerData.Instance.playerName : "Player") },
         { k_RoleKeyIdentifier, new PlayerProperty(RoleResolver.Current.ToString()) },
+        { k_PlayerKeyIdentifier, new PlayerProperty(PlayerIdentity.Current) },
     };
+
+    /// <summary>
+    /// 部屋に入れる人を、ID が <paramref name="key"/> の人だけにする（空で制限を外す）。部屋の主のときだけ書き込める。
+    /// 主でなければ覚えておき、主になったときに書き込む。
+    /// </summary>
+    public async void SetReservedFor(string key)
+    {
+        m_Reserved = key ?? "";
+        if (m_CurrentSession == null || !m_CurrentSession.IsHost) return;
+        try
+        {
+            var host = m_CurrentSession.AsHost();
+            host.SetProperty(k_ReservedKeyIdentifier, new SessionProperty(m_Reserved));
+            await host.SavePropertiesAsync();
+        }
+        catch (Exception e)
+        {
+            UtilTools.Log($"{k_DebugPrepend}Failed to update Reserved: {e.Message}", 1);
+        }
+    }
+
+    /// <summary>この部屋が、ほかの人の戻りを待っていて自分は入れないか。</summary>
+    public static bool IsReservedForOther(IReadOnlyDictionary<string, SessionProperty> properties)
+    {
+        if (properties == null || !properties.TryGetValue(k_ReservedKeyIdentifier, out var reserved)) return false;
+        return !string.IsNullOrEmpty(reserved.Value) && reserved.Value != PlayerIdentity.Current;
+    }
 
     /// <summary>自分以外に同じロールのプレイヤーがいるか。</summary>
     static bool HasSameRolePlayer(ISession session)
@@ -322,6 +417,7 @@ public class GameSession : MonoBehaviour
         {
             var host = m_CurrentSession.AsHost();
             host.SetProperty(k_HostRoleKeyIdentifier, new SessionProperty(RoleResolver.Current.ToString()));
+            host.SetProperty(k_ReservedKeyIdentifier, new SessionProperty(m_Reserved));
             await host.SavePropertiesAsync();
         }
         catch (Exception e)
@@ -444,10 +540,17 @@ public class GameSession : MonoBehaviour
         return false;
     }
 
-    public static bool CheckForIncompatibilityFilter(ISessionInfo sessionInfo)
+    /// <summary>違うビルドで作られた部屋か（一緒に遊べない）。</summary>
+    public static bool CheckForIncompatibilityFilter(ISessionInfo sessionInfo) => !IsSameBuild(sessionInfo?.Properties);
+
+    static bool IsSameBuild(IReadOnlyDictionary<string, SessionProperty> properties)
     {
-        return false;
+        string build = properties != null && properties.TryGetValue(k_BuildIdKeyIdentifier, out var b) ? b.Value : "";
+        return BuildIdentity.IsCompatible(build);
     }
+
+    static string BuildOf(ISession session) =>
+        session?.Properties != null && session.Properties.TryGetValue(k_BuildIdKeyIdentifier, out var b) ? b.Value : "";
 
     public static bool CanJoinLobby(ISessionInfo session)
     {

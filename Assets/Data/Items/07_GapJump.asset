@@ -13,12 +13,15 @@ MonoBehaviour:
   m_Name: 07_GapJump
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 7
-  displayName: "\u3059\u304D\u307E"
+  displayName: "\u9699\u9593"
   capsuleColor: {r: 0.55, g: 0.8, b: 1, a: 1}
   weight: 1
   prefab: {fileID: 2184874747801370685, guid: 53e02b1c9c7a3c146b66b03a1105ac68, type: 3}
   miniature: {fileID: 0}
   difficulty: 2
+  climbable: 0
+  style: 1
   requiresVR: 0
   boundsCenter: {x: 0, y: 0.25, z: 0}
   boundsSize: {x: 2, y: 0.5, z: 4.5}
+  randomizeVariant: 0

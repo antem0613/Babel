@@ -1,15 +1,22 @@
 ﻿<Solution>
   <Project Path="VRMP.csproj" />
   <Project Path="UniTask.csproj" />
+  <Project Path="Assembly-CSharp-firstpass.csproj" />
   <Project Path="UniTask.Linq.csproj" />
+  <Project Path="HighlightPlus.Runtime.csproj" />
+  <Project Path="Unity.Networking.Transport.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="Unity.Networking.Editor.csproj" />
   <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="Unity.XR.Interaction.Toolkit.Samples.StarterAssets.csproj" />
   <Project Path="Unity.XR.Interaction.Toolkit.Samples.Hands.csproj" />
   <Project Path="Unity.XR.Interaction.Toolkit.Samples.InteractionSimulator.csproj" />
   <Project Path="Unity.XR.Interaction.Toolkit.Samples.SpatialKeyboard.csproj" />
+  <Project Path="Assembly-CSharp-Editor-firstpass.csproj" />
   <Project Path="Unity.XR.Hands.Samples.VisualizerSample.csproj" />
+  <Project Path="HighlightPlus.Demo.csproj" />
   <Project Path="Unity.XR.Interaction.Toolkit.Samples.InteractionSimulator.Editor.csproj" />
+  <Project Path="HighlightPlus.Editor.csproj" />
   <Project Path="Unity.XR.Interaction.Toolkit.Samples.StarterAssets.Editor.csproj" />
   <Project Path="Unity.XR.Interaction.Toolkit.Samples.SpatialKeyboard.Editor.csproj" />
   <Project Path="UniTask.Editor.csproj" />

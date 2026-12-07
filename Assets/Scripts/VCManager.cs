@@ -144,6 +144,59 @@ public class VCManager : MonoBehaviour
     private void Awake()
     {
         m_ConnectedToRoom = false;
+        Babel.Gameplay.GameSettings.Changed += ApplySavedVolumes;
+    }
+
+    /// <summary>
+    /// 設定画面で決めた声の大きさ（<see cref="Babel.Gameplay.GameSettings"/>、0〜1）を入れる。
+    /// <see cref="SetInputVolume"/> と違い、ミュートの状態は変えない。ボイスチャットに入っていなければ何もしない。
+    /// </summary>
+    public void ApplySavedVolumes()
+    {
+        if (!m_ConnectedToRoom || VivoxService.Instance == null) return;
+        try
+        {
+            float input = Mathf.Lerp(m_MinMaxVoiceInputVolume.x, m_MinMaxVoiceInputVolume.y, Babel.Gameplay.GameSettings.VoiceInputVolume.Value);
+            float output = Mathf.Lerp(m_MinMaxVoiceOutputVolume.x, m_MinMaxVoiceOutputVolume.y, Babel.Gameplay.GameSettings.VoiceOutputVolume.Value);
+            VivoxService.Instance.SetInputDeviceVolume(Mathf.RoundToInt(input));
+            VivoxService.Instance.SetOutputDeviceVolume(Mathf.RoundToInt(output));
+        }
+        catch (Exception e)
+        {
+            UtilTools.Log($"{k_DebugPrepend}Failed to apply saved volumes: {e.Message}", 1);
+        }
+    }
+
+    /// <summary>ボイスチャットのチャンネルに入っているか。</summary>
+    public bool IsConnectedToRoom => m_ConnectedToRoom;
+
+    /// <summary>今マイクの声を送っているか（ミュート中や「押している間だけ話す」で離している間は false）。</summary>
+    public bool IsTransmitting => m_AppliedInputMute == false;
+
+    /// <summary>Vivox のマイクに最後に入れた状態（true = ミュート）。null なら次のフレームで入れ直す。</summary>
+    bool? m_AppliedInputMute;
+
+    void Update()
+    {
+        if (!m_ConnectedToRoom || VivoxService.Instance == null || !VivoxService.Instance.IsLoggedIn)
+        {
+            m_AppliedInputMute = null;
+            return;
+        }
+        // 自分でミュートしているか、「押している間だけ話す」でキーを離していればマイクを止める
+        bool mute = m_SelfMuted.Value || (Babel.Gameplay.GameSettings.PushToTalk.Value && !Babel.Gameplay.PushToTalkInput.IsPressed);
+        if (m_AppliedInputMute == mute) return;
+        try
+        {
+            if (mute) VivoxService.Instance.MuteInputDevice();
+            else VivoxService.Instance.UnmuteInputDevice();
+            m_AppliedInputMute = mute;
+        }
+        catch (Exception e)
+        {
+            UtilTools.Log($"{k_DebugPrepend}Failed to set microphone state: {e.Message}", 1);
+            m_AppliedInputMute = mute;
+        }
     }
 
     void Start()
@@ -159,6 +212,7 @@ public class VCManager : MonoBehaviour
     ///<inheritdoc/>
     private void OnDestroy()
     {
+        Babel.Gameplay.GameSettings.Changed -= ApplySavedVolumes;
         if (VivoxService.Instance != null)
         {
             VivoxService.Instance.LoggedIn -= LocalUserLoggedIn;
@@ -416,6 +470,8 @@ public class VCManager : MonoBehaviour
 
     public void ToggleSelfMute(bool setManual = false, bool mutedOverrideValue = false)
     {
+        // マイクの実際の状態は Update で入れ直す（「押している間だけ話す」と合わせるため）
+        m_AppliedInputMute = null;
         if (Permission.HasUserAuthorizedPermission(Permission.Microphone))
         {
             m_SelfMuted.Value = setManual ? mutedOverrideValue : !m_SelfMuted.Value;
@@ -475,6 +531,7 @@ public class VCManager : MonoBehaviour
         if (participant.IsSelf)
         {
             m_ConnectedToRoom = true;
+            ApplySavedVolumes();
             m_LocalParticpant = participant;
             m_SelfMuted.Value = false;
             // XR が動いているかではなく、実際にいるローカルプレイヤーで決める（VR でも XR が無い場合がある）

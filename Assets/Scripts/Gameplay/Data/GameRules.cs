@@ -31,9 +31,9 @@ namespace Babel.Gameplay
         public GameMode mode = GameMode.Normal;
 
         [Header("Inventory")]
-        [Min(1)] public int inventoryCapacity = 5;
-        [Min(0)] public int initialFill = 5;
-        [Min(0)] public int refillPerCheckpoint = 3;
+        [Min(1)] public int inventoryCapacity = 8;
+        [Min(0)] public int initialFill = 6;
+        [Min(0)] public int refillPerCheckpoint = 5;
 
         [Header("Item Pool")]
         [Tooltip("高さごとの解禁表。minHeight の昇順で並べる。")]
@@ -49,6 +49,10 @@ namespace Babel.Gameplay
         [Min(1f)] public float latestDifficultyWeightMultiplier = 2f;
         [Tooltip("補充 1 回ごとに、そのうち 1 個が破壊アイテムになる確率")]
         [Range(0f, 1f)] public float destroyerChancePerRefill = 0.15f;
+        [Tooltip("抽選する道のうち「登れる道」になる割合。登れる道・登れない道の中では各道の重みで選ぶ。")]
+        [Range(0f, 1f)] public float climbableShare = 0.4f;
+        [Tooltip("補充 1 回ごとに、そのうち 1 個が追加オブジェクト（ロープ・バネ等）になる確率")]
+        [Range(0f, 1f)] public float attachmentChancePerRefill = 0.3f;
 
         [Header("Normal")]
         [Tooltip("クリアに必要なチェックポイント数。コースに置かれた数より大きい場合はコース側の数になる。")]

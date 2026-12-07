@@ -12,7 +12,7 @@ namespace Babel.Testing
     /// テスト用シーンで動く自動検証。シナリオはキー入力を介さず、ゲームの処理を直接動かして結果を確かめる。
     /// 結果は "[Scenario] PASS/FAIL" でコンソールに出る。
     ///
-    /// 実行: F10 で今のシーン向けのシナリオをすべて実行 / ブリッジの "hook Run &lt;名前|all&gt;"。
+    /// 実行: F10 で今のシーン向けのシナリオをすべて実行 / ブリッジの "hook Run &lt;名前[,名前...]|all&gt;"。
     /// シナリオを足すときは <see cref="Scenarios"/> に追加する。
     /// </summary>
     public partial class ScenarioRunner : MonoBehaviour
@@ -88,6 +88,35 @@ namespace Babel.Testing
             ["net-vr"] = r => r.NetVR(),
             ["rising-floor"] = r => r.RisingFloorScenario(),
             ["vr-color-buttons"] = r => r.VRColorButtonsScenario(),
+            ["pieces-data"] = r => r.PiecesData(),
+            ["draw-weights"] = r => r.DrawWeights(),
+            ["attach-rules"] = r => r.AttachRules(),
+            ["pad-bounce"] = r => r.PadBounce(),
+            ["conveyor-wind"] = r => r.ConveyorWind(),
+            ["crumble"] = r => r.Crumble(),
+            ["ladder-cable"] = r => r.LadderCable(),
+            ["pc-run"] = r => r.PCRun(),
+            ["pc-crouch"] = r => r.PCCrouch(),
+            ["crouch-pieces"] = r => r.CrouchPieces(),
+            ["run-pieces"] = r => r.RunPieces(),
+            ["supply-pieces"] = r => r.SupplyPieces(),
+            ["visibility-pieces"] = r => r.VisibilityPieces(),
+            ["warp"] = r => r.WarpScenario(),
+            ["generated-pieces"] = r => r.GeneratedPieces(),
+            ["generated-gimmicks"] = r => r.GeneratedGimmicks(),
+            ["generated-combo"] = r => r.GeneratedCombo(),
+            ["puzzle-tuning"] = r => r.PuzzleTuning(),
+            ["skip-guards"] = r => r.SkipGuards(),
+            ["cannon"] = r => r.CannonScenario(),
+            ["zipline-sockets"] = r => r.ZiplineSockets(),
+            ["vr-zipline"] = r => r.VRZipline(),
+            ["vr-generated"] = r => r.VRGenerated(),
+            ["moving-pieces"] = r => r.MovingPieces(),
+            ["color-pieces"] = r => r.ColorPieces(),
+            ["pc-settings"] = r => r.PCSettings(),
+            ["pc-ping"] = r => r.PCPing(),
+            ["vr-settings"] = r => r.VRSettings(),
+            ["partner-wait"] = r => r.PartnerWait(),
         };
 
         public static IEnumerable<string> Names => Scenarios.Keys;
@@ -95,7 +124,10 @@ namespace Babel.Testing
         public string Run(string name)
         {
             if (IsRunning) return "already running";
-            var names = name == "all" ? sceneScenarios.ToList() : new List<string> { name };
+            // "all" はこのシーンの既定のシナリオ。ほかはカンマか空白で区切って複数指定できる
+            var names = name == "all" ? sceneScenarios.ToList()
+                : name.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (names.Count == 0) return "no scenario given";
             foreach (var n in names)
                 if (!Scenarios.ContainsKey(n)) return $"unknown scenario: {n}. known: {string.Join(", ", Scenarios.Keys)}";
             StartCoroutine(RunAll(names));
@@ -185,24 +217,21 @@ namespace Babel.Testing
             PC.Jump();
             float peak1 = startY;
             for (float t = 0; t < 0.35f; t += Time.deltaTime) { peak1 = Mathf.Max(peak1, PC.transform.position.y); yield return null; }
-            PC.Jump(); // 空中ジャンプ
+            float yAt2 = PC.transform.position.y;
+            PC.Jump(); // 空中では効かないはず（2 段ジャンプは廃止）
             float peak2 = peak1;
             for (float t = 0; t < 0.6f; t += Time.deltaTime) { peak2 = Mathf.Max(peak2, PC.transform.position.y); yield return null; }
-            PC.Jump(); // 3 回目は効かないはず
-            float peak3 = peak2;
-            float yAt3 = PC.transform.position.y;
-            for (float t = 0; t < 0.4f; t += Time.deltaTime) { peak3 = Mathf.Max(peak3, PC.transform.position.y); yield return null; }
 
             Check(peak1 - startY > 1.0f, $"地上ジャンプで 1m 以上上がる ({peak1 - startY:0.00}m)");
-            Check(peak2 - peak1 > 0.5f, $"空中ジャンプでさらに上がる ({peak2 - peak1:0.00}m)");
-            Check(peak3 <= Mathf.Max(peak2, yAt3) + 0.05f, "3 回目のジャンプは効かない");
+            // 1 回目の上昇の残り（0.35 秒時点で約 0.2m）より上がっていなければ、空中のジャンプは効いていない
+            Check(peak2 - yAt2 < 0.35f, $"空中ではジャンプできない（{peak2 - yAt2:0.00}m）");
             yield return WaitGrounded();
         }
 
         IEnumerator PCLedgeJump()
         {
             if (PC == null) { Check(false, "PC がいない"); yield break; }
-            // 高台から歩いて落ちたあと、空中ジャンプは 1 回だけ（以前は無限にできた）
+            // 高台から歩いて落ちたあとは、もうジャンプできない（2 段ジャンプは廃止。落ちた直後の短い猶予を過ぎたあと）
             var deck = GameObject.Find("HighDeck");
             if (deck == null) { Check(false, "HighDeck が無い（T01 で実行）"); yield break; }
             var top = deck.transform.position + Vector3.up * 0.3f;
@@ -223,14 +252,8 @@ namespace Babel.Testing
             PC.Jump();
             float peakA = y0;
             for (float t = 0; t < 0.3f; t += Time.deltaTime) { peakA = Mathf.Max(peakA, PC.transform.position.y); yield return null; }
-            float yB = PC.transform.position.y;
-            PC.Jump();
-            float peakB = yB;
-            for (float t = 0; t < 0.3f; t += Time.deltaTime) { peakB = Mathf.Max(peakB, PC.transform.position.y); yield return null; }
 
-            Check(peakA - y0 > 0.4f, $"落下中の 1 回目の空中ジャンプは効く ({peakA - y0:0.00}m)");
-            // 1 回目の上昇の残り（約 0.2m）以上に上がっていなければ、2 回目は効いていない
-            Check(peakB - yB < 0.5f, $"落下中の 2 回目は効かない ({peakB - yB:0.00}m)");
+            Check(peakA - y0 < 0.05f, $"足場から落ちている最中はジャンプできない ({peakA - y0:0.00}m)");
             yield return WaitGrounded(5f);
         }
 
@@ -262,13 +285,20 @@ namespace Babel.Testing
             Check(emote.Set != null && emote.Set.entries.All(e => e.clip != null), "エモートのクリップがすべて設定されている");
             var animator = emote.GetComponentInChildren<Animator>();
             Check(animator != null && animator.runtimeAnimatorController != null, "アバターに Animator Controller がある");
+            if (animator != null)
+            {
+                var missing = Enumerable.Range(0, emote.Set.Count).Select(emote.Set.StateNameOf)
+                    .Where(s => !animator.HasState(0, Animator.StringToHash(s))).ToList();
+                Check(missing.Count == 0, $"EmoteSet のすべてのエモートのステートが Animator にある（無い: {string.Join(", ", missing)}）");
+            }
 
             Check(emote.Request(0), "エモート 0 を要求できる");
             yield return new WaitForSeconds(0.6f);
             Check(emote.IsPlaying && emote.CurrentIndex == 0, "エモート再生中になる");
             var info = animator.GetCurrentAnimatorStateInfo(0);
             var next = animator.GetNextAnimatorStateInfo(0);
-            Check(info.IsName(emote.Set.entries[0].stateName) || next.IsName(emote.Set.entries[0].stateName), "Animator がエモートのステートにいる");
+            string state0 = emote.Set.StateNameOf(0);
+            Check(info.IsName(state0) || next.IsName(state0), "Animator がエモートのステートにいる");
             Check(Vector3.Distance(cam.localPosition, camHome) > 1f, "再生中はカメラが三人称に引く");
 
             var renderers = emote.GetComponentsInChildren<Renderer>();
@@ -279,6 +309,35 @@ namespace Babel.Testing
             Check(!emote.IsPlaying, "クリップの長さで終わる");
             Check(Vector3.Distance(cam.localPosition, camHome) < 0.2f, "終わるとカメラが一人称に戻る");
             Check(renderers.Length == 0 || renderers.All(r => !r.enabled), "一人称では自分のアバターを隠す");
+
+            // ラジアルメニューから選ぶ
+            var wheel = PC.GetComponent<PCEmoteWheel>();
+            Check(wheel != null, "PC リグにエモートのラジアルメニューがある");
+            if (wheel == null || emote.Set.Count < 2) yield break;
+            wheel.Open();
+            yield return null;
+            Check(PCEmoteWheel.IsOpen, "メニューが開く");
+            Check(wheel.Highlighted == -1, "開いた直後は何も選んでいない");
+            wheel.PointAtSlot(1);
+            Check(wheel.Highlighted == 1, $"2 番目の方向へ向けると 2 番目を指す（{wheel.Highlighted}）");
+            int started = -1;
+            System.Action<int, float> onStarted = (i, _) => started = i;
+            emote.EmoteStarted += onStarted;
+            Check(wheel.Confirm(), "決定するとエモートを要求できる");
+            Check(!PCEmoteWheel.IsOpen, "決定するとメニューが閉じる");
+            yield return WaitUntil(() => started >= 0, 3f);
+            emote.EmoteStarted -= onStarted;
+            Check(started == 1, $"メニューで選んだエモートが再生される（{started}）");
+            yield return new WaitForSeconds(0.2f);
+            string state1 = emote.Set.StateNameOf(1);
+            Check(!emote.IsPlaying || animator.GetCurrentAnimatorStateInfo(0).IsName(state1) || animator.GetNextAnimatorStateInfo(0).IsName(state1), "Animator が選んだエモートのステートにいる");
+            emote.RequestStop();
+            yield return WaitUntil(() => !emote.IsPlaying, 3f);
+            Check(!emote.IsPlaying, "止められる");
+
+            // 何も指さずに閉じると再生しない
+            wheel.Open();
+            Check(!wheel.Confirm() && !PCEmoteWheel.IsOpen, "真ん中のまま決定すると何もせずに閉じる");
         }
 
         // ---------------- Puzzles ----------------
@@ -325,11 +384,11 @@ namespace Babel.Testing
             if (host == null || hub == null) { Check(false, "RedBridge が無い（T03 で実行）"); yield break; }
             var bridge = host.transform.Find("Bridge").gameObject;
             Check(!bridge.activeSelf, "赤を押す前は橋が無い");
-            hub.DebugSetHeld(ColorId.Red, true);
+            hub.DebugSetHeld(C(host.transform, ColorId.Red), true);
             yield return new WaitForSeconds(0.3f);
-            Check(hub.IsHeld(ColorId.Red), "赤の押下が同期される");
+            Check(hub.IsHeld(C(host.transform, ColorId.Red)), "赤の押下が同期される");
             Check(bridge.activeSelf, "赤を押している間は橋が出る");
-            hub.DebugSetHeld(ColorId.Red, false);
+            hub.DebugSetHeld(C(host.transform, ColorId.Red), false);
             yield return new WaitForSeconds(0.3f);
             Check(!bridge.activeSelf, "離すと橋が消える");
         }
@@ -344,10 +403,10 @@ namespace Babel.Testing
             PuzzleStateStore.Instance.RequestInteract(button);
             yield return new WaitForSeconds(0.3f);
             Check(button.IsOn && !gate.IsOn, "ボタンだけでは開かない（AND）");
-            hub.DebugSetHeld(ColorId.Red, true);
+            hub.DebugSetHeld(C(host.transform, ColorId.Red), true);
             yield return new WaitForSeconds(0.3f);
             Check(gate.IsOn, "ボタン + 赤で開く");
-            hub.DebugSetHeld(ColorId.Red, false);
+            hub.DebugSetHeld(C(host.transform, ColorId.Red), false);
             yield return new WaitForSeconds(0.3f);
             Check(!gate.IsOn, "赤を離すと閉じる");
         }
@@ -376,7 +435,9 @@ namespace Babel.Testing
         int FirstPathSlot()
         {
             var inv = VRInventory.Instance;
-            for (int i = 0; i < inv.Count; i++) if (Game.Catalog.Get(inv[i]) is PathPieceDefinition) return i;
+            // 追加オブジェクトは支えが要るので、どこにでも置ける道を選ぶ。形の小さい固定の道を優先する（生成の道は最大 10m あり、コースの足場と重なりやすい）
+            for (int i = 0; i < inv.Count; i++) if (Game.Catalog.Get(inv[i]) is PathPieceDefinition and not AttachmentDefinition and not GeneratedPieceDefinition) return i;
+            for (int i = 0; i < inv.Count; i++) if (Game.Catalog.Get(inv[i]) is PathPieceDefinition and not AttachmentDefinition) return i;
             return -1;
         }
 
@@ -391,11 +452,21 @@ namespace Babel.Testing
             Action<PlacementResult> onAnswer = r => answered = (int)r;
             inv.RequestAnswered += onAnswer;
 
-            // コースから離れた場所（置ける場所に制限は無い）
+            // 置ける高さ: 今の復帰先から次のチェックポイントまで
+            Check(PlacementRules.TryGetHeightRange(out float low, out float high), "ゲーム中は置ける高さの範囲がある");
             int slot = FirstPathSlot();
+            var def = Game.Catalog.Get(inv[slot]) as PathPieceDefinition;
+            var far = Game.Track.Center + new Vector3(30f, 0f, 30f);
+            Check(PlacementRules.Validate(def, inv.VariantAt(slot), new Vector3(far.x, low - 20f, far.z), Quaternion.identity) == PlacementResult.OutOfHeightRange,
+                "復帰先のチェックポイントより下には置けない");
+            if (!float.IsPositiveInfinity(high))
+                Check(PlacementRules.Validate(def, inv.VariantAt(slot), new Vector3(far.x, high + 20f, far.z), Quaternion.identity) == PlacementResult.OutOfHeightRange,
+                    "次のチェックポイントより上には置けない");
+
+            // コースから水平に離れた場所（高さが範囲内なら水平方向の制限は無い）
             int before = registry.Count;
             answered = -1;
-            RequestPlace(slot, Game.Track.Center + new Vector3(30f, 10f, 30f), 0);
+            RequestPlace(slot, new Vector3(far.x, low + 0.5f, far.z), 0);
             yield return new WaitForSeconds(0.4f);
             Check(answered == (int)PlacementResult.Ok, $"コースから離れた場所にも置ける ({(PlacementResult)answered})");
             Check(registry.Count == before + 1, "離れた場所に置いた道も増える");
@@ -485,11 +556,11 @@ namespace Babel.Testing
             if (registry.Count == 0) { Check(false, "壊す道が無い"); yield break; }
             int target = registry.Instances.Keys.Last();
             int before = registry.Count;
-            int destroyersBefore = inv.ToList().Count(id => Game.Catalog.Get(id) is DestroyerDefinition);
+            int destroyersBefore = inv.ToList().Count(it => Game.Catalog.Get(it.itemId) is DestroyerDefinition);
             inv.RequestDestroy(slot, inv[slot], target);
             yield return new WaitForSeconds(0.4f);
             Check(registry.Count == before - 1 && !registry.Instances.ContainsKey(target), "狙った道が消える");
-            int destroyersAfter = inv.ToList().Count(id => Game.Catalog.Get(id) is DestroyerDefinition);
+            int destroyersAfter = inv.ToList().Count(it => Game.Catalog.Get(it.itemId) is DestroyerDefinition);
             Check(destroyersAfter == destroyersBefore - 1, "破壊アイテムは使うと 1 つ消える");
         }
 
@@ -499,6 +570,7 @@ namespace Babel.Testing
         {
             if (Game.Mode != GameMode.Normal) { Check(false, "通常モードのシーンで実行"); yield break; }
             CheckSpiral();
+            PersonalRecords.Clear(GameMode.Normal);
             Game.SendDebugCommand(DebugCommand.Restart);
             yield return new WaitForSeconds(0.5f);
             var inv = VRInventory.Instance;
@@ -535,6 +607,9 @@ namespace Babel.Testing
             PC.Teleport(Game.Track.goal.transform.position + Vector3.up * 0.2f, Quaternion.identity);
             yield return new WaitForSeconds(0.8f);
             Check(Game.State == GameState.Cleared, "ゴールでクリア");
+            var best = PersonalRecords.Best(GameMode.Normal);
+            Check(best != null && PersonalRecords.LastIsNew && System.Math.Abs(best.time - Game.ElapsedSeconds) < 0.5,
+                $"初めてのクリアは自己ベストとして保存される（{(best != null ? VRStatusDisplay.FormatTime(best.time) : "なし")} / {VRStatusDisplay.FormatTime(Game.ElapsedSeconds)}）");
             Game.SendDebugCommand(DebugCommand.Restart);
             yield return new WaitForSeconds(0.6f);
             Check(Game.State == GameState.Playing && Game.CurrentCheckpoint == -1, "リスタートで最初から");
@@ -624,7 +699,10 @@ namespace Babel.Testing
             if (Game.Rules.stuckTimeout <= 40f)
             {
                 Game.SendDebugCommand(DebugCommand.ClearInventory);
-                float t = 0;
+                yield return new WaitForSeconds(0.5f);
+                var vrStatus = FindFirstObjectByType<VRStatusDisplay>();
+                if (vrStatus != null) Check(vrStatus.IsStuckGaugeShowing, "アイテム切れの間は VR に詰みまでのゲージが出る");
+                float t = 0.5f;
                 while (Game.State == GameState.Playing && t < Game.Rules.stuckTimeout + 3f) { t += Time.deltaTime; yield return null; }
                 Check(Game.State == GameState.GameOver, $"アイテム切れで {Game.Rules.stuckTimeout} 秒動けないとゲームオーバー（{t:0.0}s）");
                 yield return new WaitForSeconds(Game.Rules.gameOverDelay + 0.6f);
@@ -647,10 +725,19 @@ namespace Babel.Testing
             deck.transform.position = high + Vector3.down * 0.25f;
             deck.transform.localScale = new Vector3(4f, 0.5f, 4f);
             Destroy(deck, 30f);
+            int riseEvents = 0;
+            void OnRise() => riseEvents++;
+            RisingFloor.RiseStarted += OnRise;
+            var hud = FindFirstObjectByType<PCHud>();
+            Check(hud == null || !hud.IsRiseWarningShowing, "上昇前は警告が出ていない");
             PC.Teleport(high + Vector3.up * 0.2f, Quaternion.identity);
             float t = 0;
             while (!floor.IsActive && t < 4f) { t += Time.deltaTime; yield return null; }
+            yield return null;
+            RisingFloor.RiseStarted -= OnRise;
             Check(floor.IsActive, $"最高到達高さ {Game.Rules.risingStartHeight}m 超えで上昇開始（高さ {Game.MaxHeight:0.0}m）");
+            Check(riseEvents == 1, $"上昇開始の通知が 1 回だけ来る（{riseEvents} 回）");
+            Check(hud == null || hud.IsRiseWarningShowing, "上昇開始で PC の画面に警告が出る");
             Check(floor.Height < PC.transform.position.y - Game.Rules.risingStartDepth + 1f, $"開始位置は {Game.Rules.risingStartDepth}m 下（{PC.transform.position.y - floor.Height:0.0}m 下）");
 
             float h1 = floor.Height;

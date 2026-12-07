@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 0}
+  m_Name: 64_InvisibleFloor
+  m_EditorClassIdentifier: Assembly-CSharp:Babel.Gameplay:InvisibleFloorDefinition
+  id: 64
+  displayName: "\u898B\u3048\u306A\u3044\u5E8A"
+  capsuleColor: {r: 0.4, g: 0.85, b: 0.75, a: 1}
+  weight: 1
+  prefab: {fileID: 0}
+  miniature: {fileID: 0}
+  difficulty: 3
+  climbable: 0
+  style: 2
+  requiresVR: 1
+  boundsCenter: {x: 0, y: 0.25, z: 0}
+  boundsSize: {x: 2, y: 0.5, z: 4}
+  randomizeVariant: 0
+  skin: {fileID: 11400000, guid: 509f84ed7adaa544cbd28ce36aa03d34, type: 2}
+  abilities: {fileID: 11400000, guid: 17a2287574e52e24f9d97375c6579bf8, type: 2}
+  canBeClimbable: 0
+  canBeFlat: 1
+  maxSize: {x: 10, y: 5, z: 12}
+  sideStepChance: 0.4
+  gapChance: 0.15
+  maxStraight: 2
+  jumpMargin: 1.3
+  maxRows: 9

@@ -254,7 +254,7 @@ namespace Babel.Testing
             Check(PlayerCount() == 1, $"{what}: 残ったのは自分だけ（{PlayerCount()}）");
             Check(lobby.Phase == LobbyPhase.Connected, $"{what}: ロビーは待機の状態（{lobby.Phase}）");
             var (ready, reason) = LobbyController.EvaluateStart();
-            Check(!ready && reason.Contains("待っています"), $"{what}: 開始ボタンは相手待ち（{reason}）");
+            Check(!ready && reason == "待機中", $"{what}: 開始ボタンは相手待ち（{reason}）");
             Check(NetworkGameManager.HasGameAuthority, $"{what}: 残った自分が部屋の主になっている");
             var list = ActiveLobbyList();
             if (list != null)

@@ -91,6 +91,10 @@ PrefabInstance:
         type: 3}
       insertIndex: -1
       addedObject: {fileID: 3610490938510943853}
+    - targetCorrespondingSourceObject: {fileID: 7051135093805476626, guid: dafe7cac5c04ac545804dcee94719377,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8084235998368647631}
   m_SourcePrefab: {fileID: 100100000, guid: dafe7cac5c04ac545804dcee94719377, type: 3}
 --- !u!1 &2304224397426727060 stripped
 GameObject:
@@ -125,8 +129,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRInventoryView
   m_Radius: 0.42
   m_WaistRatio: 0.58
-  m_ArcHalfAngle: 80
+  m_ArcHalfAngle: 40
   m_CapsuleSize: 0.13
+  m_Rows: 2
+  m_RowSpacing: 0.14
+  m_RowRise: 0.08
+  m_CollapsedRadius: 0.26
+  m_CollapsedScale: 0.35
+  m_ExpandDistance: 0.22
+  m_CollapseDistance: 0.34
+  m_ExpandSpeed: 12
   m_MiniatureSize: 0.08
   m_YawFollowSpeed: 4
   m_ReturnRadius: 0.2
@@ -165,6 +177,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRCourseFollower
   m_MatchPCFootHeight: 1
+  m_FacePC: 1
 --- !u!114 &4506481778107616841
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -181,6 +194,7 @@ MonoBehaviour:
   m_Down: 0.45
   m_FollowSpeed: 3
   m_MessageSeconds: 4
+  m_RiseWarningSeconds: 3.5
 --- !u!114 &3610490938510943853
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -193,3 +207,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4dc662c9bc5c14640b51bc7c23481e9f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRPlayerScale
+--- !u!114 &8084235998368647631
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2304224397426727060}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8dcea65308458c046bba81a3eb6bbf91, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.VRSettingsMenu
+  m_Distance: 0.8
+  m_Down: 0.1
+  m_MetersPerPixel: 0.0007
+  m_ToggleBinding: <XRController>{LeftHand}/{MenuButton}
+  m_HeightOffsetRange: {x: -0.6, y: 0.4}

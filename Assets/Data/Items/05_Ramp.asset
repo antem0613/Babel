@@ -13,12 +13,15 @@ MonoBehaviour:
   m_Name: 05_Ramp
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 5
-  displayName: "\u3055\u304B"
+  displayName: "\u5742\uFF08\u65E7\uFF09"
   capsuleColor: {r: 0.95, g: 0.92, b: 0.85, a: 1}
-  weight: 1
+  weight: 0
   prefab: {fileID: 2272038874210436563, guid: 7a942952572d16e4b800995192f18cf0, type: 3}
   miniature: {fileID: 0}
   difficulty: 1
+  climbable: 1
+  style: 0
   requiresVR: 0
   boundsCenter: {x: 0, y: 1, z: 0}
   boundsSize: {x: 2, y: 2, z: 4.3}
+  randomizeVariant: 0

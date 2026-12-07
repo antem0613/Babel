@@ -4,8 +4,9 @@ using UnityEngine.InputSystem;
 namespace Babel.Gameplay
 {
     /// <summary>
-    /// エモートの入力（1〜4 キー / 十字キー）と、再生中の三人称カメラ。PC のローカルリグに付ける。
+    /// エモート再生中の三人称カメラと、動いたときの取りやめ。PC のローカルリグに付ける。
     /// 一人称だと自分のエモートが見えないので、再生中だけカメラを後ろへ引く。
+    /// エモートを選ぶのは <see cref="PCEmoteWheel"/>（ラジアルメニュー）。
     /// </summary>
     [RequireComponent(typeof(PCPlayerController))]
     public class PCEmoteInput : MonoBehaviour
@@ -15,17 +16,7 @@ namespace Babel.Gameplay
         [Tooltip("再生中に移動キーを押したらエモートを止める")]
         [SerializeField] bool m_CancelOnMove = true;
 
-        static readonly string[][] k_Bindings =
-        {
-            new[] { "<Keyboard>/1", "<Gamepad>/dpad/up" },
-            new[] { "<Keyboard>/2", "<Gamepad>/dpad/right" },
-            new[] { "<Keyboard>/3", "<Gamepad>/dpad/down" },
-            new[] { "<Keyboard>/4", "<Gamepad>/dpad/left" },
-        };
-
         PCPlayerController m_Controller;
-        InputAction[] m_Actions;
-        InputAction m_MoveProbe;
         Transform m_Camera;
         Vector3 m_CameraHomeLocal;
         Quaternion m_CameraHomeRot;
@@ -38,45 +29,16 @@ namespace Babel.Gameplay
         void Awake()
         {
             m_Controller = GetComponent<PCPlayerController>();
-            m_Actions = new InputAction[k_Bindings.Length];
-            for (int i = 0; i < k_Bindings.Length; i++)
-            {
-                int index = i;
-                var a = new InputAction($"Emote{i + 1}", InputActionType.Button);
-                foreach (var b in k_Bindings[i]) a.AddBinding(b);
-                a.performed += _ => Trigger(index);
-                m_Actions[i] = a;
-            }
-            m_MoveProbe = new InputAction("EmoteMoveProbe", InputActionType.Button);
-            foreach (var key in new[] { "w", "a", "s", "d", "space" }) m_MoveProbe.AddBinding($"<Keyboard>/{key}");
-            m_MoveProbe.AddBinding("<Gamepad>/leftStick");
-            m_MoveProbe.AddBinding("<Gamepad>/buttonSouth");
-        }
-
-        void OnEnable()
-        {
-            foreach (var a in m_Actions) a.Enable();
-            m_MoveProbe.Enable();
         }
 
         void OnDisable()
         {
-            foreach (var a in m_Actions) a.Disable();
-            m_MoveProbe.Disable();
             SetThirdPerson(false);
         }
 
         void OnDestroy()
         {
-            foreach (var a in m_Actions) a.Dispose();
-            m_MoveProbe.Dispose();
             Bind(null);
-        }
-
-        void Trigger(int index)
-        {
-            var emote = PCEmoteController.Local;
-            if (emote != null) emote.Request(index);
         }
 
         void Bind(PCEmoteController controller)
@@ -122,7 +84,7 @@ namespace Babel.Gameplay
             Bind(PCEmoteController.Local);
 
             // 動き始めたらエモートを止める
-            if (m_ThirdPerson && m_CancelOnMove && m_MoveProbe.IsPressed() && m_Bound != null)
+            if (m_ThirdPerson && m_CancelOnMove && (PCControls.Move.IsPressed() || PCControls.Jump.IsPressed()) && m_Bound != null)
                 m_Bound.RequestStop();
         }
 

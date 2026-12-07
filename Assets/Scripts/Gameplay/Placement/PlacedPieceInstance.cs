@@ -7,11 +7,12 @@ namespace Babel.Gameplay
     {
         public int Uid { get; internal set; }
         public int ItemId { get; internal set; }
+        public int Variant { get; internal set; }
         public int Section { get; internal set; }
         public PathPieceDefinition Definition { get; internal set; }
 
         public static PlacedPieceInstance FromCollider(Collider c) => c != null ? c.GetComponentInParent<PlacedPieceInstance>() : null;
 
-        public Bounds LocalBounds => Definition != null ? Definition.LocalBounds : new Bounds(Vector3.zero, Vector3.one);
+        public Bounds LocalBounds => Definition != null ? Definition.GetBounds(Variant) : new Bounds(Vector3.zero, Vector3.one);
     }
 }

@@ -13,12 +13,15 @@ MonoBehaviour:
   m_Name: 08_MovingFloor
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 8
-  displayName: "\u3046\u3054\u304F\u3086\u304B"
+  displayName: "\u52D5\u304F\u5E8A"
   capsuleColor: {r: 0.55, g: 0.8, b: 1, a: 1}
   weight: 1
   prefab: {fileID: 2233457205647604654, guid: f35d6ddfd582ce14d93c2bb828373828, type: 3}
   miniature: {fileID: 0}
   difficulty: 2
+  climbable: 0
+  style: 1
   requiresVR: 0
   boundsCenter: {x: 0, y: 0.25, z: 0}
-  boundsSize: {x: 2, y: 0.5, z: 7}
+  boundsSize: {x: 2, y: 0.5, z: 8.5}
+  randomizeVariant: 0

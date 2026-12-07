@@ -16,6 +16,7 @@ namespace Babel.Testing
     /// <item><c>-babelLobbyTest joincode:XXXX</c>: コードで入り、同じロールなら断られることを確かめる</item>
     /// <item><c>-babelLobbyTest leave:host|join|lanhost|lanjoin:IP</c>: 待機画面とゲーム中にログアウトし、戻り先を確かめる</item>
     /// <item><c>-babelLobbyTest stay:host|join|lanhost|lanjoin:IP</c>: 相手がログアウトしたときの残った側を確かめる</item>
+    /// <item><c>-babelLobbyTest waitrejoin:host|lanhost</c> / <c>crash:join|lanjoin:IP</c> / <c>rejoin</c>: ゲーム中のクラッシュからの戻り（LobbyTestDriver.Crash.cs）</item>
     /// </list>
     /// 同じ PC で 2 つ動かすときは認証を分けるため <c>-PlayerArg:2</c> を付ける。エディタからは TestHooks.LobbyTest で始める。
     /// 結果は "[LobbyTest] PASS/FAIL" とログに出る。
@@ -97,6 +98,10 @@ namespace Babel.Testing
             else if (m_Mode.StartsWith("joincode:")) yield return JoinByCodeExpectRejected(m_Mode.Substring("joincode:".Length));
             else if (m_Mode.StartsWith("leavegame:")) yield return Leaver(m_Mode.Substring("leavegame:".Length), gameOnly: true);
             else if (m_Mode.StartsWith("staygame:")) yield return Stayer(m_Mode.Substring("staygame:".Length), gameOnly: true);
+            else if (m_Mode.StartsWith("crash:")) yield return Crasher(m_Mode.Substring("crash:".Length));
+            else if (m_Mode.StartsWith("close:")) yield return Crasher(m_Mode.Substring("close:".Length), closeWindow: true);
+            else if (m_Mode == "rejoin") yield return Rejoiner();
+            else if (m_Mode.StartsWith("waitrejoin:")) yield return WaitRejoin(m_Mode.Substring("waitrejoin:".Length));
             else if (m_Mode.StartsWith("leave:")) yield return Leaver(m_Mode.Substring("leave:".Length));
             else if (m_Mode.StartsWith("stay:")) yield return Stayer(m_Mode.Substring("stay:".Length));
             else Check(false, $"不明なモード {m_Mode}");

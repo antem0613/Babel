@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f80fb078c2fcf0347b2e7cce7107b02a, type: 3}
+  m_Name: 51_Zipline
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.ZiplineDefinition
+  id: 51
+  displayName: "\u30B8\u30C3\u30D7\u30E9\u30A4\u30F3"
+  capsuleColor: {r: 1, g: 0.85, b: 0.55, a: 1}
+  weight: 1
+  prefab: {fileID: 4380940256875194535, guid: 2d4d83ba27e551241b02dd737c5f1d98, type: 3}
+  miniature: {fileID: 0}
+  difficulty: 3
+  climbable: 0
+  style: 1
+  requiresVR: 0
+  boundsCenter: {x: 0, y: 1.8, z: 0}
+  boundsSize: {x: 1.4, y: 3.6, z: 0.3}
+  randomizeVariant: 0
+  anchors:
+  - {x: 0, y: 0, z: 0}
+  supportDistance: 0.4
+  minLength: 5
+  maxLength: 16
+  minSlope: 3
+  maxSlope: 30
+  socketSnapRadius: 2
+  cableHeight: 3
+  cableMaterial: {fileID: 2100000, guid: 865f203504afed245a16fdea95dae5bf, type: 2}
+  startSpeed: 3
+  acceleration: 6
+  maxSpeed: 10

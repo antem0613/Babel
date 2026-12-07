@@ -97,3 +97,11 @@ InitTestScene*.unity*
 
 # Auto-generated scenes by play mode tests
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
+
+# Paid Asset Store packages (not redistributable; install from the Asset Store)
+/[Aa]ssets/HighlightPlus/
+/[Aa]ssets/HighlightPlus.meta
+/[Aa]ssets/HighlightPlusBundle/
+/[Aa]ssets/HighlightPlusBundle.meta
+/[Aa]ssets/Plugins/Easy Save 3/
+/[Aa]ssets/Plugins/Easy Save 3.meta

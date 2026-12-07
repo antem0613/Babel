@@ -22,6 +22,8 @@ namespace Babel.Gameplay
         [Min(0.5f)] public float period = 4f;
         [Tooltip("HoldToEnd の速さ、PingPong で off のとき始点へ戻る速さ (m/s)")]
         public float speed = 2f;
+        [Tooltip("PingPong の往復のずらし（0〜1 周期）。同じ周期の床を順番に動かすのに使う")]
+        [Range(0f, 1f)] public float phase;
 
         Vector3 m_StartLocal;
         bool m_Initialized;
@@ -53,7 +55,7 @@ namespace Babel.Gameplay
             if (mode == Mode.PingPong && on)
             {
                 // 0→1→0 を period 秒で往復（滑らかに）
-                double phase = (Now % period) / period;
+                double phase = ((Now / period) + this.phase) % 1.0;
                 float t = 0.5f - 0.5f * Mathf.Cos((float)(phase * 2.0 * Mathf.PI));
                 var target = m_StartLocal + travel * t;
                 // 信号で動き始めたときに瞬間移動しないよう、離れていれば寄せる

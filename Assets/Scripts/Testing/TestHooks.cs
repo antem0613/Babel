@@ -368,12 +368,39 @@ namespace Babel.Testing
             return $"no active Near-Far interactor for {hand}";
         }
 
-        /// <summary>run &lt;シナリオ名|all&gt; — <see cref="ScenarioRunner"/> を実行。</summary>
+        /// <summary>
+        /// settings [open|close] [タブの名前] — 設定画面（PC / VR のどちらか今のリグの方）を開く・閉じる・タブを切り替える。
+        /// 返すのは開いているかと、表示中のタブ。
+        /// </summary>
+        public static string Settings(string[] args)
+        {
+            var pc = Object.FindFirstObjectByType<PCSettingsMenu>();
+            var vr = Object.FindFirstObjectByType<VRSettingsMenu>();
+            if (pc == null && vr == null) return "no settings menu";
+            if (args.Length > 0 && (args[0] == "open" || args[0] == "close"))
+            {
+                bool open = args[0] == "open";
+                if (pc != null) pc.SetOpen(open); else vr.SetOpen(open);
+            }
+            var panel = pc != null ? pc.Panel : vr.Panel;
+            if (args.Length > 1 && panel != null && !panel.Show(string.Join(" ", args, 1, args.Length - 1))) return $"no tab '{args[1]}'";
+            bool isOpen = pc != null ? PCSettingsMenu.IsOpen : vr.IsOpen;
+            return $"{(pc != null ? "pc" : "vr")} open={isOpen} tab={(panel != null && panel.Current != null ? panel.Current.Title : "-")} cursor={Cursor.lockState}";
+        }
+
+        /// <summary>run &lt;シナリオ名 [シナリオ名...]|all&gt; — <see cref="ScenarioRunner"/> を実行。複数なら順に続けて実行。</summary>
         public static string Run(string[] args)
         {
             var r = ScenarioRunner.Instance;
             if (r == null) return "no ScenarioRunner in scene";
-            return r.Run(args.Length > 0 ? args[0] : "all");
+            return r.Run(args.Length > 0 ? string.Join(",", args) : "all");
+        }
+
+        /// <summary>rejoinprompt [部屋の名前] — ロビーに「戻りますか？」を出す（見た目の確認用）。</summary>
+        public static string RejoinPrompt(string[] args)
+        {
+            LobbyController.Instance.DebugShowRejoinPrompt(args.Length > 0 ? string.Join(" ", args) : "テストの部屋");
+            return $"phase={LobbyController.Instance.Phase}";
         }
 
         /// <summary>シナリオの実行状況。</summary>
@@ -399,6 +426,38 @@ namespace Babel.Testing
             var e = PCEmoteController.Local;
             if (e == null) return "no local emote controller";
             return e.Request(I(args[0])) ? $"emote {args[0]} requested" : "rejected";
+        }
+
+        /// <summary>PC のカメラの中央の先にピンを立てる（見た目の確認用）。</summary>
+        public static string Ping(string[] args)
+        {
+            var p = PCPingController.Local;
+            if (p == null) return "no local ping controller";
+            // 引数があれば、PC の前方その距離の床に向けて立てる（例: Ping 6）
+            if (args.Length > 0 && PCPlayerController.Local != null)
+            {
+                var cam = PCPlayerController.Local.TargetCamera.transform;
+                var flat = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized;
+                var target = cam.position + flat * F(args[0]) + Vector3.down * 3f;
+                if (p.FindTarget(new Ray(cam.position, (target - cam.position).normalized), out var pt, out var n) )
+                {
+                    p.PlaceLocal(pt, n, true);
+                    return $"placed at {pt}";
+                }
+                return "no surface";
+            }
+            return p.RequestFromCamera() ? $"pinged (pins={p.Pins.Count})" : "rejected";
+        }
+
+        /// <summary>エモートのラジアルメニューを開いて、指定した位置の項目を指す（見た目の確認用）。引数なしで閉じる。</summary>
+        public static string EmoteWheel(string[] args)
+        {
+            var wheel = Object.FindFirstObjectByType<PCEmoteWheel>();
+            if (wheel == null) return "no emote wheel";
+            if (args.Length == 0) { wheel.Close(); return "closed"; }
+            wheel.Open();
+            wheel.PointAtSlot(I(args[0]));
+            return $"open highlighted={wheel.Highlighted}";
         }
 
         public static string Jump(string[] args)
@@ -519,6 +578,55 @@ namespace Babel.Testing
             pos.y = pc.transform.position.y - 0.5f;
             inv.DebugPlaceFirst(pos, (byte)(Mathf.RoundToInt(pc.transform.eulerAngles.y / 90f) & 3));
             return "debug place requested";
+        }
+
+        /// <summary>
+        /// invhand [expand スロット|away|track] — 右手のトラッキングを止めて、腰のカプセル（広げたときの位置）へ伸ばす / 前へ離す。
+        /// track でトラッキングに戻す。インベントリの縮小・展開を見る用。
+        /// </summary>
+        public static string InvHand(string[] args)
+        {
+            var origin = Object.FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            var view = origin != null ? origin.GetComponent<VRInventoryView>() : null;
+            if (view == null) return "no VRInventoryView (VR role in a game scene)";
+            UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor right = null;
+            foreach (var n in origin.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>())
+                if (n.transform.parent.name.Contains("Right")) right = n;
+            if (right == null) return "no right hand";
+            var hand = right.transform.parent;
+            string mode = args.Length > 0 ? args[0] : "expand";
+            foreach (var mb in hand.GetComponents<MonoBehaviour>())
+                if (mb.GetType().Name.Contains("TrackedPoseDriver")) mb.enabled = mode == "track";
+            if (mode == "track") return "tracking restored";
+            var head = origin.Camera.transform;
+            float scale = VRPlayerScale.Of(origin.transform);
+            var target = mode == "away"
+                ? head.position + Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized * 1.2f * scale
+                : view.ExpandedSlotPosition(args.Length > 1 ? I(args[1]) : 0);
+            hand.position += target - right.transform.position;
+            return $"hand at {Fmt(right.transform.position)} expansion {view.Expansion:0.00}";
+        }
+
+        /// <summary>
+        /// headcam [pitch|off] — VR の頭の位置から、自分のアバターを映さない設定で、指定の角度だけ下を向いて映すカメラを置く。
+        /// </summary>
+        public static string HeadCam(string[] args)
+        {
+            var existing = GameObject.Find("Test Head Camera");
+            if (args.Length > 0 && args[0] == "off") { if (existing != null) Object.Destroy(existing); return "removed"; }
+            var origin = Object.FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            if (origin == null) return "no XR Origin";
+            var head = origin.Camera;
+            var go = existing != null ? existing : new GameObject("Test Head Camera");
+            if (!go.TryGetComponent<Camera>(out var cam)) cam = go.AddComponent<Camera>();
+            cam.CopyFrom(head);
+            cam.depth = 100;
+            cam.stereoTargetEye = StereoTargetEyeMask.None;
+            cam.fieldOfView = args.Length > 1 ? F(args[1]) : 90f;
+            float pitch = args.Length > 0 ? F(args[0]) : 50f;
+            var flat = Vector3.ProjectOnPlane(head.transform.forward, Vector3.up).normalized;
+            go.transform.SetPositionAndRotation(head.transform.position, Quaternion.LookRotation(flat) * Quaternion.Euler(pitch, 0f, 0f));
+            return $"head cam pitch {pitch}";
         }
     }
 }

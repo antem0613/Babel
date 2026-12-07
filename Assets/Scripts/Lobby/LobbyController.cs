@@ -19,6 +19,8 @@ public enum LobbyPhase
     Connected,
     /// <summary>接続に失敗した（理由は <see cref="LobbyController.FailureText"/>）</summary>
     Failed,
+    /// <summary>接続が切れた部屋に戻るかを聞いている（文は <see cref="LobbyController.RejoinPromptText"/>）</summary>
+    RejoinPrompt,
 }
 
 /// <summary>一覧に出す部屋 1 つ分。オンラインの部屋（<see cref="Session"/>）か、同じネットワークの LAN の部屋（<see cref="Lan"/>）。</summary>
@@ -45,8 +47,9 @@ public readonly struct LobbyEntry
         Session = null;
         Lan = lan;
         IsLan = true;
-        Joinable = lan.Joinable;
-        Note = lan.InGame ? "ゲーム中" : lan.Players >= lan.MaxPlayers ? "満員" : "";
+        bool sameBuild = BuildIdentity.IsCompatible(lan.Build);
+        Joinable = lan.Joinable && sameBuild;
+        Note = !sameBuild ? BuildIdentity.MismatchText : lan.Players >= lan.MaxPlayers ? "満員" : lan.InGame ? "ゲーム中" : "";
     }
 
     public string Name => IsLan ? Lan.Name : Session?.Name ?? "";
@@ -65,6 +68,20 @@ public class LobbyController : MonoBehaviour
     const string k_NameKey = "Babel.PlayerName";
     const float k_AutoRefreshTime = 5f;
     const float k_RefreshCooldown = 0.5f;
+    /// <summary>接続が切れたあと、同じ部屋への入り直しを試し続ける秒数</summary>
+    const float k_RejoinWindow = 90f;
+    const float k_RejoinAttemptTimeout = 15f;
+    const float k_RejoinInterval = 3f;
+    /// <summary>入っていた部屋の記録（端末に保存）。クラッシュや電源断のあとに起動し直しても戻れるように</summary>
+    const string k_LastRoomKeyBase = "Babel.LastRoom";
+    /// <summary>同じ PC で複数起動したとき（-PlayerArg:N）に記録が混ざらないよう、保存先を分ける。</summary>
+    static string k_LastRoomKey => k_LastRoomKeyBase + MultiplayAuthentification.GetPlayerIDArg();
+    /// <summary>記録を書き直す間隔（最後に部屋にいた時刻）</summary>
+    const float k_LastRoomTouchInterval = 15f;
+    /// <summary>最後に部屋にいてからこの秒数を過ぎた記録は使わない（部屋がもうない見込みが高い）</summary>
+    const double k_LastRoomTtl = 15 * 60;
+    /// <summary>自分から抜けるとき、相手への知らせが届くのを待つ秒数</summary>
+    const float k_LeaveNoticeDelay = 0.3f;
 
     static LobbyController s_Instance;
 
@@ -129,6 +146,35 @@ public class LobbyController : MonoBehaviour
     /// <summary>今の部屋に LAN のクライアントとして入っている（ホストが抜けると部屋がなくなる）</summary>
     bool m_LanClient;
 
+    /// <summary>最後に入っていた部屋（接続が切れたときに入り直すため）。端末にも保存する</summary>
+    [Serializable]
+    struct LastRoom
+    {
+        public bool valid;
+        public bool lan;
+        public string sessionId;
+        public string name;
+        public string address;
+        public ushort port;
+        public int role;
+        /// <summary>最後にその部屋にいた時刻（UTC の秒）</summary>
+        public long lastSeen;
+        /// <summary>最後に見たとき、ゲーム中だった</summary>
+        public bool inGame;
+    }
+    LastRoom m_LastRoom;
+    float m_NextTouch;
+    bool m_StartupChecked;
+
+    /// <summary>戻るかを聞く文（<see cref="LobbyPhase.RejoinPrompt"/> のとき）。</summary>
+    public string RejoinPromptText { get; private set; } = "";
+    Coroutine m_Rejoin;
+    /// <summary>入り直しの今回の試みが失敗した（部屋に入れなかった）</summary>
+    bool m_RejoinAttemptFailed;
+
+    /// <summary>接続が切れて、同じ部屋に入り直そうとしている途中。</summary>
+    public bool IsRejoining => m_Rejoin != null;
+
     void Awake()
     {
         if (s_Instance != null && s_Instance != this)
@@ -147,6 +193,10 @@ public class LobbyController : MonoBehaviour
         NetworkGameManager.Connected.Subscribe(OnConnectedChanged);
         Phase = NetworkGameManager.Connected.Value ? LobbyPhase.Connected : LobbyPhase.Browsing;
     }
+
+    // ウィンドウを閉じて終えたときは、接続が切れたのと同じ扱いにする（部屋の記録を残し、相手は戻りを待つ）。
+    // 自分から抜けた扱いにするのは、メニューの「ルームを出る」「ゲームを終了」だけ
+    bool m_QuitApproved;
 
     void OnDestroy()
     {
@@ -171,6 +221,9 @@ public class LobbyController : MonoBehaviour
                 m_HookedManager.OnConnectionFailedAction += OnFailed;
             }
         }
+
+        CheckSavedRoomOnStartup();
+        TouchLastRoom();
 
         // 一覧を表示している画面があるあいだだけ自動で取り直す
         if (m_Browsers > 0 && Phase == LobbyPhase.Browsing && Time.unscaledTime >= m_NextAutoRefresh)
@@ -204,6 +257,12 @@ public class LobbyController : MonoBehaviour
 
     void OnFailed(string reason)
     {
+        // 入り直しの途中の失敗は、次の試みに回す（失敗の画面は出さない）
+        if (IsRejoining)
+        {
+            m_RejoinAttemptFailed = true;
+            return;
+        }
         Fail(reason);
     }
 
@@ -225,6 +284,12 @@ public class LobbyController : MonoBehaviour
             m_LanClient = NetworkGameManager.CurrentSessionType == SessionType.LocalOnly && nm != null && !nm.IsServer;
             if (!string.IsNullOrEmpty(NetworkGameManager.ConnectedRoomName.Value))
                 RoomLabel = NetworkGameManager.ConnectedRoomName.Value;
+            RememberRoom();
+            if (m_Rejoin != null)
+            {
+                StopCoroutine(m_Rejoin);
+                m_Rejoin = null;
+            }
             SetPhase(LobbyPhase.Connected);
         }
         else if (Phase == LobbyPhase.Connected)
@@ -232,16 +297,211 @@ public class LobbyController : MonoBehaviour
             if (m_LeavingByChoice || !Application.isPlaying)
             {
                 m_LeavingByChoice = false;
+                ForgetRoom();
                 SetPhase(LobbyPhase.Browsing);
+            }
+            else if (NetworkManager.Singleton != null && NetworkManager.Singleton.DisconnectReason == k_HostClosedReason)
+            {
+                // ホストが部屋を閉じた。入り直さない
+                // （Netcode は通信が止まっただけでも「[Disconnect Event]…」という理由を入れるので、こちらが送った理由と比べる）
+                ForgetRoom();
+                Fail(k_HostClosedReason);
+            }
+            else if (m_LastRoom.valid)
+            {
+                // 自分で抜けたのではない。同じ部屋に戻るかを聞く（ゲーム中なら続きから）
+                AskRejoin($"「{m_LastRoom.name}」との接続が切れました。{(m_LastRoom.inGame ? "ゲームに" : "部屋に")}戻りますか？");
             }
             else
             {
-                // 自分で抜けたのではない。理由を失敗パネルに出す（OK で一覧に戻る）
+                // 入り直せない（LAN で自分がホストだった）。理由を失敗パネルに出す（OK で一覧に戻る）
                 Fail(m_LanClient
-                    ? "ホストが部屋を閉じたため、部屋から出ました"
+                    ? "ホストが切断しました"
                     : "部屋との接続が切れました");
             }
         }
+    }
+
+    // ------------------------------------------------------------------
+    // 入り直し
+    // ------------------------------------------------------------------
+
+    /// <summary>入った部屋を覚える（端末にも保存する）。LAN のホストは、自分が抜けると部屋がなくなるので覚えない。</summary>
+    void RememberRoom()
+    {
+        m_LastRoom = default;
+        if (NetworkGameManager.CurrentSessionType == SessionType.LocalOnly)
+        {
+            if (!m_LanClient) { SaveLastRoom(); return; }
+            var transport = NetworkManager.Singleton != null ? NetworkManager.Singleton.NetworkConfig.NetworkTransport as UnityTransport : null;
+            if (transport == null) return;
+            m_LastRoom = new LastRoom
+            {
+                valid = true, lan = true, name = RoomLabel,
+                address = transport.ConnectionData.Address, port = transport.ConnectionData.Port,
+            };
+        }
+        else
+        {
+            var session = NetworkGameManager.Instance != null ? NetworkGameManager.Instance.sessionManager.currentSession : null;
+            if (session == null) { SaveLastRoom(); return; }
+            m_LastRoom = new LastRoom { valid = true, lan = false, sessionId = session.Id, name = session.Name };
+        }
+        m_LastRoom.role = (int)RoleResolver.Current;
+        m_NextTouch = 0f;
+        TouchLastRoom();
+    }
+
+    /// <summary>部屋にいる間、最後にいた時刻とゲーム中かを定期的に書き直す（いつ落ちても記録が残るように）。</summary>
+    void TouchLastRoom()
+    {
+        if (!m_LastRoom.valid || !NetworkGameManager.Connected.Value || Time.unscaledTime < m_NextTouch) return;
+        m_NextTouch = Time.unscaledTime + k_LastRoomTouchInterval;
+        m_LastRoom.lastSeen = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        m_LastRoom.inGame = NetworkGameManager.Instance != null &&
+                            UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != NetworkGameManager.Instance.LobbySceneName;
+        SaveLastRoom();
+    }
+
+    void SaveLastRoom()
+    {
+        if (m_LastRoom.valid) PlayerPrefs.SetString(k_LastRoomKey, JsonUtility.ToJson(m_LastRoom));
+        else PlayerPrefs.DeleteKey(k_LastRoomKey);
+        // 電源が落ちても残るよう、すぐ書き出す
+        PlayerPrefs.Save();
+    }
+
+    /// <summary>覚えた部屋を忘れる（自分から抜けた・戻らないと選んだ・戻れなかった）。</summary>
+    void ForgetRoom()
+    {
+        m_LastRoom = default;
+        SaveLastRoom();
+    }
+
+    /// <summary>
+    /// 起動して最初にロビーが使えるようになったとき、前回の部屋の記録が残っていれば（クラッシュや電源断で落ちた）戻るかを聞く。
+    /// ロールを選び終え、認証が済み（オンラインの部屋のとき）、一覧を見ている状態になるまで待つ。
+    /// </summary>
+    void CheckSavedRoomOnStartup()
+    {
+        if (m_StartupChecked) return;
+        if (LaunchModeScreen.IsOpen || RoleResolver.NeedsLaunchChoice || NetworkGameManager.Instance == null) return;
+        if (Phase != LobbyPhase.Browsing || NetworkGameManager.Connected.Value) { m_StartupChecked = true; return; }
+
+        var json = PlayerPrefs.GetString(k_LastRoomKey, "");
+        if (string.IsNullOrEmpty(json)) { m_StartupChecked = true; return; }
+        LastRoom saved;
+        try { saved = JsonUtility.FromJson<LastRoom>(json); }
+        catch (Exception) { m_StartupChecked = true; ForgetRoom(); return; }
+
+        // オンラインの部屋は、認証が済んでから
+        if (!saved.lan && (int)NetworkGameManager.CurrentConnectionState.Value < (int)NetworkGameManager.ConnectionState.Authenticated) return;
+        m_StartupChecked = true;
+
+        double age = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - saved.lastSeen;
+        if (!saved.valid || age > k_LastRoomTtl) { ForgetRoom(); return; }
+        // 別のロールで起動したときは聞かない（記録は残す）
+        if (saved.role != (int)RoleResolver.Current) return;
+
+        m_LastRoom = saved;
+        AskRejoin($"前回の{(saved.inGame ? "ゲーム" : "部屋")}「{saved.name}」は途中で終わっています。戻りますか？");
+    }
+
+    void AskRejoin(string text)
+    {
+        RejoinPromptText = text;
+        RoomLabel = m_LastRoom.name;
+        SetPhase(LobbyPhase.RejoinPrompt);
+    }
+
+    /// <summary>テスト用。架空の部屋について「戻りますか？」を出す（見た目の確認用。「戻る」を押すと入り直しに失敗する）。</summary>
+    public void DebugShowRejoinPrompt(string roomName)
+    {
+        m_LastRoom = new LastRoom { valid = true, lan = true, name = roomName, address = "127.0.0.1", port = 7777, role = (int)RoleResolver.Current };
+        AskRejoin($"「{roomName}」との接続が切れました。ゲームに戻りますか？");
+    }
+
+    /// <summary>「戻る」。覚えた部屋に入り直す。</summary>
+    public void AcceptRejoin()
+    {
+        if (Phase != LobbyPhase.RejoinPrompt || !m_LastRoom.valid) return;
+        if (m_Rejoin != null) StopCoroutine(m_Rejoin);
+        m_Rejoin = StartCoroutine(Rejoin());
+    }
+
+    /// <summary>「戻らない」。覚えた部屋を忘れて一覧に戻る。</summary>
+    public void DeclineRejoin()
+    {
+        if (Phase != LobbyPhase.RejoinPrompt) return;
+        ForgetRoom();
+        SetPhase(LobbyPhase.Browsing);
+    }
+
+    /// <summary>
+    /// 接続が切れたとき、同じ部屋へ入り直すのを一定時間くり返す。入れたら <see cref="OnConnectedChanged"/> で終わる。
+    /// 途中は「接続中」の画面（キャンセルできる）を出し、あきらめたら失敗の画面を出す。
+    /// </summary>
+    IEnumerator Rejoin()
+    {
+        var room = m_LastRoom;
+        BeginConnecting($"「{room.name}」に入り直しています…", room.name);
+        float giveUpAt = Time.unscaledTime + k_RejoinWindow;
+        int attempt = 0;
+        while (Time.unscaledTime < giveUpAt)
+        {
+            attempt++;
+            StatusText = $"接続が切れました。入り直しています（{attempt} 回目）";
+            Changed?.Invoke();
+            UtilTools.Log($"LobbyController: rejoin attempt {attempt} to {room.name}", 0);
+
+            // 前の接続の後始末が終わるのを待つ
+            yield return new WaitUntil(() => NetworkManager.Singleton == null || !NetworkManager.Singleton.ShutdownInProgress);
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening) NetworkManager.Singleton.Shutdown();
+            yield return null;
+
+            m_RejoinAttemptFailed = false;
+            if (room.lan)
+            {
+                // LAN 用の通信に切り替えてから、接続先を入れる
+                bool lanReady = UseLan();
+                var transport = NetworkManager.Singleton != null ? NetworkManager.Singleton.NetworkConfig.NetworkTransport as UnityTransport : null;
+                if (transport != null && lanReady)
+                {
+                    transport.SetConnectionData(room.address, room.port);
+                    bool clientStarted = NetworkGameManager.Instance.JoinLocalConnection(room.name);
+                    UtilTools.Log($"LobbyController: LAN rejoin to {transport.ConnectionData.Address}:{transport.ConnectionData.Port} started={clientStarted} transport={transport.GetInstanceID()}", 0);
+                }
+            }
+            else if (UseOnlineQuiet())
+            {
+                NetworkGameManager.Instance.RejoinSession(room.sessionId);
+            }
+
+            float started = Time.unscaledTime;
+            while (Time.unscaledTime < started + k_RejoinAttemptTimeout && !NetworkGameManager.Connected.Value)
+            {
+                // 入れなかった（オンライン: 部屋がない・満員など / LAN: ホストが応答しない・断られた）ときは、すぐ次へ
+                if (m_RejoinAttemptFailed) break;
+                if (room.lan && Time.unscaledTime > started + 1f && (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)) break;
+                yield return null;
+            }
+            if (NetworkGameManager.Connected.Value) yield break; // OnConnectedChanged が後を引き継ぐ
+
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening) NetworkManager.Singleton.Shutdown();
+            yield return new WaitForSecondsRealtime(k_RejoinInterval);
+        }
+
+        m_Rejoin = null;
+        ForgetRoom();
+        Fail(room.lan ? "ホストに接続できませんでした（部屋がなくなったか、ネットワークがつながっていません）"
+                      : "部屋に入り直せませんでした（部屋がなくなったか、ネットワークがつながっていません）");
+    }
+
+    /// <summary>オンラインに切り替える（失敗の画面は出さない）。</summary>
+    bool UseOnlineQuiet()
+    {
+        var session = NetworkGameManager.Instance != null ? NetworkGameManager.Instance.sessionManager : null;
+        return session != null && session.UseOnline();
     }
 
     // ------------------------------------------------------------------
@@ -286,7 +546,11 @@ public class LobbyController : MonoBehaviour
             {
                 if (GameSession.CheckForSessionFilter(session)) continue;
                 if (GameSession.CheckForIncompatibilityFilter(session))
-                    m_OnlineSessions.Add(new LobbyEntry(session, false, "Version Conflict"));
+                    m_OnlineSessions.Add(new LobbyEntry(session, false, BuildIdentity.MismatchText));
+                else if (GameSession.IsReservedForOther(session.Properties))
+                {
+                    // 接続が切れた人の戻りを待っている部屋は、その人以外の一覧には出さない
+                }
                 else if (GameSession.CanJoinLobby(session))
                     m_OnlineSessions.Add(new LobbyEntry(session, true, ""));
             }
@@ -300,7 +564,12 @@ public class LobbyController : MonoBehaviour
         m_Sessions.Clear();
         m_Sessions.AddRange(m_OnlineSessions);
         if (m_Lan != null)
-            foreach (var room in m_Lan.Rooms) m_Sessions.Add(new LobbyEntry(room));
+            foreach (var room in m_Lan.Rooms)
+            {
+                // 接続が切れた人の戻りを待っている部屋は、その人以外の一覧には出さない
+                if (!string.IsNullOrEmpty(room.Reserved) && room.Reserved != PlayerIdentity.Current) continue;
+                m_Sessions.Add(new LobbyEntry(room));
+            }
         m_Sessions.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.Ordinal));
         SessionsChanged?.Invoke();
     }
@@ -351,7 +620,7 @@ public class LobbyController : MonoBehaviour
         RoomName = roomName;
         if (!UseLan())
         {
-            Fail("LAN に切り替えられませんでした（接続中は切り替えられません）");
+            Fail("LAN に切り替えられませんでした");
             return false;
         }
         return HostLan(roomName);
@@ -385,7 +654,7 @@ public class LobbyController : MonoBehaviour
     {
         if (!UseLan())
         {
-            Fail("LAN に切り替えられませんでした（接続中は切り替えられません）");
+            Fail("LAN に切り替えられませんでした");
             return false;
         }
         var transport = NetworkManager.Singleton != null ? NetworkManager.Singleton.NetworkConfig.NetworkTransport as UnityTransport : null;
@@ -403,20 +672,82 @@ public class LobbyController : MonoBehaviour
     {
         var session = NetworkGameManager.Instance != null ? NetworkGameManager.Instance.sessionManager : null;
         if (session != null && session.UseOnline()) return true;
-        Fail("オンラインにつながっていません。LAN で部屋を作るか、同じネットワークの部屋に入ってください");
+        Fail("オフラインです");
         return false;
     }
 
-    /// <summary>部屋から出る（VR メニューの「ログアウト」など）。一覧に戻る。</summary>
+    /// <summary>
+    /// 部屋から出る（VR メニューの「ログアウト」など）。一覧に戻る。
+    /// ゲーム中なら、先に相手へ「自分から出た」と知らせる（相手は待たずに待機画面へ戻る）。
+    /// </summary>
     public void Leave()
     {
         m_LeavingByChoice = true;
-        if (NetworkGameManager.Instance != null) NetworkGameManager.Instance.Disconnect();
+        ForgetRoom();
+        if (NotifyLeaving()) StartCoroutine(AfterLeaveNotice(() => { if (NetworkGameManager.Instance != null) NetworkGameManager.Instance.Disconnect(); }));
+        else if (NetworkGameManager.Instance != null) NetworkGameManager.Instance.Disconnect();
+    }
+
+    /// <summary>ゲームを終了する。ゲーム中なら、先に相手へ「自分から出た」と知らせる。</summary>
+    public void QuitGame()
+    {
+        if (m_QuitApproved) return;
+        m_QuitApproved = true;
+        m_LeavingByChoice = true;
+        ForgetRoom();
+        if (NotifyLeaving()) StartCoroutine(AfterLeaveNotice(QuitNow));
+        else QuitNow();
+    }
+
+    static void QuitNow()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+
+    const string k_HostClosedReason = "ホストが部屋を閉じたので、一覧に戻ります";
+
+    /// <summary>
+    /// 自分から抜けることを相手に知らせる。知らせを送ったら true（届くまで少し待ってから抜ける）。
+    /// LAN のホストは、相手を理由付きで切断する（相手は入り直しを試さずに一覧へ戻る）。
+    /// </summary>
+    static bool NotifyLeaving()
+    {
+        bool sent = false;
+        var game = Babel.Gameplay.GameManager.Instance;
+        if (game != null && game.IsSpawned)
+        {
+            game.NotifyLeavingByChoice();
+            sent = true;
+        }
+        var nm = NetworkManager.Singleton;
+        if (nm != null && nm.IsServer && !nm.DistributedAuthorityMode && NetworkGameManager.CurrentSessionType == SessionType.LocalOnly)
+        {
+            foreach (var id in nm.ConnectedClientsIds.ToList())
+                if (id != nm.LocalClientId) { nm.DisconnectClient(id, k_HostClosedReason); sent = true; }
+        }
+        return sent;
+    }
+
+    IEnumerator AfterLeaveNotice(Action then)
+    {
+        yield return new WaitForSecondsRealtime(k_LeaveNoticeDelay);
+        then();
     }
 
     public void Cancel()
     {
         m_LeavingByChoice = true;
+        ForgetRoom();
+        if (m_Rejoin != null)
+        {
+            StopCoroutine(m_Rejoin);
+            m_Rejoin = null;
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening) NetworkManager.Singleton.Shutdown();
+        }
         StopLanJoinCheck();
         if (NetworkGameManager.Instance != null) NetworkGameManager.Instance.CancelMatchmaking();
         SetPhase(LobbyPhase.Browsing);
@@ -510,7 +841,9 @@ public class LobbyController : MonoBehaviour
     void FailLanJoin()
     {
         UtilTools.LogError("Failed to join local room");
-        Fail("Room does not exist or could not be joined");
+        // 断られた理由（満員・同じロールがいる）があれば出す
+        var reason = NetworkManager.Singleton != null ? NetworkManager.Singleton.DisconnectReason : null;
+        Fail(string.IsNullOrEmpty(reason) ? "Room does not exist or could not be joined" : reason);
     }
 
     void StopLanJoinCheck()
@@ -539,9 +872,10 @@ public class LobbyController : MonoBehaviour
 
         if (pc > 1) return (false, "PC のプレイヤーが 2 人います");
         if (vr > 1) return (false, "VR のプレイヤーが 2 人います");
-        if (pc == 0) return (false, "PC プレイヤーを待っています");
-        if (vr == 0) return (false, "VR プレイヤーを待っています");
-        if (!NetworkGameManager.HasGameAuthority) return (false, "部屋を作った人が開始します");
+        if (pc == 0) return (false, "待機中");
+        if (vr == 0) return (false, "待機中");
+        // 部屋を作った人以外は、押せない「開始」ボタンだけを出す（理由は出さない）
+        if (!NetworkGameManager.HasGameAuthority) return (false, "");
         return (true, "");
     }
 

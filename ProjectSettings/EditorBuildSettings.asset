@@ -29,6 +29,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Tests/T05_Endless.unity
     guid: 041923232d12d584cbd00d45d13f9db8
+  - enabled: 1
+    path: Assets/Scenes/Tests/T06_NewPieces.unity
+    guid: 04b3c9caadb269242b57e8080d1f37ea
   m_configObjects:
     Unity.XR.Oculus.Settings: {fileID: 11400000, guid: f5f9c67dc9e02a0488996b0d30c04827,
       type: 2}

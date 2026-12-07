@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 575ef2dc92ef5da44b96d7a75e948b02, type: 3}
+  m_Name: 47_SignalBridge
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
+  id: 47
+  displayName: "\u5408\u56F3\u306E\u6A4B"
+  capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
+  weight: 1
+  prefab: {fileID: 1397649362175297702, guid: e153c6039b1bed04e8067d4a1a9be522, type: 3}
+  miniature: {fileID: 0}
+  difficulty: 3
+  climbable: 0
+  style: 1
+  requiresVR: 0
+  boundsCenter: {x: 0, y: 0.25, z: 0}
+  boundsSize: {x: 2, y: 0.5, z: 10.5}
+  randomizeVariant: 1

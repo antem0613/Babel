@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 0}
+  m_Name: 62_RotatingPlank
+  m_EditorClassIdentifier: Assembly-CSharp:Babel.Gameplay:RotatingPlankDefinition
+  id: 62
+  displayName: "\u56DE\u308B\u8DB3\u5834"
+  capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
+  weight: 1
+  prefab: {fileID: 0}
+  miniature: {fileID: 0}
+  difficulty: 2
+  climbable: 0
+  style: 1
+  requiresVR: 0
+  boundsCenter: {x: 0, y: 0.25, z: 0}
+  boundsSize: {x: 2, y: 0.5, z: 4}
+  randomizeVariant: 0
+  skin: {fileID: 11400000, guid: 509f84ed7adaa544cbd28ce36aa03d34, type: 2}
+  abilities: {fileID: 11400000, guid: 17a2287574e52e24f9d97375c6579bf8, type: 2}
+  canBeClimbable: 0
+  canBeFlat: 1
+  maxSize: {x: 10, y: 5, z: 10}
+  speedRange: {x: 20, y: 60}
+  minSpan: 6.5

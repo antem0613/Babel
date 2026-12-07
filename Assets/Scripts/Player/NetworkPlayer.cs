@@ -75,6 +75,10 @@ public class NetworkPlayer : NetworkBehaviour
     }
     protected readonly NetworkVariable<int> m_PlayerRole = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
+    /// <summary>プレイヤーを見分ける ID（<see cref="PlayerIdentity"/>）。接続が切れた人だけが入り直せるようにするのに使う。</summary>
+    public string playerKey => m_PlayerKey.Value.ToString();
+    readonly NetworkVariable<FixedString64Bytes> m_PlayerKey = new("", NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
     public NetworkVariable<int> platformType => m_PlatformType;
     protected readonly NetworkVariable<int> m_PlatformType = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
@@ -181,6 +185,7 @@ public class NetworkPlayer : NetworkBehaviour
         }
         m_PlayerName.Value = new FixedString128Bytes(NetworkGameManager.LocalPlayerName.Value);
         m_PlayerRole.Value = (int)RoleResolver.Current;
+        m_PlayerKey.Value = new FixedString64Bytes(PlayerIdentity.Current);
         NetworkGameManager.LocalPlayerName.Subscribe(UpdateLocalPlayerName);
         onSpawnedLocal?.Invoke();
     }

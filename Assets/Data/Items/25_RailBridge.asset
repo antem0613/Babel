@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 575ef2dc92ef5da44b96d7a75e948b02, type: 3}
+  m_Name: 25_RailBridge
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
+  id: 25
+  displayName: "\u624B\u3059\u308A\u4ED8\u304D\u306E\u6A4B"
+  capsuleColor: {r: 0.55, g: 0.8, b: 1, a: 1}
+  weight: 0.5
+  prefab: {fileID: 6376262432120525327, guid: f60100ec4bad75648ba47841c3a42511, type: 3}
+  miniature: {fileID: 0}
+  difficulty: 2
+  climbable: 0
+  style: 4
+  requiresVR: 0
+  boundsCenter: {x: 0, y: 0.75, z: 0}
+  boundsSize: {x: 2, y: 1.5, z: 8}
+  randomizeVariant: 0

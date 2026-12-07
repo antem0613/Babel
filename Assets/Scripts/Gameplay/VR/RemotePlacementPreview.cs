@@ -8,6 +8,7 @@ namespace Babel.Gameplay
     public struct PlacementPreviewState : INetworkSerializeByMemcpy, IEquatable<PlacementPreviewState>
     {
         public int itemId;
+        public int variant;
         public Vector3 position;
         public byte rotationStep;
         public bool valid;
@@ -15,10 +16,10 @@ namespace Babel.Gameplay
         public static PlacementPreviewState None => default;
 
         public bool Equals(PlacementPreviewState o) =>
-            itemId == o.itemId && position == o.position && rotationStep == o.rotationStep && valid == o.valid;
+            itemId == o.itemId && variant == o.variant && position == o.position && rotationStep == o.rotationStep && valid == o.valid;
 
         public override bool Equals(object obj) => obj is PlacementPreviewState o && Equals(o);
-        public override int GetHashCode() => HashCode.Combine(itemId, position, rotationStep, valid);
+        public override int GetHashCode() => HashCode.Combine(itemId, variant, position, rotationStep, valid);
     }
 
     /// <summary>
@@ -29,6 +30,7 @@ namespace Babel.Gameplay
     {
         GameObject m_Ghost;
         int m_ItemId;
+        int m_Variant;
 
         /// <summary>今出しているプレビュー（テスト用）。</summary>
         public GameObject Ghost => m_Ghost;
@@ -37,16 +39,18 @@ namespace Babel.Gameplay
         {
             var game = GameManager.Instance;
             var def = state.itemId > 0 && game != null && game.Catalog != null ? game.Catalog.Get(state.itemId) as PathPieceDefinition : null;
-            if (def == null || def.prefab == null) { Clear(); return; }
+            if (def == null) { Clear(); return; }
 
             var visuals = VisualSettings.Current;
-            if (m_Ghost == null || m_ItemId != state.itemId)
+            if (m_Ghost == null || m_ItemId != state.itemId || m_Variant != state.variant)
             {
                 Clear();
-                m_Ghost = PieceVisualFactory.CreateStripped(def.prefab, null, $"Remote Ghost {def.displayName}");
+                m_Ghost = def.Create(state.variant, null, true, $"Remote Ghost {def.displayName}");
+                if (m_Ghost == null) return;
                 m_Ghost.AddComponent<PlacementIgnore>();
                 PieceVisualFactory.ApplyMaterial(m_Ghost, visuals.TransparentFront, visuals.ghostValid);
                 m_ItemId = state.itemId;
+                m_Variant = state.variant;
             }
             m_Ghost.transform.SetPositionAndRotation(state.position, PlacementRules.RotationFromStep(state.rotationStep));
             PieceVisualFactory.SetColor(m_Ghost, state.valid ? visuals.ghostValid : visuals.ghostInvalid);
@@ -57,6 +61,7 @@ namespace Babel.Gameplay
             if (m_Ghost != null) Destroy(m_Ghost);
             m_Ghost = null;
             m_ItemId = 0;
+            m_Variant = 0;
         }
 
         void OnDestroy() => Clear();

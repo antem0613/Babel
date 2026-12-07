@@ -266,7 +266,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 174244625
+  GlobalObjectIdHash: 3098432771
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 0
@@ -292,8 +292,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VRNetworkPlayer
   ShowTopMostFoldoutHeaderGroup: 1
-  LocalPlayerPrefab: {fileID: 7051135093805476626, guid: dafe7cac5c04ac545804dcee94719377,
-    type: 3}
   head: {fileID: 7784919235243739335}
   leftHand: {fileID: 1523342480417178809}
   rightHand: {fileID: 908897919254213233}

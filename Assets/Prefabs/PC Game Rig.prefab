@@ -185,7 +185,9 @@ GameObject:
   - component: {fileID: 3533346626065142151}
   - component: {fileID: 6436275193353901515}
   - component: {fileID: 8519382653591664139}
+  - component: {fileID: 4285137790214455102}
   - component: {fileID: 873613784098358686}
+  - component: {fileID: 7953228600380706009}
   m_Layer: 0
   m_Name: PC Game Rig
   m_TagString: Untagged
@@ -263,15 +265,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PCPlayerController
   speed: 3
+  runSpeed: 5.5
   jumpSpeed: 7
   gravity: 15
   fallSpeed: 10
   initFallSpeed: 2
-  airJumps: 1
   coyoteTime: 0.12
   targetCamera: {fileID: 4772515502921170975}
   playerPOV: {fileID: 8129250898705308629}
+  crouchHeightRatio: 0.5
+  crouchSpeedMultiplier: 0.8
+  crouchEyeSpeed: 4
+  handHeight: 1.9
   canMove: 1
+  debugForceRun: 0
+  debugForceCrouch: 0
 --- !u!114 &147818933787086702
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -327,6 +335,18 @@ MonoBehaviour:
   m_ThirdPersonOffset: {x: 0, y: 0.6, z: -2.6}
   m_CameraLerp: 8
   m_CancelOnMove: 1
+--- !u!114 &4285137790214455102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8317136949472581927}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89c52b24f63343c590b62a75ad9be6a5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCEmoteWheel
 --- !u!114 &873613784098358686
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -340,3 +360,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCHud
   m_MessageSeconds: 4
+  m_RiseWarningSeconds: 3.5
+--- !u!114 &7953228600380706009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8317136949472581927}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 71094ac0ccbb42c4894919bf3bf11f5d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PCSettingsMenu
+  m_ReferenceResolution: {x: 1920, y: 1080}
+  m_SortingOrder: 100

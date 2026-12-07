@@ -75,6 +75,16 @@ public class LobbyList : MonoBehaviour
     /// <summary>購読した相手（外すときに同じものから外すため保持する）</summary>
     LobbyController m_Subscribed;
 
+    // 「戻りますか？」は失敗のパネルを使い回す。OK ボタンを「戻る」にし、その複製を「やめる」にする
+    Button m_FailureOk;
+    TMP_Text m_FailureOkLabel;
+    string m_FailureOkText;
+    Vector2 m_FailureOkPosition;
+    Vector2 m_FailureOkSize;
+    Button m_RejoinNo;
+    TMP_Text m_FailureTitle;
+    string m_FailureTitleText;
+
     static LobbyController Controller => LobbyController.Instance;
 
     void Awake()
@@ -82,6 +92,52 @@ public class LobbyList : MonoBehaviour
         m_VoiceChatManager = FindFirstObjectByType<VCManager>();
         if (m_CooldownImage != null) m_CooldownImage.enabled = false;
         foreach (Transform t in m_LobbyListParent) Destroy(t.gameObject);
+        SetupRejoinButtons();
+    }
+
+    /// <summary>失敗のパネルに「戻る / やめる」の 2 つのボタンを用意する（ふだんは OK だけ）。</summary>
+    void SetupRejoinButtons()
+    {
+        int index = (int)ConnectionSubPanel.ConnectionFailurePanel;
+        if (m_ConnectionSubPanels == null || m_ConnectionSubPanels.Length <= index || m_ConnectionSubPanels[index] == null) return;
+        m_FailureOk = m_ConnectionSubPanels[index].GetComponentInChildren<Button>(true);
+        if (m_FailureOk == null) return;
+        m_FailureOkLabel = m_FailureOk.GetComponentInChildren<TMP_Text>(true);
+        m_FailureOkText = m_FailureOkLabel != null ? m_FailureOkLabel.text : "";
+        var okRect = (RectTransform)m_FailureOk.transform;
+        m_FailureOkPosition = okRect.anchoredPosition;
+        m_FailureOkSize = okRect.sizeDelta;
+        // 見出し（「Connection Failed」）も、聞いているときは書き換える
+        foreach (var t in m_ConnectionSubPanels[index].GetComponentsInChildren<TMP_Text>(true))
+            if (t != m_ConnectionFailedText && !t.transform.IsChildOf(m_FailureOk.transform) && t.text.Contains("Failed")) { m_FailureTitle = t; break; }
+        m_FailureTitleText = m_FailureTitle != null ? m_FailureTitle.text : "";
+        m_FailureOk.onClick.AddListener(() => { if (Controller.Phase == LobbyPhase.RejoinPrompt) Controller.AcceptRejoin(); });
+
+        m_RejoinNo = Instantiate(m_FailureOk, m_FailureOk.transform.parent);
+        m_RejoinNo.name = "Rejoin No";
+        // 複製にはプレハブで付けた「一覧へ戻る」も付いてくるが、聞いている間は何もしないので害は無い
+        m_RejoinNo.onClick.AddListener(() => Controller.DeclineRejoin());
+        var label = m_RejoinNo.GetComponentInChildren<TMP_Text>(true);
+        if (label != null) label.text = "やめる";
+        m_RejoinNo.gameObject.SetActive(false);
+    }
+
+    /// <summary>失敗のパネルのボタンを、聞いているとき（戻る / やめる）とふだん（OK）で切り替える。</summary>
+    void RenderRejoinButtons(bool asking)
+    {
+        if (m_FailureOk == null || m_RejoinNo == null) return;
+        var okRect = (RectTransform)m_FailureOk.transform;
+        var noRect = (RectTransform)m_RejoinNo.transform;
+        // 2 つ並べるときは少し細くして、パネルからはみ出さないようにする
+        var size = asking ? new Vector2(m_FailureOkSize.x * 0.8f, m_FailureOkSize.y) : m_FailureOkSize;
+        okRect.sizeDelta = size;
+        noRect.sizeDelta = size;
+        float shift = asking ? okRect.rect.width * 0.56f : 0f;
+        okRect.anchoredPosition = m_FailureOkPosition - new Vector2(shift, 0f);
+        noRect.anchoredPosition = m_FailureOkPosition + new Vector2(shift, 0f);
+        m_RejoinNo.gameObject.SetActive(asking);
+        if (m_FailureOkLabel != null) m_FailureOkLabel.text = asking ? "戻る" : m_FailureOkText;
+        if (m_FailureTitle != null) m_FailureTitle.text = asking ? "接続が切れました" : m_FailureTitleText;
     }
 
     void OnEnable()
@@ -133,13 +189,16 @@ public class LobbyList : MonoBehaviour
             LobbyPhase.Connecting => ConnectionSubPanel.ConnectionPanel,
             LobbyPhase.Connected => ConnectionSubPanel.ConnectionSuccessPanel,
             LobbyPhase.Failed => ConnectionSubPanel.ConnectionFailurePanel,
+            LobbyPhase.RejoinPrompt => ConnectionSubPanel.ConnectionFailurePanel,
             _ => m_ShowCreation ? ConnectionSubPanel.CreationPanel : ConnectionSubPanel.LobbyPanel,
         };
         for (int i = 0; i < m_ConnectionSubPanels.Length; i++)
             if (m_ConnectionSubPanels[i] != null) m_ConnectionSubPanels[i].SetActive(i == (int)panel);
 
         if (m_ConnectionUpdatedText != null) m_ConnectionUpdatedText.text = $"<b>Status:</b> {c.StatusText}";
-        if (m_ConnectionFailedText != null) m_ConnectionFailedText.text = $"<b>Error:</b> {c.FailureText}";
+        bool asking = c.Phase == LobbyPhase.RejoinPrompt;
+        if (m_ConnectionFailedText != null) m_ConnectionFailedText.text = asking ? c.RejoinPromptText : $"<b>Error:</b> {c.FailureText}";
+        RenderRejoinButtons(asking);
         if (m_ConnectionSuccessText != null && !string.IsNullOrEmpty(c.JoiningText)) m_ConnectionSuccessText.text = c.JoiningText;
         if (m_ConnectionRoomNameText != null && !string.IsNullOrEmpty(c.RoomLabel)) m_ConnectionRoomNameText.text = c.RoomLabel;
 

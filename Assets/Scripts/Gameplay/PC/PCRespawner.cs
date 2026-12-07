@@ -39,6 +39,7 @@ namespace Babel.Gameplay
             var pose = track.RespawnPose(last, game != null ? game.Rules : null);
             m_Controller.Teleport(pose.position, pose.rotation);
             Respawned?.Invoke();
+            GameManager.NotifyPCRespawned();
         }
     }
 }

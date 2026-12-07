@@ -13,6 +13,9 @@ namespace Babel.Gameplay
         MaterialPropertyBlock m_Block;
         bool? m_Last;
 
+        /// <summary>色を変えたあとに呼ぶ（次のフレームで塗り直す）。</summary>
+        public void Refresh() => m_Last = null;
+
         void Update()
         {
             if (lampRenderer == null) return;

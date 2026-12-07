@@ -109,8 +109,8 @@ public class LaunchModeScreen : MonoBehaviour
         MakeText(panel, "バベル", 56, FontStyles.Bold, 76);
         MakeText(panel, "遊び方を選んでください", 26, FontStyles.Normal, 40);
 
-        MakeButton(panel, "VR で遊ぶ", "HMD をかぶって、塔の真ん中で道を置く", ChooseVR, m_ButtonPrimary, Color.black);
-        MakeButton(panel, "デスクトップで遊ぶ", "キーボードとマウスで、塔を登る", ChooseDesktop, m_Button, Color.white);
+        MakeButton(panel, "VR でプレイ", null, ChooseVR, m_ButtonPrimary, Color.black);
+        MakeButton(panel, "デスクトップPCでプレイ", null, ChooseDesktop, m_Button, Color.white);
 
         m_Status = MakeText(panel, "", 20, FontStyles.Normal, 56);
         m_Status.color = new Color(1f, 0.85f, 0.55f);
@@ -157,8 +157,15 @@ public class LaunchModeScreen : MonoBehaviour
         v.childForceExpandHeight = false;
         var title = MakeText(rt, label, 32, FontStyles.Bold, 46);
         title.color = textColor;
-        var sub = MakeText(rt, detail, 20, FontStyles.Normal, 30);
-        sub.color = new Color(textColor.r, textColor.g, textColor.b, 0.75f);
+        if (!string.IsNullOrEmpty(detail))
+        {
+            var sub = MakeText(rt, detail, 20, FontStyles.Normal, 30);
+            sub.color = new Color(textColor.r, textColor.g, textColor.b, 0.75f);
+        }
+        else
+        {
+            v.childAlignment = TextAnchor.MiddleLeft;
+        }
         return b;
     }
 }

@@ -13,12 +13,15 @@ MonoBehaviour:
   m_Name: 11_TimedBridge
   m_EditorClassIdentifier: Assembly-CSharp::Babel.Gameplay.PathPieceDefinition
   id: 11
-  displayName: "\u3058\u304B\u3093\u306E\u306F\u3057"
+  displayName: "\u6642\u9650\u5F0F\u306E\u6A4B"
   capsuleColor: {r: 1, g: 0.6, b: 0.3, a: 1}
   weight: 1
   prefab: {fileID: 6506075679160075129, guid: 58f29ebc4a6cde54db40ee9d72055c43, type: 3}
   miniature: {fileID: 0}
   difficulty: 3
+  climbable: 0
+  style: 2
   requiresVR: 0
   boundsCenter: {x: 0, y: 0.75, z: 0}
-  boundsSize: {x: 2, y: 1.5, z: 5}
+  boundsSize: {x: 2, y: 1.5, z: 9.5}
+  randomizeVariant: 1
