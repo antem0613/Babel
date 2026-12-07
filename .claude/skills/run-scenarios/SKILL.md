@@ -46,7 +46,7 @@ Babel のゲーム動作の確認は、テスト用シーンを再生して `Sce
 | T02_VRPlacement（VR ロール） | vr-place, vr-destroy, vr-placer-ui | vr-grab-release, vr-settings, vr-foot-height, vr-color-buttons, vr-zipline, vr-generated |
 | T03_Puzzles | puzzle-button-door, puzzle-red-bridge, puzzle-combo-door | |
 | T04_CourseFlow | vr-place, course-flow, gameover-retry, rising-floor | partner-wait, pc-below-checkpoint |
-| T05_Endless | endless-generate, rising-floor | |
+| T05_Endless | endless-generate, rising-floor | piece-cleanup |
 | T06_NewPieces | pieces-data, draw-weights, attach-rules, pc-run, pc-crouch, pad-bounce, conveyor-wind, crumble, ladder-cable, cannon, zipline-sockets, moving-pieces, color-pieces, crouch-pieces, run-pieces, supply-pieces, visibility-pieces, warp, generated-pieces, generated-gimmicks, generated-combo, puzzle-tuning, skip-guards | |
 
 - `net-pc` / `net-vr` は 2 つのインスタンスをつないで流すもので、このスクリプトでは扱わない。

@@ -142,7 +142,7 @@ struct PlacedPiece {
 - `NetworkList<PlacedPiece>` が変わるたびに各端末が `Reconcile()` し、足りない実体を `def.Create(variant, ...)` で作り、要らない実体を消します。実体は `Placed Pieces` という親の下にできます。
 - 作った実体には `PlacedPieceInstance`（uid・アイテム・パターン・区間・定義を持つ目印）と `PuzzleHost`（uid を割り当て。パズル部品の状態を引くのに使う）が付きます。
 - カタログに無い ID は灰色の箱で代わりに出します（ビルドが混ざったときの保険）。
-- 権限者用: `AuthorityAdd` / `AuthorityAddZipline` / `AuthorityRemove`（その道のパズル状態と、立っていたジップラインも消す）/ `AuthorityRemoveFromSection` / `AuthorityClear`。
+- 権限者用: `AuthorityAdd` / `AuthorityAddZipline` / `AuthorityRemove`（その道のパズル状態と、立っていたジップラインも消す）/ `AuthorityRemoveFromSection` / `AuthorityRemoveWhere`（条件に合う道をまとめて。下の階層の掃除に使う）/ `AuthorityClear`。
 - コライダーからどの道かを引くには `PlacedPieceInstance.FromCollider(collider)`。
 
 ## 7. 破壊ハンマー

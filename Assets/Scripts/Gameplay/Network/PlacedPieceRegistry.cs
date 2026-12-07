@@ -263,6 +263,23 @@ namespace Babel.Gameplay
             AuthorityRemoveOrphanZiplines();
         }
 
+        /// <summary>条件に合う道をまとめて消す（パズル状態と、立っていたジップラインも）。消した数を返す。</summary>
+        public int AuthorityRemoveWhere(Predicate<PlacedPiece> match)
+        {
+            if (!IsOwner || match == null) return 0;
+            int removed = 0;
+            for (int i = m_Pieces.Count - 1; i >= 0; i--)
+            {
+                if (!match(m_Pieces[i])) continue;
+                int uid = m_Pieces[i].uid;
+                m_Pieces.RemoveAt(i);
+                if (PuzzleStateStore.Instance != null) PuzzleStateStore.Instance.AuthorityRemoveHost(uid);
+                removed++;
+            }
+            if (removed > 0) AuthorityRemoveOrphanZiplines();
+            return removed;
+        }
+
         public void AuthorityClear()
         {
             if (!IsOwner) return;

@@ -73,6 +73,7 @@ namespace Babel.Testing
             ["pc-ledge-jump"] = r => r.PCLedgeJump(),
             ["pc-fall-respawn"] = r => r.PCFallRespawn(),
             ["pc-below-checkpoint"] = r => r.PCBelowCheckpoint(),
+            ["piece-cleanup"] = r => r.PieceCleanup(),
             ["emote"] = r => r.EmoteScenario(),
             ["puzzle-button-door"] = r => r.ButtonDoor(),
             ["puzzle-red-bridge"] = r => r.RedBridge(),
@@ -333,6 +334,69 @@ namespace Babel.Testing
             registry.AuthorityRemove(curUid);
 
             respawner.Respawned -= onRespawn;
+            Game.SendDebugCommand(DebugCommand.Restart);
+            yield return new WaitForSeconds(0.5f);
+        }
+
+        /// <summary>
+        /// 下の階層の道が消える: 床に沈んだ道と、古すぎる区間の道は消え、
+        /// 今のチェックポイントの近く・新しい区間で床より上の道は残る。
+        /// </summary>
+        IEnumerator PieceCleanup()
+        {
+            var registry = PlacedPieceRegistry.Instance;
+            var floor = RisingFloor.Instance;
+            if (Game.Mode != GameMode.Endless || registry == null || floor == null || !Game.Rules.risingFloorEnabled)
+            { Check(false, "エンドレスで床ありのシーン（T05）で実行"); yield break; }
+            const int plazaId = 4;
+            var def = Game.Catalog.Get(plazaId) as PathPieceDefinition;
+            if (def == null) { Check(false, "広場（ID 4）が無い"); yield break; }
+
+            Game.SendDebugCommand(DebugCommand.Restart);
+            yield return new WaitForSeconds(0.5f);
+            for (int i = 0; i < 4; i++)
+            {
+                Game.SendDebugCommand(DebugCommand.NextCheckpoint);
+                yield return new WaitForSeconds(0.4f);
+            }
+            Check(Game.CurrentCheckpoint == 3, $"チェックポイント 3 まで進んだ（{Game.CurrentCheckpoint}）");
+            float cpY = Game.Track.RespawnPose(Game.CurrentCheckpoint, Game.Rules).position.y;
+
+            // 地面のない遠くに足場を作って立ち、床を動かす
+            var deckAt = Game.Track.Center + new Vector3(200f, 0f, 200f);
+            deckAt.y = Mathf.Max(cpY, Game.Track.SpawnHeight + Game.Rules.risingStartHeight + 2f);
+            var deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            deck.name = "Test Cleanup Deck";
+            deck.transform.position = deckAt + Vector3.down * 0.25f;
+            deck.transform.localScale = new Vector3(4f, 0.5f, 4f);
+            PC.Teleport(deckAt + Vector3.up * 0.2f, Quaternion.identity);
+            yield return WaitUntil(() => floor.IsActive, 4f);
+            Check(floor.IsActive, "床が動き出した");
+
+            float belowY = cpY - Mathf.Max(0f, Game.Rules.belowCheckpointRespawnDepth);
+            float swallowY = floor.Height - Game.Rules.pieceSwallowMargin;
+            if (swallowY > belowY - 3f) { Check(false, $"床が高すぎて確かめられない（床 {floor.Height:0.0} / 基準 {belowY:0.0}）"); Destroy(deck); yield break; }
+            int cur = Game.Section;
+            int old = cur - Game.Rules.keepPieceSections - 1;
+            int n = 0;
+            int Add(int section, float top)
+            {
+                var spot = Game.Track.Center + new Vector3(260f + 20f * n++, 0f, 260f);
+                return registry.AuthorityAdd(plazaId, 0, new Vector3(spot.x, top - def.GetBounds(0).max.y, spot.z), 0, section);
+            }
+            int oldLow = Add(old, belowY - 1f);        // 古い区間・チェックポイントより下 → 消える
+            int oldNear = Add(old, belowY + 1f);       // 古い区間でもチェックポイントの近く → 残る
+            int newLow = Add(cur - 1, belowY - 1f);    // 新しい区間・床より上 → 残る
+            int sunk = Add(cur - 1, swallowY - 2f);    // 新しい区間でも床に沈んだ → 消える
+            yield return new WaitForSeconds(1.5f);
+
+            Check(!registry.TryGet(oldLow, out _), $"前の区間（{old}）の下の道は、床が届かなくても消える");
+            Check(registry.TryGet(oldNear, out _), "今のチェックポイントの近くの道は、古い区間でも残る");
+            Check(registry.TryGet(newLow, out _), "新しい区間で床より上の道は残る");
+            Check(!registry.TryGet(sunk, out _), $"床に沈んだ道は消える（床 {floor.Height:0.0}）");
+            Check(!registry.Instances.ContainsKey(oldLow) && !registry.Instances.ContainsKey(sunk), "消えた道は実体も消える");
+
+            Destroy(deck);
             Game.SendDebugCommand(DebugCommand.Restart);
             yield return new WaitForSeconds(0.5f);
         }

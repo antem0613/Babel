@@ -88,7 +88,9 @@ stateDiagram-v2
 | Course | `armReach` / `eyeHeight` | 0.7 / 1.5 | らせんの半径・1 周で登る高さ（VR の等倍の m。`vrPlayerScale` を掛けた値がワールドの値） |
 | | `checkpointAngleRange` | 80〜160° | チェックポイントの間隔（らせんを回る角度） |
 | | `checkpointRadiusRange` | 0.75〜1.0 | チェックポイントの中心からの距離（半径に対する割合） |
-| Rising Floor | `risingFloorEnabled` ほか | 15m で開始, 0.1 m/s | 5 節 |
+| Rising Floor | `risingFloorEnabled` ほか | 15m で開始, 0.1 m/s | 6 節 |
+| Old Pieces | `pieceSwallowMargin` | 1 | 床より上端がこれ以上沈んだ道を消す（m） |
+| | `keepPieceSections` | 2 | これを超えて前の区間の道は、床が届かなくても消す（0 以下で無効） |
 | Placement | `gridSize` | 0.5 | 配置のマス目（m） |
 | | `placementTouchMargin` | 0.05 | 接しているだけなら重なりとみなさない余白 |
 | | `playerRadius` / `playerHeight` | 0.45 / 1.9 | 配置判定で PC を近似するカプセル |
@@ -147,6 +149,7 @@ VR は「今の復帰位置の高さ」から「次の目標の高さ」の間�
 - PC が開始・リトライ以降に届いた一番高い位置から `risingMaxLag`（15 m）以上離れないよう、引き上げます。
 - PC の足元が床より下になったらゲームオーバー（権限者が、同期された PC の位置で判定。開始・リトライ直後の 2 秒は判定しない）。
 - 見た目は見ている人の真下に置く大きな半透明の四角（端が見えないように）。`m_Color` / `m_VisualSize` で変えられます。
+- **下の階層の道を消す**（`GameManager.AuthorityRemoveOldPieces`、権限者が 0.5 秒ごと）: 今のチェックポイントより `belowCheckpointRespawnDepth` 以上下にある道のうち、上端が床より `pieceSwallowMargin` 以上沈んだもの、または `keepPieceSections` を超えて前の区間に置いたものを `PlacedPieceRegistry.AuthorityRemoveWhere` で消します。登るほど同期する一覧と各端末の実体が増え続けないようにするためです。PC が乗っている道は消しません。チェックポイントより下の道は PC が立つと復帰するので（7 節）、遊びには影響しません。
 
 ## 7. 落下と復帰
 

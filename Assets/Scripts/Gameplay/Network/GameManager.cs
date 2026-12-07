@@ -74,6 +74,8 @@ namespace Babel.Gameplay
 
         float m_ReadyTimer;
         bool m_VRWasPresent;
+        float m_PruneTimer;
+        const float k_PruneInterval = 0.5f;
         float m_PartnerMissingTimer;
         float m_ReturnAt = -1f;
         /// <summary>この端末で、相手を待ちながら「待ち続ける」を選んだときの、次に聞くまでの待ち時間（秒）</summary>
@@ -296,6 +298,13 @@ namespace Babel.Gameplay
                     if (m_VRWasPresent && !vrPresent && ColorSignalHub.Instance != null)
                         ColorSignalHub.Instance.AuthorityReleaseAll();
                     m_VRWasPresent = vrPresent;
+
+                    m_PruneTimer += Time.deltaTime;
+                    if (m_PruneTimer >= k_PruneInterval)
+                    {
+                        m_PruneTimer = 0f;
+                        AuthorityRemoveOldPieces();
+                    }
                     break;
 
                 case GameState.GameOver:
@@ -516,6 +525,37 @@ namespace Babel.Gameplay
             m_EndTime.Value = Now;
             m_State.Value = GameState.Cleared;
             AnnounceRpc("ゴール！クリアおめでとう！");
+        }
+
+        /// <summary>
+        /// 下の階層の道を消す。今のチェックポイントより下（PC が立つと復帰させる高さ）の道のうち、
+        /// せり上がる床に沈んだもの、または keepPieceSections より前の区間のものが対象。
+        /// 同期する一覧と各端末の実体が登るほど増え続けないようにする。
+        /// </summary>
+        void AuthorityRemoveOldPieces()
+        {
+            var registry = PlacedPieceRegistry.Instance;
+            if (registry == null || registry.Count == 0 || Track == null || m_Catalog == null) return;
+            int cp = m_CurrentCheckpoint.Value;
+            if (cp < 0) return;
+
+            float belowY = Track.RespawnPose(cp, m_Rules).position.y - Mathf.Max(0f, m_Rules.belowCheckpointRespawnDepth);
+            var floor = RisingFloor.Instance;
+            float swallowY = floor != null && floor.IsActive ? floor.Height - m_Rules.pieceSwallowMargin : float.NegativeInfinity;
+            int keepFrom = m_Rules.keepPieceSections > 0 ? Section - m_Rules.keepPieceSections : int.MinValue;
+
+            registry.AuthorityRemoveWhere(p =>
+            {
+                var def = m_Catalog.Get<PathPieceDefinition>(p.itemId);
+                if (def == null) return false;
+                var bounds = def.GetBounds(p.variant);
+                float top = p.position.y + bounds.max.y; // 回転は Y 軸だけなので上端は変わらない
+                if (top >= belowY) return false;
+                if (top >= swallowY && p.section >= keepFrom) return false;
+                // 乗っている PC を落とさない（下の階層に立てば復帰するので、普通は当てはまらない）
+                bounds.Encapsulate(bounds.max + Vector3.up * 0.5f);
+                return !PlacementRules.OverlapsAnyPlayer(bounds, p.position, p.Rotation, 0.05f);
+            });
         }
 
         void AuthorityGameOver(string reason)

@@ -93,6 +93,12 @@ namespace Babel.Gameplay
         [Tooltip("通常モードのリトライ時、復帰位置からこれだけ下まで平面を戻す (m)")]
         public float risingRetryMargin = 6f;
 
+        [Header("Old Pieces")]
+        [Tooltip("せり上がる床より、上端がこれ以上下に沈んだ道を消す (m)")]
+        public float pieceSwallowMargin = 1f;
+        [Tooltip("今の区間より、これを超えて前の区間に置いた道は、床が届かなくても消す（0 以下で無効）。どちらの場合も、今のチェックポイントより下（belowCheckpointRespawnDepth）の道だけが対象")]
+        public int keepPieceSections = 2;
+
         [Header("Placement")]
         public float gridSize = 0.5f;
         [Tooltip("接していても重なりとみなさない余白 (m)")]
